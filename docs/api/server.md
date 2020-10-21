@@ -1,0 +1,5 @@
+ping
+
+version
+
+debug
