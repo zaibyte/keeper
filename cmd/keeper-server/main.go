@@ -23,8 +23,16 @@ func main() {
 
 	var cfg scfg.Config
 	config.Load(&cfg)
+	err := cfg.Validate()
+	if err != nil {
+		log.Fatalln(err)
+	}
+	err = cfg.Adjust()
+	if err != nil {
+		log.Fatalln(err)
+	}
 
-	_, err := cfg.Log.MakeLogger(_appName)
+	_, err = cfg.Log.MakeLogger(_appName)
 	if err != nil {
 		log.Fatal(err)
 	}

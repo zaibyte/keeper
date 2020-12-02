@@ -20,7 +20,6 @@ package config
 
 import (
 	"errors"
-	"log"
 	"time"
 
 	"g.tesamc.com/IT/zaipkg/config"
@@ -28,7 +27,6 @@ import (
 	"g.tesamc.com/IT/zaipkg/typeutil"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xraft"
-	"github.com/BurntSushi/toml"
 )
 
 const defaultStoreAfterDays = 90
@@ -89,21 +87,8 @@ const (
 	defaultMetricsPushInterval = 15 * time.Second
 )
 
-func Load() {
-	cfg := new(Config)
-	meta := config.Load(cfg)
-	err := cfg.validate()
-	if err != nil {
-		log.Fatalln(err)
-	}
-	err = cfg.adjust(meta)
-	if err != nil {
-		log.Fatalln(err)
-	}
-}
-
-// validate is used to validate if some configurations are right.
-func (c *Config) validate() error {
+// Validate is used to Validate if some configurations are right.
+func (c *Config) Validate() error {
 	if c.BoxID <= 0 || c.BoxID >= 256 {
 		return errors.New("illegal boxID, boxID should be: [1, 256)")
 	}
@@ -115,10 +100,10 @@ func (c *Config) validate() error {
 	return nil
 }
 
-// adjust is used to adjust the keeper configurations.
-func (c *Config) adjust(meta *toml.MetaData) error {
+// Adjust is used to Adjust the keeper configurations.
+func (c *Config) Adjust() error {
 
-	if err := c.validate(); err != nil {
+	if err := c.Validate(); err != nil {
 		return err
 	}
 
