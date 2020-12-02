@@ -16,7 +16,9 @@
 
 package config
 
-import "github.com/zaibyte/pkg/config"
+import (
+	"g.tesamc.com/IT/zaipkg/config"
+)
 
 type BufferConfig struct {
 	// Write Buffer.
@@ -63,7 +65,7 @@ func (c *BufferConfig) adjust() {
 	if c.Replicas != 2 && c.Replicas != 3 {
 		c.Replicas = 0
 	}
-	config.Adjust(&c.Replicas, defaultReplicas)
+	config.Adjust(&c.Replicas, config2.defaultReplicas)
 
 	config.Adjust(&c.MinWritable, defaultMinWritable)
 
