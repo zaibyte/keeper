@@ -25,7 +25,6 @@ import (
 	"g.tesamc.com/IT/zaipkg/config"
 	zcfg "g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/metricutil"
-	"g.tesamc.com/IT/zaipkg/typeutil"
 	"g.tesamc.com/IT/zaipkg/xraft"
 )
 
@@ -40,7 +39,6 @@ type Config struct {
 }
 
 // Zai has four different location labels.
-// TODO may make it strict no priorities
 const (
 	LocationLabelRack     = "rack"
 	LocationLabelInstance = "instance"
@@ -51,26 +49,25 @@ const (
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
 	// Replicas is the number of replicas for each extent.
+	// Warning:
+	// It can't be changed after a box set up.
 	Replicas uint64 `toml:"replicas"`
 
-	// The label keys specified the location of a store.
-	// The priorities is implied by the order of label keys.
-	// For example, ["rack", "instance"] means that we should place replicas to
-	// different racks first, then to different instances if we don't have enough racks.
-	LocationLabels typeutil.StringSlice `toml:"location-labels"`
+	// The label key specified the location of a store.
+	// For example, "rack" means that we should place replicas to
+	// different racks.
+	LocationLabel string `toml:"location-label"`
 }
 
 const (
 	defaultReplicas = 3
 )
 
-var defaultLocationLabels = []string{LocationLabelNone}
+var defaultLocationLabels = LocationLabelInstance
 
 func (c *ReplicationConfig) adjust() {
 	zcfg.Adjust(c.Replicas, defaultReplicas)
-	var ll []string = c.LocationLabels
-	zcfg.Adjust(&ll, defaultLocationLabels)
-	c.LocationLabels = ll
+	zcfg.Adjust(&c.LocationLabel, defaultLocationLabels)
 	return
 }
 
