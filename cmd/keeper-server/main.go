@@ -32,7 +32,7 @@ func main() {
 		log.Fatalln(err)
 	}
 
-	_, err = cfg.Log.MakeLogger(_appName)
+	_, err = cfg.App.Log.MakeLogger(_appName)
 	if err != nil {
 		log.Fatal(err)
 	}

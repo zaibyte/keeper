@@ -23,25 +23,15 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/zaipkg/config"
+	zcfg "g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/metricutil"
 	"g.tesamc.com/IT/zaipkg/typeutil"
-	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xraft"
 )
 
-const defaultStoreAfterDays = 90
-
 // Config is the keeper server configuration.
 type Config struct {
-	// Every keeper belongs to a certain box.
-	// boxID: [1, 255)
-	BoxID int64 `toml:"box_id"`
-	// Every keeper instance has its own unique instanceID
-	// (Must be different with other keepers).
-	InstanceID string `toml:"instance-id"`
-
-	Log xlog.Config `toml:"log"`
-
+	App  zcfg.App     `toml:"app"`
 	Raft xraft.Config `toml:"raft"`
 
 	Metric metricutil.Config `toml:"metric"`
@@ -50,6 +40,7 @@ type Config struct {
 }
 
 // Zai has four different location labels.
+// TODO may make it strict no priorities
 const (
 	LocationLabelRack     = "rack"
 	LocationLabelInstance = "instance"
@@ -73,12 +64,12 @@ const (
 	defaultReplicas = 3
 )
 
-var defaultLocationLabels = []string{"none"}
+var defaultLocationLabels = []string{LocationLabelNone}
 
 func (c *ReplicationConfig) adjust() {
-	config.Adjust(c.Replicas, defaultReplicas)
+	zcfg.Adjust(c.Replicas, defaultReplicas)
 	var ll []string = c.LocationLabels
-	config.Adjust(&ll, defaultLocationLabels)
+	zcfg.Adjust(&ll, defaultLocationLabels)
 	c.LocationLabels = ll
 	return
 }
@@ -89,11 +80,11 @@ const (
 
 // Validate is used to Validate if some configurations are right.
 func (c *Config) Validate() error {
-	if c.BoxID <= 0 || c.BoxID >= 256 {
+	if c.App.BoxID <= 0 || c.App.BoxID >= 256 {
 		return errors.New("illegal boxID, boxID should be: [1, 256)")
 	}
 
-	if c.InstanceID == "" {
+	if c.App.InstanceID == "" {
 		return errors.New("instanceID can not be empty")
 	}
 
@@ -109,7 +100,7 @@ func (c *Config) Adjust() error {
 
 	config.Adjust(&c.Metric.PushInterval.Duration, defaultMetricsPushInterval)
 
-	config.Adjust(&c.Metric.PushJob, c.InstanceID)
+	config.Adjust(&c.Metric.PushJob, c.App.InstanceID)
 
 	c.Replication.adjust()
 
