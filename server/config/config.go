@@ -36,6 +36,7 @@ type Config struct {
 	Metric metricutil.Config `toml:"metric"`
 
 	Replication ReplicationConfig `toml:"replication"`
+	Deletion    DeleteConfig      `toml:"deletion"`
 }
 
 // Zai has four different location labels.
@@ -74,6 +75,18 @@ func (c *ReplicationConfig) adjust() {
 const (
 	defaultMetricsPushInterval = 15 * time.Second
 )
+
+// 1Mi objects, it's enough for most cases.
+const defaultDeletePending = 1024 * 1024
+
+// TODO use diodes drop if full
+type DeleteConfig struct {
+	// Pending is the maximum number of objects which in delete queue will hold.
+	// The queue will drop message if full and won't guarantee order.
+	// It's ok because we'll always have a meta service in front of Zai, and this meta service will provide
+	// consensus guarantee. The only issues caused by lost messages is a bit garbage on disk.
+	Pending int64 `toml:"pending"`
+}
 
 // Validate is used to Validate if some configurations are right.
 func (c *Config) Validate() error {

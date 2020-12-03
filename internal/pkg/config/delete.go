@@ -15,8 +15,3 @@
  */
 
 package config
-
-// TODO use diodes drop if full
-type DeleteConfig struct {
-	ItemBufSize int64 `toml:"item_buf_size"`
-}
