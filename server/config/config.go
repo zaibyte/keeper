@@ -35,8 +35,8 @@ type Config struct {
 
 	Metric metricutil.Config `toml:"metric"`
 
-	Replication ReplicationConfig `toml:"replication"`
-	Deletion    DeleteConfig      `toml:"deletion"`
+	Deletion DeleteConfig `toml:"deletion"`
+	ZBuf     BufferConfig `toml:"z_buf"`
 }
 
 const (
@@ -79,7 +79,7 @@ func (c *Config) Adjust() error {
 
 	config.Adjust(&c.Metric.PushJob, c.App.InstanceID)
 
-	c.Replication.adjust()
+	config.Adjust(&c.Deletion.Pending, defaultDeletePending)
 
 	return nil
 }
