@@ -22,15 +22,15 @@ import (
 	"errors"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
-	zcfg "g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/metricutil"
 	"g.tesamc.com/IT/zaipkg/xraft"
 )
 
 // Config is the keeper server configuration.
 type Config struct {
-	App  zcfg.App     `toml:"app"`
+	App  app.Config   `toml:"app"`
 	Raft xraft.Config `toml:"raft"`
 
 	Metric metricutil.Config `toml:"metric"`
