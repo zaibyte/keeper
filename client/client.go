@@ -19,9 +19,6 @@ type Client interface {
 	// syncing leader from server.
 	GetLeaderAddr() string
 
-	// GetIncrID gets a auto-increment ID from PD.
-	GetIncrID(ctx context.Context) (uint64, error)
-
 	// GetGroupByID gets a group by id.
 	GetGroupByID(ctx context.Context, regionID uint64) (*Group, error)
 	// GetWritableGroup gets a writable group which matches the objectSize.
