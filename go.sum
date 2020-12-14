@@ -1,5 +1,7 @@
 g.tesamc.com/IT/zaipkg v0.0.0-20201208044907-01c5018f0bb7 h1:y4cV8wOU1Dm2GrQmmtg3Zca7WHER0PjobvVhuXyKUOc=
 g.tesamc.com/IT/zaipkg v0.0.0-20201208044907-01c5018f0bb7/go.mod h1:EZ+XOdo++YdJIauTMcrrKAkbh9zpjPMiHUtyxW47GC8=
+g.tesamc.com/IT/zaipkg v0.0.0-20201214093001-9f1a6da7aa01 h1:bwEHX6aelAJQYDpMVoL++hpc1Qmj4VI5CE7JbTVYpR0=
+g.tesamc.com/IT/zaipkg v0.0.0-20201214093001-9f1a6da7aa01/go.mod h1:EZ+XOdo++YdJIauTMcrrKAkbh9zpjPMiHUtyxW47GC8=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc h1:vEkb0Ye2onxqIcLNldCeA5zIGjNJpLnDou02PABfAes=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc/go.mod h1:b8Ewehn9ACy5dUW020EVvzBGhhLCDm1s79cWfhbsA1A=
 github.com/BurntSushi/toml v0.3.1 h1:WXkYYl6Yr3qBf1K79EBnL4mak0OimBfB0XUf9Vl28OQ=
