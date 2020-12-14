@@ -20,11 +20,9 @@ package config
 
 import (
 	"errors"
-	"time"
 
 	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
-	"g.tesamc.com/IT/zaipkg/metricutil"
 	"g.tesamc.com/IT/zaipkg/xraft"
 )
 
@@ -33,15 +31,9 @@ type Config struct {
 	App  app.Config   `toml:"app"`
 	Raft xraft.Config `toml:"raft"`
 
-	Metric metricutil.Config `toml:"metric"`
-
 	Deletion DeleteConfig `toml:"deletion"`
 	ZBuf     BufferConfig `toml:"z_buf"`
 }
-
-const (
-	defaultMetricsPushInterval = 15 * time.Second
-)
 
 // 1Mi objects, it's enough for most cases.
 const defaultDeletePending = 1024 * 1024
@@ -74,10 +66,6 @@ func (c *Config) Adjust() error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-
-	config.Adjust(&c.Metric.PushInterval.Duration, defaultMetricsPushInterval)
-
-	config.Adjust(&c.Metric.PushJob, c.App.InstanceID)
 
 	config.Adjust(&c.Deletion.Pending, defaultDeletePending)
 
