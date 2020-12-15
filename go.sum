@@ -1,7 +1,5 @@
-g.tesamc.com/IT/zaipkg v0.0.0-20201208044907-01c5018f0bb7 h1:y4cV8wOU1Dm2GrQmmtg3Zca7WHER0PjobvVhuXyKUOc=
-g.tesamc.com/IT/zaipkg v0.0.0-20201208044907-01c5018f0bb7/go.mod h1:EZ+XOdo++YdJIauTMcrrKAkbh9zpjPMiHUtyxW47GC8=
-g.tesamc.com/IT/zaipkg v0.0.0-20201214093001-9f1a6da7aa01 h1:bwEHX6aelAJQYDpMVoL++hpc1Qmj4VI5CE7JbTVYpR0=
-g.tesamc.com/IT/zaipkg v0.0.0-20201214093001-9f1a6da7aa01/go.mod h1:EZ+XOdo++YdJIauTMcrrKAkbh9zpjPMiHUtyxW47GC8=
+g.tesamc.com/IT/zaipkg v0.0.0-20201215012606-cd9a55e541a3 h1:MzAuqagILdJFcFKCb1iGUJE/yS2b7Xvmqmc/tbbYqTY=
+g.tesamc.com/IT/zaipkg v0.0.0-20201215012606-cd9a55e541a3/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc h1:vEkb0Ye2onxqIcLNldCeA5zIGjNJpLnDou02PABfAes=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc/go.mod h1:b8Ewehn9ACy5dUW020EVvzBGhhLCDm1s79cWfhbsA1A=
 github.com/BurntSushi/toml v0.3.1 h1:WXkYYl6Yr3qBf1K79EBnL4mak0OimBfB0XUf9Vl28OQ=
@@ -128,6 +126,8 @@ github.com/templexxx/tsc v0.0.2-0.20201016082558-86c1143c3415 h1:J6jeLh9e1eKbzUj
 github.com/templexxx/tsc v0.0.2-0.20201016082558-86c1143c3415/go.mod h1:ggORF7ccw0KhHde+4jT9gopvb989ysiZTubZi/gqOvA=
 github.com/templexxx/xhex v0.0.0-20200614015412-aed53437177b h1:XeDLE6c9mzHpdv3Wb1+pWBaWv/BlHK0ZYIu/KaL6eHg=
 github.com/templexxx/xhex v0.0.0-20200614015412-aed53437177b/go.mod h1:7rwmCH0wC2fQvNEvPZ3sKXukhyCTyiaZ5VTZMQYpZKQ=
+github.com/urfave/negroni/v2 v2.0.2 h1:27gJcVxYJ2a/ytEoCHoJ7ybvyhymV4cAhGuMxkyCsrU=
+github.com/urfave/negroni/v2 v2.0.2/go.mod h1:SjdApKzYrObukpN/NnlejbQiZWIUjfDFzQltScGYigI=
 github.com/valyala/fastrand v1.0.0 h1:LUKT9aKer2dVQNUi3waewTbKV+7H17kvWFNKs2ObdkI=
 github.com/valyala/fastrand v1.0.0/go.mod h1:HWqCzkrkg6QXT8V2EXWvXCoow7vLwOFN002oeRzjapQ=
 github.com/valyala/histogram v1.1.2 h1:vOk5VrGjMBIoPR5k6wA8vBaC8toeJ8XO0yfRjFEc1h8=
