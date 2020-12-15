@@ -6,19 +6,15 @@ import (
 	"path"
 	"sync"
 
-	"github.com/julienschmidt/httprouter"
-
-	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
-
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
+	"github.com/julienschmidt/httprouter"
 )
 
 type Server struct {
 	isServing int64
 
 	cfg *config.Config
-
-	handler *Handler
 
 	ctx              context.Context
 	serverLoopCtx    context.Context
@@ -51,11 +47,11 @@ var (
 	ErrInvalidAPI = errors.New("invalid api")
 )
 
-func registerHandler(ctx context.Context, svr *Server, serviceBuilders ...HandlerBuilder) error {
+func registerHandler(ctx context.Context, svr *Server, builders ...HandlerBuilder) error {
 
 	hsvr := svr.httpSvr
 
-	for _, build := range serviceBuilders {
+	for _, build := range builders {
 		handler, info, err := build(ctx, svr)
 		if err != nil {
 			return err
@@ -75,8 +71,24 @@ func registerHandler(ctx context.Context, svr *Server, serviceBuilders ...Handle
 	return nil
 }
 
-func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
-	return nil, nil
+func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
+	s = &Server{
+		cfg: cfg,
+		ctx: ctx,
+	}
+
+	s.httpSvr = xhttp.NewServer(&xhttp.ServerConfig{
+		Address: cfg.App.HTTPServerAddr,
+	})
+
+	if len(builders) != 0 {
+		err = registerHandler(ctx, s, builders...)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return s, nil
 }
 
 func (s *Server) Run() error {
