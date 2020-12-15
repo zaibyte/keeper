@@ -5,6 +5,9 @@ import (
 	"errors"
 	"path"
 	"sync"
+	"sync/atomic"
+
+	"g.tesamc.com/IT/zaipkg/xlog"
 
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
@@ -92,9 +95,29 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 }
 
 func (s *Server) Run() error {
+
+	if err := s.start(s.ctx); err != nil {
+		return err
+	}
+
+	xlog.Info("server is running")
+	return nil
+}
+
+func (s *Server) start(ctx context.Context) error {
+
+	atomic.StoreInt64(&s.isServing, 1)
 	return nil
 }
 
 func (s *Server) Close() {
+	if !atomic.CompareAndSwapInt64(&s.isServing, 1, 0) {
+		// server is already closed
+		return
+	}
 
+	xlog.Info("closing server")
+
+	s.httpSvr.Close()
+	xlog.Info("server closed")
 }
