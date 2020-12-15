@@ -1,0 +1,41 @@
+package jobmgr
+
+import "g.tesamc.com/IT/zaipkg/config"
+
+//
+type JobConfig struct {
+	// NormalWorkers is the concurrency number of write buffer's repair job.
+	// Each job means repair one extents.
+	// Default: 3
+	NormalWorkers int `toml:"normal_workers"`
+}
+
+const defaultNormalWorkers = 3
+
+func (c *JobConfig) adjust() {
+	config.Adjust(&c.NormalWorkers, defaultNormalWorkers)
+}
+
+// TODO disk/extent/group status ok sealed broken repairing
+
+type Job struct {
+	ID       int64  `json:"id"`
+	ParentID int64  `json:"parent_id"`
+	Type     int    `json:"type"`
+	SonCnt   int64  `json:"son_cnt"`
+	Status   int    `json:"status"`
+	Detail   []byte `json:"detail"`
+}
+
+const (
+	repairBuf = iota
+	repairBufTiny
+	repairStore
+
+	dropNode
+	dropDisk
+
+	makeStoreExt
+	makeStoreParity
+	pullStoreExt
+)
