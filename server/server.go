@@ -121,3 +121,8 @@ func (s *Server) Close() {
 	s.httpSvr.Close()
 	xlog.Info("server closed")
 }
+
+// IsClosed checks whether server is closed or not.
+func (s *Server) IsClosed() bool {
+	return atomic.LoadInt64(&s.isServing) == 0
+}
