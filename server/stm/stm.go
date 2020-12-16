@@ -2,14 +2,21 @@ package stm
 
 import (
 	"io"
-	"sync"
 
 	"github.com/lni/dragonboat/v3/statemachine"
 )
 
 // STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
 type STM struct {
-	mu *sync.RWMutex
+	clusterID uint64
+	nodeID    uint64
+}
+
+func New(clusterID, nodeID uint64) statemachine.IStateMachine {
+	return &STM{
+		clusterID: clusterID,
+		nodeID:    nodeID,
+	}
 }
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

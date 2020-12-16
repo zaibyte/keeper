@@ -2,6 +2,8 @@ cloud.google.com/go v0.26.0/go.mod h1:aQUYkXzVsufM+DwF1aE+0xfcU+56JwCaLick0ClmMT
 dmitri.shuralyov.com/gpu/mtl v0.0.0-20190408044501-666a987793e9/go.mod h1:H6x//7gZCb22OMCxBHrMx7a5I7Hp++hsVxbQ4BYO7hU=
 g.tesamc.com/IT/zaipkg v0.0.0-20201215012606-cd9a55e541a3 h1:MzAuqagILdJFcFKCb1iGUJE/yS2b7Xvmqmc/tbbYqTY=
 g.tesamc.com/IT/zaipkg v0.0.0-20201215012606-cd9a55e541a3/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
+g.tesamc.com/IT/zaipkg v0.0.0-20201216064820-effef63f9ed8 h1:kbhNEsNUXsD/Tr49+LMKCHhSdJo242ynkkyIo1gO6/4=
+g.tesamc.com/IT/zaipkg v0.0.0-20201216064820-effef63f9ed8/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc h1:vEkb0Ye2onxqIcLNldCeA5zIGjNJpLnDou02PABfAes=
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc/go.mod h1:b8Ewehn9ACy5dUW020EVvzBGhhLCDm1s79cWfhbsA1A=
 github.com/AndreasBriese/bbloom v0.0.0-20190306092124-e2d15f34fcf9/go.mod h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8=

@@ -69,5 +69,7 @@ func (c *Config) Adjust() error {
 
 	config.Adjust(&c.Deletion.Pending, defaultDeletePending)
 
+	c.Raft.Adjust()
+
 	return nil
 }
