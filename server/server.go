@@ -7,9 +7,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"g.tesamc.com/IT/zaipkg/xlog"
-
+	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 	"github.com/julienschmidt/httprouter"
 )
@@ -25,6 +25,7 @@ type Server struct {
 	serverLoopWg     sync.WaitGroup
 
 	httpSvr *xhttp.Server
+	cluster *cluster.Cluster
 }
 
 // HandlerBuilder builds a server HTTP handler.
@@ -91,6 +92,12 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 		}
 	}
 
+	c, err := cluster.New(&cfg.Raft)
+	if err != nil {
+		return nil, err
+	}
+	s.cluster = c
+
 	return s, nil
 }
 
@@ -105,8 +112,13 @@ func (s *Server) Run() error {
 }
 
 func (s *Server) start(ctx context.Context) error {
-
 	atomic.StoreInt64(&s.isServing, 1)
+
+	s.httpSvr.Start()
+	err := s.cluster.Start()
+	if err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -119,6 +131,7 @@ func (s *Server) Close() {
 	xlog.Info("closing server")
 
 	s.httpSvr.Close()
+	s.cluster.Stop()
 	xlog.Info("server closed")
 }
 
