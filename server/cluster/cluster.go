@@ -1,22 +1,26 @@
 package cluster
 
 import (
-	"g.tesamc.com/IT/keeper/server/stm"
+	"context"
+
+	"g.tesamc.com/IT/keeper/server/core"
 
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"github.com/lni/dragonboat/v3"
 	"github.com/lni/dragonboat/v3/config"
 )
 
-// Cluster providing strong consistence distributed service for Keeper.
-type Cluster struct {
+// RaftCluster providing strong consistence distributed service for Keeper.
+type RaftCluster struct {
 	cfg *xraft.Config
 	rc  config.Config
 	nh  *dragonboat.NodeHost
+
+	ctx context.Context
 }
 
-// New creates a Cluster instance.
-func New(cfg *xraft.Config) (*Cluster, error) {
+// New creates a RaftCluster instance.
+func New(cfg *xraft.Config) (*RaftCluster, error) {
 
 	setLogger()
 
@@ -47,20 +51,20 @@ func New(cfg *xraft.Config) (*Cluster, error) {
 		return nil, err
 	}
 
-	return &Cluster{cfg: cfg, rc: rc, nh: nh}, nil
+	return &RaftCluster{cfg: cfg, rc: rc, nh: nh}, nil
 }
 
-func (c *Cluster) Start() error {
+func (c *RaftCluster) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
 	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, stm.New, c.rc); err != nil {
+	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, core.New, c.rc); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (c *Cluster) Stop() {
+func (c *RaftCluster) Stop() {
 	c.nh.Stop()
 }

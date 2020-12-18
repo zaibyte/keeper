@@ -25,7 +25,7 @@ type Server struct {
 	serverLoopWg     sync.WaitGroup
 
 	httpSvr *xhttp.Server
-	cluster *cluster.Cluster
+	cluster *cluster.RaftCluster
 }
 
 // HandlerBuilder builds a server HTTP handler.

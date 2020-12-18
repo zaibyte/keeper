@@ -1,6 +1,22 @@
-package jobmgr
+package core
 
-import "g.tesamc.com/IT/zaipkg/config"
+import (
+	"sync/atomic"
+
+	"g.tesamc.com/IT/zaipkg/config"
+)
+
+type JobsInfo struct {
+	NextID uint64
+}
+
+func NewJobsInfo() *JobsInfo {
+	return &JobsInfo{}
+}
+
+func (j *JobsInfo) GetNextID() (uint64, error) {
+	return atomic.AddUint64(&j.NextID, 1), nil
+}
 
 //
 type JobConfig struct {
