@@ -10,12 +10,15 @@ import (
 type STM struct {
 	clusterID uint64
 	nodeID    uint64
+
+	zbox *ZBox
 }
 
-func New(clusterID, nodeID uint64) statemachine.IStateMachine {
+func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 	return &STM{
 		clusterID: clusterID,
 		nodeID:    nodeID,
+		zbox:      NewZBox(),
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"g.tesamc.com/IT/keeper/server/core"
-
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"github.com/lni/dragonboat/v3"
 	"github.com/lni/dragonboat/v3/config"
@@ -58,7 +57,7 @@ func (c *RaftCluster) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
 	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, core.New, c.rc); err != nil {
+	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, core.NewSTM, c.rc); err != nil {
 		return err
 	}
 
