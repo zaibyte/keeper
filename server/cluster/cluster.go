@@ -1,75 +1,11 @@
 package cluster
 
 import (
-	"context"
-
 	"g.tesamc.com/IT/keeper/server/core"
-	"g.tesamc.com/IT/zaipkg/xraft"
-	"github.com/lni/dragonboat/v3"
-	"github.com/lni/dragonboat/v3/config"
 )
 
-// RaftCluster providing strong consistence distributed service for Keeper.
-type RaftCluster struct {
-	ID uint64
-
-	cfg *xraft.Config
-	rc  config.Config
-	nh  *dragonboat.NodeHost
-
-	ctx context.Context
-}
-
-// New creates a RaftCluster instance.
-func New(cfg *xraft.Config) (*RaftCluster, error) {
-
-	setLogger()
-
-	// raft config.
-	rc := config.Config{
-		NodeID:                 cfg.RaftNode.NodeID,
-		ClusterID:              cfg.RaftNode.ClusterID,
-		CheckQuorum:            cfg.RaftNode.CheckQuorum,
-		ElectionRTT:            cfg.RaftNode.ElectionRTT,
-		HeartbeatRTT:           cfg.RaftNode.HeartbeatRTT,
-		SnapshotEntries:        cfg.RaftNode.SnapshotEntries,
-		CompactionOverhead:     cfg.RaftNode.CompactionOverhead,
-		MaxInMemLogSize:        cfg.RaftNode.MaxInMemLogSize,
-		DisableAutoCompactions: cfg.RaftNode.DisableAutoCompactions,
-	}
-
-	// nodehost config
-	nhc := config.NodeHostConfig{
-		WALDir:         cfg.NodeHost.WALDir,
-		NodeHostDir:    cfg.NodeHost.NodeHostDir,
-		RTTMillisecond: cfg.NodeHost.RTTMillisecond,
-		RaftAddress:    cfg.NodeHost.RaftAddress,
-	}
-	// create a NodeHost instance. it is a facade interface allowing access to
-	// all functionalities provided by dragonboat.
-	nh, err := dragonboat.NewNodeHost(nhc)
-	if err != nil {
-		return nil, err
-	}
-
-	return &RaftCluster{ID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
-}
-
-func (c *RaftCluster) Start() error {
-
-	initialMembers := c.cfg.Member.InitialMembers
-	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, core.NewSTM, c.rc); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (c *RaftCluster) Stop() {
-	c.nh.Stop()
-}
-
-func (c *RaftCluster) GetZBufByID(id uint32) *core.ZBufInfo {
-	return nil // TODO wait stm binary order encode/decode
+type Cluster interface {
+	Start() error
+	Stop()
+	GetZBufByID(id uint32) *core.ZBufInfo
 }
