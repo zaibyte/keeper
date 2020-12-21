@@ -33,6 +33,30 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 	}, nil
 }
 
+func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsRequest) (*keeperpb.GetAllZBufsResponse, error) {
+
+	if err := s.validateRequest(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	rc := s.cluster
+	if rc == nil {
+		return &keeperpb.GetAllZBufsResponse{Header: s.notBootstrappedHeader()}, nil
+	}
+	zbufs, err := rc.GetAllZBufs()
+	if err != nil {
+		return nil, err
+	}
+	if zbufs == nil {
+		return &keeperpb.GetAllZBufsResponse{Header: s.header()}, nil
+	}
+
+	return &keeperpb.GetAllZBufsResponse{
+		Header: s.header(),
+		Zbufs:  zbufs,
+	}, nil
+}
+
 func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{ClusterId: s.cluster.ID}
 }

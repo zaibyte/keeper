@@ -3,6 +3,8 @@ package cluster
 import (
 	"context"
 
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+
 	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"github.com/lni/dragonboat/v3"
@@ -72,4 +74,9 @@ func (c *RaftCluster) Stop() {
 
 func (c *RaftCluster) GetZBufByID(id uint32) *core.ZBufInfo {
 	return nil // TODO wait stm binary order encode/decode
+}
+
+func (c *RaftCluster) GetAllZBufs() ([]*metapb.ZBuf, error) {
+
+	return nil, nil // TODO how to get the notify
 }

@@ -8,6 +8,8 @@ g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc h1:vEkb0Ye2onxqIcLNldC
 g.tesamc.com/IT/zproto v0.0.0-20201208011421-63862370befc/go.mod h1:b8Ewehn9ACy5dUW020EVvzBGhhLCDm1s79cWfhbsA1A=
 g.tesamc.com/IT/zproto v0.0.0-20201218064549-40fffc55cac4 h1:GyRx0tgfBGmQSFCPTRKizqbQWzTdG1ARCHLiqNHXlJ4=
 g.tesamc.com/IT/zproto v0.0.0-20201218064549-40fffc55cac4/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
+g.tesamc.com/IT/zproto v0.0.0-20201221064252-0bbb7cdb753d h1:WwiE9q1r815v4KPrFyd5VskUbEP1EAt1Qs9MQax/4pY=
+g.tesamc.com/IT/zproto v0.0.0-20201221064252-0bbb7cdb753d/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
 github.com/AndreasBriese/bbloom v0.0.0-20190306092124-e2d15f34fcf9/go.mod h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8=
 github.com/BurntSushi/toml v0.3.1 h1:WXkYYl6Yr3qBf1K79EBnL4mak0OimBfB0XUf9Vl28OQ=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
