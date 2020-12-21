@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -26,6 +28,9 @@ type Server struct {
 
 	httpSvr *xhttp.Server
 	cluster *cluster.RaftCluster
+
+	// For async region heartbeat.
+	hbStreams *hbstream.HeartbeatStreams
 }
 
 // HandlerBuilder builds a server HTTP handler.
