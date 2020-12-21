@@ -74,11 +74,11 @@ func (c *RaftCluster) Stop() {
 	c.nh.Stop()
 }
 
-func (c *RaftCluster) GetZBufByID(id uint32) *core.ZBufInfo {
+func (c *RaftCluster) GetZBuf(id uint32) *metapb.ZBuf {
 	return nil // TODO wait stm binary order encode/decode
 }
 
-func (c *RaftCluster) GetAllZBufs() ([]*metapb.ZBuf, error) {
+func (c *RaftCluster) GetZBufs() ([]*metapb.ZBuf, error) {
 
 	return nil, nil // TODO how to get the notify
 }
