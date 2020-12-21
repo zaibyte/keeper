@@ -5,6 +5,7 @@ import (
 
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/pkg/errors"
 
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -68,6 +69,24 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 
 	rc := s.cluster
 
+	if kperr := checkZBuf(rc, request.GetId()); kperr != nil {
+		return &keeperpb.ZBufHeartbeatResponse{
+			Header: s.errorHeader(kperr),
+		}, nil
+	}
+
+	zid := request.GetId()
+	zbf := rc.GetZBufByID(zid)
+	if zbf == nil {
+		return nil, errors.Errorf("store %v not found", zid)
+	}
+
+	err := rc.HandleZBufHeartbeat(request)
+	if err != nil {
+		return nil, status.Errorf(codes.Unknown, err.Error())
+	}
+
+	return &keeperpb.ZBufHeartbeatResponse{}, nil
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
@@ -110,7 +129,7 @@ func checkZBuf(rc *cluster.RaftCluster, id uint32) *keeperpb.Error {
 		if zb.Meta.GetState() == metapb.ZBufState_ZBuf_Tombstone {
 			return &keeperpb.Error{
 				Type:    uint32(orpc.ErrInstanceTombstone),
-				Message: "store is tombstone",
+				Message: "zbuf instance is tombstone",
 			}
 		}
 	}

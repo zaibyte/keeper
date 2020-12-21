@@ -3,6 +3,8 @@ package cluster
 import (
 	"context"
 
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"g.tesamc.com/IT/keeper/server/core"
@@ -79,4 +81,8 @@ func (c *RaftCluster) GetZBufByID(id uint32) *core.ZBufInfo {
 func (c *RaftCluster) GetAllZBufs() ([]*metapb.ZBuf, error) {
 
 	return nil, nil // TODO how to get the notify
+}
+
+func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
+	return nil
 }
