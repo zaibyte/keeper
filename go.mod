@@ -3,7 +3,7 @@ module g.tesamc.com/IT/keeper
 go 1.14
 
 require (
-	g.tesamc.com/IT/zaipkg v0.0.0-20201216064820-effef63f9ed8
+	g.tesamc.com/IT/zaipkg v0.0.0-20201221015037-c9e401e4e4cd
 	g.tesamc.com/IT/zproto v0.0.0-20201218064549-40fffc55cac4
 	github.com/VictoriaMetrics/metrics v1.12.3 // indirect
 	github.com/cockroachdb/pebble v0.0.0-20201212194246-100e1a4acbe0 // indirect
