@@ -11,6 +11,8 @@ import (
 
 // RaftCluster providing strong consistence distributed service for Keeper.
 type RaftCluster struct {
+	ID uint64
+
 	cfg *xraft.Config
 	rc  config.Config
 	nh  *dragonboat.NodeHost
@@ -50,7 +52,7 @@ func New(cfg *xraft.Config) (*RaftCluster, error) {
 		return nil, err
 	}
 
-	return &RaftCluster{cfg: cfg, rc: rc, nh: nh}, nil
+	return &RaftCluster{ID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
 
 func (c *RaftCluster) Start() error {
@@ -66,4 +68,8 @@ func (c *RaftCluster) Start() error {
 
 func (c *RaftCluster) Stop() {
 	c.nh.Stop()
+}
+
+func (c *RaftCluster) GetZBufByID(id uint32) *core.ZBufInfo {
+	return nil // TODO wait stm binary order encode/decode
 }

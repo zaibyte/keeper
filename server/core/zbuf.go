@@ -10,8 +10,8 @@ type ZBufsInfo struct {
 
 // ZBufInfo contains information about a ZBuf instance.
 type ZBufInfo struct {
-	meta  *metapb.ZBuf
-	disks map[uint32]*metapb.Disk
+	Meta  *metapb.ZBuf
+	Disks map[uint32]*metapb.Disk
 }
 
 func NewZBufsInfo() *ZBufsInfo {

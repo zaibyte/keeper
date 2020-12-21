@@ -41,3 +41,5 @@ func (s *STM) RecoverFromSnapshot(reader io.Reader, files []statemachine.Snapsho
 func (s *STM) Close() error {
 	panic("implement me")
 }
+
+// TODO stm binary order encoding/decoding
