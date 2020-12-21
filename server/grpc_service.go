@@ -3,6 +3,9 @@ package server
 import (
 	"context"
 
+	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"google.golang.org/grpc/codes"
@@ -57,6 +60,16 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsR
 	}, nil
 }
 
+func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
+
+	if err := s.validateRequest(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	rc := s.cluster
+
+}
+
 func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{ClusterId: s.cluster.ID}
 }
@@ -88,3 +101,18 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 }
 
 // TODO validateLeader
+
+// checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
+// It returns nil if it can't get the ZBuf.
+func checkZBuf(rc *cluster.RaftCluster, id uint32) *keeperpb.Error {
+	zb := rc.GetZBufByID(id)
+	if zb != nil {
+		if zb.Meta.GetState() == metapb.ZBufState_ZBuf_Tombstone {
+			return &keeperpb.Error{
+				Type:    uint32(orpc.ErrInstanceTombstone),
+				Message: "store is tombstone",
+			}
+		}
+	}
+	return nil
+}
