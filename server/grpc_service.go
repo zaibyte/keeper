@@ -2,13 +2,15 @@ package server
 
 import (
 	"context"
+	"errors"
+	"io"
+	"sync/atomic"
+	"time"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
-	"github.com/pkg/errors"
-
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -26,14 +28,14 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 	if rc == nil {
 		return &keeperpb.GetZBufResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbuf := rc.GetZBufByID(request.GetInstanceId())
+	zbuf := rc.GetZBuf(request.GetInstanceId())
 	if zbuf == nil {
 		return &keeperpb.GetZBufResponse{Header: s.header()}, nil
 	}
 
 	return &keeperpb.GetZBufResponse{
 		Header: s.header(),
-		Zbuf:   zbuf.Meta,
+		Zbuf:   zbuf,
 	}, nil
 }
 
@@ -47,7 +49,7 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsR
 	if rc == nil {
 		return &keeperpb.GetAllZBufsResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbufs, err := rc.GetAllZBufs()
+	zbufs, err := rc.GetZBufs()
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +70,9 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	}
 
 	rc := s.cluster
+	if rc == nil {
+		return &keeperpb.ZBufHeartbeatResponse{Header: s.notBootstrappedHeader()}, nil
+	}
 
 	if kperr := checkZBuf(rc, request.GetId()); kperr != nil {
 		return &keeperpb.ZBufHeartbeatResponse{
@@ -76,7 +81,7 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	}
 
 	zid := request.GetId()
-	zbf := rc.GetZBufByID(zid)
+	zbf := rc.GetZBuf(zid)
 	if zbf == nil {
 		return nil, errors.Errorf("store %v not found", zid)
 	}
@@ -87,6 +92,76 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	}
 
 	return &keeperpb.ZBufHeartbeatResponse{}, nil
+}
+
+// heartbeatServer wraps KEEPER_ExtentHeartbeatServer to ensure when any error
+// occurs on Send() or Recv(), both endpoints will be closed.
+type heartbeatServer struct {
+	stream keeperpb.KEEPER_ExtentHeartbeatServer
+	closed int32
+}
+
+func (s *heartbeatServer) Recv() (*keeperpb.ExtentHeartbeatRequest, error) {
+	if atomic.LoadInt32(&s.closed) == 1 {
+		return nil, io.EOF
+	}
+	req, err := s.stream.Recv()
+	if err != nil {
+		atomic.StoreInt32(&s.closed, 1)
+		return nil, err
+	}
+	return req, nil
+}
+
+const heartbeatSendTimeout = 5 * time.Second
+
+var errSendHeartbeatTimeout = errors.New("send extent heartbeat timeout")
+
+func (s *heartbeatServer) Send(m *keeperpb.ExtentHeartbeatResponse) error {
+	if atomic.LoadInt32(&s.closed) == 1 {
+		return io.EOF
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.stream.Send(m) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			atomic.StoreInt32(&s.closed, 1)
+		}
+		return err
+	case <-time.After(heartbeatSendTimeout):
+		atomic.StoreInt32(&s.closed, 1)
+		return errSendHeartbeatTimeout
+	}
+}
+
+func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) error {
+
+	server := &heartbeatServer{stream: stream}
+	rc := s.cluster
+	if rc == nil {
+		resp := &keeperpb.ExtentHeartbeatResponse{
+			Header: s.notBootstrappedHeader(),
+		}
+		err := server.Send(resp)
+		return errors.WithStack(err)
+	}
+
+	var lastBind time.Time
+	for {
+		request, err := server.Recv()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+
+		if err = s.validateRequest(request.GetHeader()); err != nil {
+			return err
+		}
+
+	}
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
@@ -124,9 +199,9 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 // checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
 // It returns nil if it can't get the ZBuf.
 func checkZBuf(rc *cluster.RaftCluster, id uint32) *keeperpb.Error {
-	zb := rc.GetZBufByID(id)
+	zb := rc.GetZBuf(id)
 	if zb != nil {
-		if zb.Meta.GetState() == metapb.ZBufState_ZBuf_Tombstone {
+		if zb.GetState() == metapb.ZBufState_ZBuf_Tombstone {
 			return &keeperpb.Error{
 				Type:    uint32(orpc.ErrInstanceTombstone),
 				Message: "zbuf instance is tombstone",
