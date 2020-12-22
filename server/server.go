@@ -27,7 +27,7 @@ type Server struct {
 	serverLoopWg     sync.WaitGroup
 
 	httpSvr *xhttp.Server
-	cluster *cluster.RaftCluster
+	cluster cluster.Cluster
 
 	// For async region heartbeat.
 	hbStreams *hbstream.HeartbeatStreams
@@ -97,7 +97,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 		}
 	}
 
-	c, err := cluster.New(&cfg.Raft)
+	c, err := cluster.NewRaftCluster(&cfg.Raft)
 	if err != nil {
 		return nil, err
 	}

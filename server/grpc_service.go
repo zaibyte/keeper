@@ -25,11 +25,11 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 		return nil, err
 	}
 
-	rc := s.cluster
-	if rc == nil {
+	c := s.cluster
+	if c == nil {
 		return &keeperpb.GetZBufResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbuf := rc.GetZBuf(request.GetInstanceId())
+	zbuf := c.GetZBuf(request.GetInstanceId())
 	if zbuf == nil {
 		return &keeperpb.GetZBufResponse{Header: s.header()}, nil
 	}
@@ -46,14 +46,11 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsR
 		return nil, err
 	}
 
-	rc := s.cluster
-	if rc == nil {
+	c := s.cluster
+	if c == nil {
 		return &keeperpb.GetAllZBufsResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbufs, err := rc.GetZBufs()
-	if err != nil {
-		return nil, err
-	}
+	zbufs := c.GetZBufs()
 	if zbufs == nil {
 		return &keeperpb.GetAllZBufsResponse{Header: s.header()}, nil
 	}
@@ -70,24 +67,25 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 		return nil, err
 	}
 
-	rc := s.cluster
-	if rc == nil {
+	c := s.cluster
+	if c == nil {
 		return &keeperpb.ZBufHeartbeatResponse{Header: s.notBootstrappedHeader()}, nil
 	}
 
-	if kperr := checkZBuf(rc, request.GetId()); kperr != nil {
+	if kperr := checkZBuf(c, request.GetId()); kperr != nil {
 		return &keeperpb.ZBufHeartbeatResponse{
 			Header: s.errorHeader(kperr),
 		}, nil
 	}
 
 	zid := request.GetId()
-	zbf := rc.GetZBuf(zid)
+	zbf := c.GetZBuf(zid)
+
 	if zbf == nil {
 		return nil, errors.New(fmt.Sprintf("store %d not found", zid))
 	}
 
-	err := rc.HandleZBufHeartbeat(request)
+	err := c.HandleZBufHeartbeat(request)
 	if err != nil {
 		return nil, status.Errorf(codes.Unknown, err.Error())
 	}
@@ -218,7 +216,7 @@ func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRe
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
-	return &keeperpb.ResponseHeader{ClusterId: s.cluster.ID}
+	return &keeperpb.ResponseHeader{ClusterId: s.cluster.GetID()}
 }
 
 // validateRequest checks if Server is running and clusterID is matched.
@@ -227,15 +225,15 @@ func (s *Server) validateRequest(header *keeperpb.RequestHeader) error {
 	if s.IsClosed() {
 		return status.Errorf(codes.Unknown, "server not started")
 	}
-	if header.GetClusterId() != s.cluster.ID {
-		return status.Errorf(codes.FailedPrecondition, "mismatch cluster id, need %d but got %d", s.cluster.ID, header.GetClusterId())
+	if header.GetClusterId() != s.cluster.GetID() {
+		return status.Errorf(codes.FailedPrecondition, "mismatch cluster id, need %d but got %d", s.cluster.GetID(), header.GetClusterId())
 	}
 	return nil
 }
 
 func (s *Server) errorHeader(err *keeperpb.Error) *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
-		ClusterId: s.cluster.ID,
+		ClusterId: s.cluster.GetID(),
 		Error:     err,
 	}
 }
@@ -251,7 +249,7 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 
 // checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
 // It returns nil if it can't get the ZBuf.
-func checkZBuf(rc *cluster.RaftCluster, id uint32) *keeperpb.Error {
+func checkZBuf(rc cluster.Cluster, id uint32) *keeperpb.Error {
 	zb := rc.GetZBuf(id)
 	if zb != nil {
 		if zb.GetState() == metapb.ZBufState_ZBuf_Tombstone {

@@ -8,6 +8,9 @@ import (
 type Cluster interface {
 	Start() error
 	Stop()
+
+	GetID() uint64
+
 	ZBufer
 	Grouper
 	Heartbeater

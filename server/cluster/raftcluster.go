@@ -24,8 +24,8 @@ type RaftCluster struct {
 	ctx context.Context
 }
 
-// New creates a RaftCluster instance.
-func New(cfg *xraft.Config) (*RaftCluster, error) {
+// NewRaftCluster creates a RaftCluster instance.
+func NewRaftCluster(cfg *xraft.Config) (*RaftCluster, error) {
 
 	setLogger()
 
@@ -74,13 +74,17 @@ func (c *RaftCluster) Stop() {
 	c.nh.Stop()
 }
 
+func (c *RaftCluster) GetID() uint64 {
+	return c.ID
+}
+
 func (c *RaftCluster) GetZBuf(id uint32) *metapb.ZBuf {
 	return nil // TODO wait stm binary order encode/decode
 }
 
-func (c *RaftCluster) GetZBufs() ([]*metapb.ZBuf, error) {
+func (c *RaftCluster) GetZBufs() []*metapb.ZBuf {
 
-	return nil, nil // TODO how to get the notify
+	return nil // TODO how to get the notify
 }
 
 func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
