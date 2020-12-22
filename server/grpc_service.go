@@ -185,14 +185,14 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 	if rc == nil {
 		return &keeperpb.GetGroupResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	exts := rc.GetGroup(request.GetId())
-	if exts == nil {
+	group := rc.GetGroup(request.GetId())
+	if group == nil {
 		return &keeperpb.GetGroupResponse{Header: s.header()}, nil
 	}
 
 	return &keeperpb.GetGroupResponse{
 		Header: s.header(),
-		Exts:   exts,
+		Group:  group,
 	}, nil
 }
 
@@ -206,6 +206,15 @@ func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRe
 		return &keeperpb.GetAllGroupsResponse{Header: s.notBootstrappedHeader()}, nil
 	}
 
+	groups := rc.GetGroups()
+	if groups == nil {
+		return &keeperpb.GetAllGroupsResponse{Header: s.header()}, nil
+	}
+
+	return &keeperpb.GetAllGroupsResponse{
+		Header: s.header(),
+		Groups: groups,
+	}, nil
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {

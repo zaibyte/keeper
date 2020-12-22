@@ -91,6 +91,10 @@ func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest
 	return nil
 }
 
-func (c *RaftCluster) GetGroup(id uint32) []*metapb.Extent {
+func (c *RaftCluster) GetGroup(id uint32) *keeperpb.Group {
+	return nil
+}
+
+func (c *RaftCluster) GetGroups() map[uint32]*keeperpb.Group {
 	return nil
 }
