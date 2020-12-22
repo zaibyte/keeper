@@ -144,8 +144,7 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 		resp := &keeperpb.ExtentHeartbeatResponse{
 			Header: s.notBootstrappedHeader(),
 		}
-		err := server.Send(resp)
-		return errors.WithStack(err)
+		return server.Send(resp)
 	}
 
 	var lastBind time.Time
@@ -162,6 +161,18 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 			return err
 		}
 
+		zid := request.GetInstanceId()
+		if time.Since(lastBind) > s.cfg.HeartbeatStreamBindInterval.Duration {
+			s.hbStreams.BindStream(zid, server)
+			lastBind = time.Now()
+		}
+
+		err = rc.HandleExtentHeartbeat(request)
+		if err != nil {
+			msg := err.Error()
+			s.hbStreams.SendErr(uint32(orpc.ErrInternalServer), msg)
+			continue
+		}
 	}
 }
 

@@ -20,6 +20,9 @@ package config
 
 import (
 	"errors"
+	"time"
+
+	"g.tesamc.com/IT/zaipkg/typeutil"
 
 	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
@@ -33,6 +36,8 @@ type Config struct {
 
 	Deletion DeleteConfig `toml:"deletion"`
 	ZBuf     BufferConfig `toml:"z_buf"`
+
+	HeartbeatStreamBindInterval typeutil.Duration `toml:"heartbeat_stream_bind_interval"`
 }
 
 // 1Mi objects, it's enough for most cases.
@@ -60,6 +65,8 @@ func (c *Config) Validate() error {
 	return nil
 }
 
+const defaultHeartbeatStreamRebindInterval = time.Minute
+
 // Adjust is used to Adjust the keeper configurations.
 func (c *Config) Adjust() error {
 
@@ -68,6 +75,7 @@ func (c *Config) Adjust() error {
 	}
 
 	config.Adjust(&c.Deletion.Pending, defaultDeletePending)
+	config.Adjust(&c.HeartbeatStreamBindInterval, defaultHeartbeatStreamRebindInterval)
 
 	c.Raft.Adjust()
 

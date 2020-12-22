@@ -4,7 +4,7 @@ go 1.14
 
 require (
 	g.tesamc.com/IT/zaipkg v0.0.0-20201221090838-b6c0089e05b4
-	g.tesamc.com/IT/zproto v0.0.0-20201221071048-600e0e4b5017
+	g.tesamc.com/IT/zproto v0.0.0-20201222020121-524e77061e46
 	github.com/VictoriaMetrics/metrics v1.12.3 // indirect
 	github.com/cockroachdb/pebble v0.0.0-20201212194246-100e1a4acbe0 // indirect
 	github.com/golang/protobuf v1.4.3 // indirect

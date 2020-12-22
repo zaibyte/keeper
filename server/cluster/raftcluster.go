@@ -86,3 +86,7 @@ func (c *RaftCluster) GetZBufs() ([]*metapb.ZBuf, error) {
 func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
 	return nil
 }
+
+func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
+	return nil
+}
