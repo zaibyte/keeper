@@ -10,6 +10,9 @@ type JobsInfo struct {
 	NextID uint64
 }
 
+type JobInfo struct {
+}
+
 func NewJobsInfo() *JobsInfo {
 	return &JobsInfo{}
 }
