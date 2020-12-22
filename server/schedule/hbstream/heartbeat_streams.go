@@ -2,13 +2,13 @@ package hbstream
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/xlog"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
-
+	"g.tesamc.com/IT/keeper/server/core"
+	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
@@ -137,4 +137,55 @@ func (s *HeartbeatStreams) BindStream(zid uint32, stream HeartbeatStream) {
 	case s.streamCh <- update:
 	case <-s.hbStreamCtx.Done():
 	}
+}
+
+// SendMsg sends a message to related zbuf.
+func (s *HeartbeatStreams) SendMsg(ext *core.ExtentInfo, jobState keeperpb.JobState, msg *keeperpb.ExtentHeartbeatResponse) {
+
+	msg.Header = &keeperpb.ResponseHeader{ClusterId: s.clusterID}
+	msg.Id = ext.GroupID
+	msg.SeqId = uint32(ext.SeqID)
+	msg.State = ext.State
+	msg.JobState = jobState
+
+	select {
+	case s.msgCh <- msg:
+	case <-s.hbStreamCtx.Done():
+	}
+}
+
+// SendErr sends a error message to related zbuf.
+func (s *HeartbeatStreams) SendErr(errType uint32, errMsg string) {
+	msg := &keeperpb.ExtentHeartbeatResponse{
+		Header: &keeperpb.ResponseHeader{
+			ClusterId: s.clusterID,
+			Error: &keeperpb.Error{
+				Type:    errType,
+				Message: errMsg,
+			},
+		},
+	}
+
+	select {
+	case s.msgCh <- msg:
+	case <-s.hbStreamCtx.Done():
+	}
+}
+
+// MsgLength gets the length of msgCh.
+// For test only.
+func (s *HeartbeatStreams) MsgLength() int {
+	return len(s.msgCh)
+}
+
+// Drain consumes message from msgCh when disable background running.
+// For test only.
+func (s *HeartbeatStreams) Drain(count int) error {
+	if s.needRun {
+		return errors.New("hbstream running enabled")
+	}
+	for i := 0; i < count; i++ {
+		<-s.msgCh
+	}
+	return nil
 }
