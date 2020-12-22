@@ -90,3 +90,7 @@ func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) er
 func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
 	return nil
 }
+
+func (c *RaftCluster) GetGroup(id uint32) []*metapb.Extent {
+	return nil
+}

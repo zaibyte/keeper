@@ -176,6 +176,38 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 	}
 }
 
+func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
+	if err := s.validateRequest(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	rc := s.cluster
+	if rc == nil {
+		return &keeperpb.GetGroupResponse{Header: s.notBootstrappedHeader()}, nil
+	}
+	exts := rc.GetGroup(request.GetId())
+	if exts == nil {
+		return &keeperpb.GetGroupResponse{Header: s.header()}, nil
+	}
+
+	return &keeperpb.GetGroupResponse{
+		Header: s.header(),
+		Exts:   exts,
+	}, nil
+}
+
+func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRequest) (*keeperpb.GetAllGroupsResponse, error) {
+	if err := s.validateRequest(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	rc := s.cluster
+	if rc == nil {
+		return &keeperpb.GetAllGroupsResponse{Header: s.notBootstrappedHeader()}, nil
+	}
+
+}
+
 func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{ClusterId: s.cluster.ID}
 }
