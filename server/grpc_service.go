@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sync/atomic"
 	"time"
@@ -83,7 +84,7 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	zid := request.GetId()
 	zbf := rc.GetZBuf(zid)
 	if zbf == nil {
-		return nil, errors.Errorf("store %v not found", zid)
+		return nil, errors.New(fmt.Sprintf("store %d not found", zid))
 	}
 
 	err := rc.HandleZBufHeartbeat(request)
