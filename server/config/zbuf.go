@@ -28,15 +28,14 @@ func (c *BufferConfig) adjust() {
 	}
 }
 
-// Zai has four different location labels.
+// Zai has three different location labels.
 const (
-	LocationLabelRack     = "rack"
 	LocationLabelInstance = "instance"
 	LocationLabelDisk     = "disk"
 	LocationLabelNone     = "none"
 )
 
-var locationLabels = []string{LocationLabelRack, LocationLabelInstance, LocationLabelDisk, LocationLabelNone}
+var locationLabels = []string{LocationLabelInstance, LocationLabelDisk, LocationLabelNone}
 
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
