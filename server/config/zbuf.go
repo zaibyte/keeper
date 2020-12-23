@@ -28,14 +28,14 @@ func (c *BufferConfig) adjust() {
 	}
 }
 
-// Zai has three different location labels.
+// Zai has three different isolation levels.
 const (
-	LocationLabelInstance = "instance"
-	LocationLabelDisk     = "disk"
-	LocationLabelNone     = "none"
+	IsolationInstance = "instance"
+	IsolationDisk     = "disk"
+	IsolationNone     = "none"
 )
 
-var locationLabels = []string{LocationLabelInstance, LocationLabelDisk, LocationLabelNone}
+var locationLabels = []string{IsolationInstance, IsolationDisk, IsolationNone}
 
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
@@ -44,29 +44,29 @@ type ReplicationConfig struct {
 	// It can't be changed after a box set up.
 	Replicas uint64 `toml:"replicas"`
 
-	// The label key specified the location of a store.
-	// For example, "rack" means that we should place replicas to
-	// different racks.
-	LocationLabel string `toml:"location-label"`
+	// The key specified the isolation level of replicas.
+	// For example, "instance" means that we should place replicas to
+	// different instance.
+	IsolationLevel string `toml:"isolation-Level"`
 }
 
 const (
 	defaultReplicas = 2 // In Tesamc, we will start at 2 replicas first for saving overhead.
 )
 
-var defaultLocationLabel = LocationLabelInstance
+var defaultIsolationLevel = IsolationInstance
 
 func (c *ReplicationConfig) adjust() {
 	config.Adjust(c.Replicas, defaultReplicas)
 
-	if !isValidLocationLabel(c.LocationLabel) {
-		c.LocationLabel = defaultLocationLabel
+	if !isValidIsolation(c.IsolationLevel) {
+		c.IsolationLevel = defaultIsolationLevel
 	}
-	config.Adjust(&c.LocationLabel, defaultLocationLabel)
+	config.Adjust(&c.IsolationLevel, defaultIsolationLevel)
 	return
 }
 
-func isValidLocationLabel(ll string) bool {
+func isValidIsolation(ll string) bool {
 	for _, l := range locationLabels {
 		if ll == l {
 			return true
