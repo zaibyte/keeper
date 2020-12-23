@@ -1,4 +1,4 @@
-package cluster
+package raft
 
 import (
 	"g.tesamc.com/IT/zaipkg/xlog"

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"g.tesamc.com/IT/keeper/server/cluster/raft"
+
 	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -97,7 +99,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 		}
 	}
 
-	c, err := cluster.NewRaftCluster(&cfg.Raft)
+	c, err := raft.NewRaftCluster(&cfg.Raft)
 	if err != nil {
 		return nil, err
 	}

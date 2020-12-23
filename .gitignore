@@ -25,3 +25,5 @@ _testmain.go
 *.prof
 
 .idea/
+/cmd/kpctl/
+/cmd/objer/
