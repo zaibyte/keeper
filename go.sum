@@ -6,6 +6,8 @@ g.tesamc.com/IT/zaipkg v0.0.0-20201221090838-b6c0089e05b4 h1:8Ac8z/U6VVqZ2YmnYun
 g.tesamc.com/IT/zaipkg v0.0.0-20201221090838-b6c0089e05b4/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
 g.tesamc.com/IT/zaipkg v0.0.0-20201223082704-480faeabd6f4 h1:7o7NjfDJiS3wKpGPfZhyk044KIjUNkQd6QNWTsB2sNM=
 g.tesamc.com/IT/zaipkg v0.0.0-20201223082704-480faeabd6f4/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
+g.tesamc.com/IT/zaipkg v0.0.0-20201224072144-39f3c22f8d7b h1:DBBPh8+2K4morVZ3mTYTswJJViYuXZuvNKh2vYRuAW8=
+g.tesamc.com/IT/zaipkg v0.0.0-20201224072144-39f3c22f8d7b/go.mod h1:H4Y8KPQg3ljbGGM0sfjXMiv7DRyVyp23emko3iC+qdA=
 g.tesamc.com/IT/zproto v0.0.0-20201221071048-600e0e4b5017 h1:B/Y3HseFe1C0/x9yinczrMsqXc8nUPuRr/OSJw73q8A=
 g.tesamc.com/IT/zproto v0.0.0-20201221071048-600e0e4b5017/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
 g.tesamc.com/IT/zproto v0.0.0-20201222020121-524e77061e46 h1:lIcgq/7v1ZNG6ZljGq67y9k2cxLgMh0yaYTayiWHwAk=
@@ -14,6 +16,10 @@ g.tesamc.com/IT/zproto v0.0.0-20201222023326-8e2bba7cc2ee h1:eI6xNkNTFSZd4R/xOb+
 g.tesamc.com/IT/zproto v0.0.0-20201222023326-8e2bba7cc2ee/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
 g.tesamc.com/IT/zproto v0.0.0-20201222102011-2ddda8dc7032 h1:TxhBN89BCeumBOJ0vr1Bol4TDocEMMUlhywiWSWXVXY=
 g.tesamc.com/IT/zproto v0.0.0-20201222102011-2ddda8dc7032/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
+g.tesamc.com/IT/zproto v0.0.0-20201224073804-f7a01f695b63 h1:QSXFabC2nSyifA60kUteFiB5w6ISv9vC0YVyYVYpsdM=
+g.tesamc.com/IT/zproto v0.0.0-20201224073804-f7a01f695b63/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
+g.tesamc.com/IT/zproto v0.0.0-20201224074015-5b59bae5ad30 h1:045qHyYNRmmOYDPIan3WsLutcnMghOavWS9n3A/rcSM=
+g.tesamc.com/IT/zproto v0.0.0-20201224074015-5b59bae5ad30/go.mod h1:cOpEEu7RT7ocVlcIh/c4JmLSyIFQoPGbzU+77RVg1NE=
 github.com/AndreasBriese/bbloom v0.0.0-20190306092124-e2d15f34fcf9/go.mod h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8=
 github.com/BurntSushi/toml v0.3.1 h1:WXkYYl6Yr3qBf1K79EBnL4mak0OimBfB0XUf9Vl28OQ=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
@@ -205,6 +211,7 @@ github.com/lni/dragonboat/v3 v3.1.1-0.20201211124920-79d5e54396f7 h1:6UyDybBR0tV
 github.com/lni/dragonboat/v3 v3.1.1-0.20201211124920-79d5e54396f7/go.mod h1:xWy5WpznZhICdIkiKZ0/chgiui3W/MF8ttoA48ff8RI=
 github.com/lni/goutils v1.2.3-0.20201010045919-3885c6f6643f h1:1nMbXuZjsUsxOYWu08fasNftOnW9sK53ZslvRTweCZ4=
 github.com/lni/goutils v1.2.3-0.20201010045919-3885c6f6643f/go.mod h1:PUPtBAnZlRPUKWUXCsYkIRWubJbtNHpTAee0sczhlf4=
+github.com/magiconair/properties v1.8.0 h1:LLgXmsheXeRoUOBOjtwPQCWIYqM/LU1ayDtDePerRcY=
 github.com/magiconair/properties v1.8.0/go.mod h1:PppfXfuXeibc/6YijjN8zIbojt8czPbwD3XqdrwzmxQ=
 github.com/mattn/go-colorable v0.1.2/go.mod h1:U0ppj6V5qS13XJ6of8GYAs25YV2eR4EVcfRqFIhoBtE=
 github.com/mattn/go-isatty v0.0.7/go.mod h1:Iq45c/XA43vh69/j3iqttzPXn0bhXyGjM0Hdxcsrc5s=
