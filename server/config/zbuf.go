@@ -35,7 +35,7 @@ const (
 	IsolationNone     = "none"
 )
 
-var isolationLevels = []string{IsolationInstance, IsolationDisk, IsolationNone}
+var ValidIsolationLevels = []string{IsolationInstance, IsolationDisk, IsolationNone}
 
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
@@ -66,12 +66,12 @@ func (c *ReplicationConfig) adjust() {
 	}
 	config.Adjust(&c.IsolationLevel, defaultIsolationLevel)
 
-	c.IsolationLevels = makeIsolationLabels(c.IsolationLevel)
+	c.IsolationLevels = MakeIsolationLevels(c.IsolationLevel)
 
 	return
 }
 
-func makeIsolationLabels(level string) []string {
+func MakeIsolationLevels(level string) []string {
 	switch level {
 	case IsolationDisk:
 		return []string{IsolationDisk, IsolationInstance}
@@ -83,7 +83,7 @@ func makeIsolationLabels(level string) []string {
 }
 
 func isValidIsolation(ll string) bool {
-	for _, l := range isolationLevels {
+	for _, l := range ValidIsolationLevels {
 		if ll == l {
 			return true
 		}
