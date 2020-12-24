@@ -35,7 +35,7 @@ const (
 	IsolationNone     = "none"
 )
 
-var locationLabels = []string{IsolationInstance, IsolationDisk, IsolationNone}
+var isolationLevels = []string{IsolationInstance, IsolationDisk, IsolationNone}
 
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
@@ -48,8 +48,8 @@ type ReplicationConfig struct {
 	// For example, "instance" means that we should place replicas to
 	// different instance.
 	IsolationLevel string `toml:"isolation-Level"`
-	// IsolationLabels is the whole isolation levels under the IsolationLevel which specified above.
-	IsolationLabels []string
+	// IsolationLevels is the whole isolation levels under the IsolationLevel which specified above.
+	IsolationLevels []string
 }
 
 const (
@@ -66,7 +66,7 @@ func (c *ReplicationConfig) adjust() {
 	}
 	config.Adjust(&c.IsolationLevel, defaultIsolationLevel)
 
-	c.IsolationLabels = makeIsolationLabels(c.IsolationLevel)
+	c.IsolationLevels = makeIsolationLabels(c.IsolationLevel)
 
 	return
 }
@@ -83,7 +83,7 @@ func makeIsolationLabels(level string) []string {
 }
 
 func isValidIsolation(ll string) bool {
-	for _, l := range locationLabels {
+	for _, l := range isolationLevels {
 		if ll == l {
 			return true
 		}

@@ -41,3 +41,10 @@ func Target(disk *core.DiskInfo, filters []Filter) bool {
 	}
 	return true
 }
+
+type NopFilter struct {
+}
+
+func (n *NopFilter) Target(disk *core.DiskInfo) bool {
+	return true
+}

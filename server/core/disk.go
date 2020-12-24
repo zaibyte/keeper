@@ -1,6 +1,9 @@
 package core
 
-import "g.tesamc.com/IT/zproto/pkg/metapb"
+import (
+	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+)
 
 type DiskInfo struct {
 	InstanceID uint32 // For getting instance which disk belong to directly.
@@ -34,4 +37,15 @@ func (d *DiskInfo) IsFull() bool {
 
 func (d *DiskInfo) IsOffline() bool {
 	return d.State == metapb.DiskState_Disk_Offline
+}
+
+// GetIsolationValue gets isolation level value.
+// Return instanceID or diskID.
+func (d *DiskInfo) GetIsolationValue(key string) uint32 {
+	switch key {
+	case config.IsolationDisk:
+		return d.GetId()
+	default:
+		return d.InstanceID
+	}
 }
