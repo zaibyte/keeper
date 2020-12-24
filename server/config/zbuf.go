@@ -8,10 +8,25 @@ type BufferConfig struct {
 	// key is extent version, value is min writable.
 	MinWritable map[uint16]uint32 `toml:"min_writable"`
 	PutPolicies []PutPolicy       `toml:"put_policies"`
+
+	//
+	//      high space stage         transition stage           low space stage
+	//   |--------------------|-----------------------------|-------------------------|
+	//   ^                    ^                             ^                         ^
+	//   0       HighSpaceRatio * capacity       LowSpaceRatio * capacity          capacity
+	//
+	// LowSpaceRatio is the lowest usage ratio of disk which regraded as low space.
+	// When in low space, disk space score increases to very large and varies inversely with available size.
+	LowSpaceRatio float64 `toml:"low-space-ratio"`
+	// HighSpaceRatio is the highest usage ratio of disk which regraded as high space.
+	// High space means there is a lot of spare capacity, and disk space score varies directly with used size.
+	HighSpaceRatio float64 `toml:"high-space-ratio"`
 }
 
 const (
-	defaultMinWritable = 24
+	defaultMinWritable    = 24
+	defaultLowSpaceRatio  = 0.8
+	defaultHighSpaceRatio = 0.7
 )
 
 // TODO add more checking
@@ -26,6 +41,9 @@ func (c *BufferConfig) adjust() {
 		c.PutPolicies = make([]PutPolicy, 1)
 		c.PutPolicies[0] = DefaultPutPolicy
 	}
+
+	config.Adjust(&c.HighSpaceRatio, defaultHighSpaceRatio)
+	config.Adjust(&c.LowSpaceRatio, defaultLowSpaceRatio)
 }
 
 // Zai has three different isolation levels.
