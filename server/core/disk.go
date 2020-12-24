@@ -58,7 +58,7 @@ const (
 	// and the write operations won't be frequent, so the storage overhead is low, compare to the size taken
 	// by extent, that could be ignored.
 	defaultAmplification = 1
-	maxScore             = 1024 * 1024 * 1024 // PB.
+	maxScore             = 1024 * 1024 * 1024
 	minWeight            = 1e-6
 )
 

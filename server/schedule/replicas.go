@@ -54,15 +54,3 @@ func (r *ReplicaStrategy) SelectDiskToAdd(coLocationDisks []*core.DiskInfo, filt
 		Sort(filter.DiskScoreComparer(r.highSpaceRatio, r.lowSpaceRatio)). // less region score is better
 		PickFirst()
 }
-
-// SelectStoreToReplace returns a store to replace oldStore. The location
-// placement after scheduling should be not worse than original.
-func (r *ReplicaStrategy) SelectDiskToReplace() {
-
-}
-
-// SelectStoreToImprove returns a store to replace oldStore. The location
-// placement after scheduling should be better than original.
-func (r *ReplicaStrategy) SelectDiskToImprove() {
-
-}
