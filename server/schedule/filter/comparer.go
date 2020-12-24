@@ -8,8 +8,8 @@ import (
 // sort candidate disks.
 type DiskComparer func(a, b *core.DiskInfo) int
 
-// RegionScoreComparer creates a DiskComparer to sort disk by disk space score.
-func RegionScoreComparer(highSpaceRatio, lowSpaceRatio float64) DiskComparer {
+// DiskScoreComparer creates a DiskComparer to sort disk by disk space score.
+func DiskScoreComparer(highSpaceRatio, lowSpaceRatio float64) DiskComparer {
 	return func(a, b *core.DiskInfo) int {
 		sa := a.SpaceScore(highSpaceRatio, lowSpaceRatio, 0)
 		sb := b.SpaceScore(highSpaceRatio, lowSpaceRatio, 0)
