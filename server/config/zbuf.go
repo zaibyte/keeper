@@ -48,6 +48,8 @@ type ReplicationConfig struct {
 	// For example, "instance" means that we should place replicas to
 	// different instance.
 	IsolationLevel string `toml:"isolation-Level"`
+	// IsolationLabels is the whole isolation levels under the IsolationLevel which specified above.
+	IsolationLabels []string
 }
 
 const (
@@ -63,7 +65,21 @@ func (c *ReplicationConfig) adjust() {
 		c.IsolationLevel = defaultIsolationLevel
 	}
 	config.Adjust(&c.IsolationLevel, defaultIsolationLevel)
+
+	c.IsolationLabels = makeIsolationLabels(c.IsolationLevel)
+
 	return
+}
+
+func makeIsolationLabels(level string) []string {
+	switch level {
+	case IsolationDisk:
+		return []string{IsolationDisk, IsolationInstance}
+	case IsolationInstance:
+		return []string{IsolationInstance}
+	default:
+		return []string{}
+	}
 }
 
 func isValidIsolation(ll string) bool {
