@@ -35,6 +35,7 @@ func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio f
 // SelectDiskToAdd returns the disk to add a replica to a group.
 // `coLocationDisks` are the disks used to compare location with target disk.
 // `filters` is used to set up filters based on the context that calling this method.
+// TODO add filters supports
 //
 // For example, to select a target disk to replace a group's extent, we can use
 // the extent list with the extent removed as `coLocationDisks`.
