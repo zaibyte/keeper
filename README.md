@@ -1,6 +1,6 @@
 # Keeper
 
-Keeper is used to manage Zai box. Each box has a keeper.
+Keeper is used to manage Zai box. Each Zai box has a keeper.
 
 Keeper supports distribution and fault-tolerance by [dragonboat](https://github.com/lni/dragonboat).
 

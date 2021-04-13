@@ -20,3 +20,9 @@ require (
 	google.golang.org/grpc v1.29.1
 	google.golang.org/protobuf v1.25.0 // indirect
 )
+
+// TODO GitLAB proxy issues
+replace (
+	g.tesamc.com/IT/zaipkg v0.0.0-20201224072144-39f3c22f8d7b => ../zaipkg
+	g.tesamc.com/IT/zproto v0.0.0-20201224074015-5b59bae5ad30 => ../zproto
+)
