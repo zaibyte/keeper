@@ -83,6 +83,12 @@ func registerHandler(ctx context.Context, svr *Server, builders ...HandlerBuilde
 }
 
 func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
+
+	err = cfg.Adjust()
+	if err != nil {
+		return
+	}
+
 	s = &Server{
 		cfg: cfg,
 		ctx: ctx,

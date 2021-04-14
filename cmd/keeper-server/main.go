@@ -3,16 +3,23 @@ package main
 import (
 	"context"
 	"log"
+	"math/rand"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"g.tesamc.com/IT/keeper/metric"
 	"g.tesamc.com/IT/keeper/server"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-
 	scfg "g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
+	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
+	"g.tesamc.com/IT/zaipkg/xtime/hlc"
+	"g.tesamc.com/IT/zaipkg/xtime/hlc/mhlc"
+	"g.tesamc.com/IT/zaipkg/xtime/systimemon"
+
+	"github.com/templexxx/tsc"
 )
 
 const _appName = "zai-keeper"
@@ -23,16 +30,8 @@ func main() {
 
 	var cfg scfg.Config
 	config.Load(&cfg)
-	err := cfg.Validate()
-	if err != nil {
-		log.Fatalln(err)
-	}
-	err = cfg.Adjust()
-	if err != nil {
-		log.Fatalln(err)
-	}
 
-	_, err = cfg.App.Log.MakeLogger(_appName)
+	_, err := cfg.App.Log.MakeLogger(_appName)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -61,7 +60,19 @@ func main() {
 		cancel()
 	}()
 
-	if err := svr.Run(); err != nil {
+	rand.Seed(tsc.UnixNano())
+
+	go systimemon.StartMonitor(ctx, tsc.UnixNano, func() {
+		xlog.Error("system time jumps backward")
+		metric.TimeJumpBackCounter.Inc()
+	})
+
+	go app.TimeCalibrateLoop(ctx, cfg.App.TimeCalibrateInterval.Duration)
+
+	mh := mhlc.New()
+	hlc.InitGlobalHLC(mh)
+
+	if err = svr.Run(); err != nil {
 		xlog.Fatal(xerrors.WithMessage(err, "run server failed").Error())
 	}
 

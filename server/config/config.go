@@ -58,8 +58,8 @@ func (c *Config) Validate() error {
 		return errors.New("illegal boxID, boxID should be: [1, 256)")
 	}
 
-	if c.App.InstanceID == "" {
-		return errors.New("instanceID can not be empty")
+	if c.App.InstanceID == 0 {
+		return errors.New("instanceID can not be 0")
 	}
 
 	return nil
