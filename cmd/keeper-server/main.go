@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"g.tesamc.com/IT/zaipkg/xruntime"
 	"log"
 	"math/rand"
 	"os"
@@ -25,6 +26,8 @@ import (
 const _appName = "zai-keeper"
 
 func main() {
+
+	xruntime.AutoGOMAXPROCS()
 
 	config.Init(_appName)
 
