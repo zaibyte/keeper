@@ -35,7 +35,7 @@ type Config struct {
 	Raft xraft.Config `toml:"raft"`
 
 	Deletion DeleteConfig `toml:"deletion"`
-	ZBuf     BufferConfig `toml:"z_buf"`
+	ZBuf     BufferConfig `toml:"zbuf"`
 
 	HeartbeatStreamBindInterval typeutil.Duration `toml:"heartbeat_stream_bind_interval"`
 }
