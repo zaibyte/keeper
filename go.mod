@@ -13,8 +13,7 @@ require (
 	github.com/kr/pretty v0.2.1 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/lni/dragonboat/v3 v3.1.1-0.20201211124920-79d5e54396f7
-	github.com/magiconair/properties v1.8.0
-	github.com/pkg/errors v0.9.1
+	github.com/stretchr/testify v1.6.1
 	golang.org/x/exp v0.0.0-20201210212021-a20c86df00b4 // indirect
 	google.golang.org/grpc v1.29.1
 	google.golang.org/protobuf v1.25.0 // indirect
