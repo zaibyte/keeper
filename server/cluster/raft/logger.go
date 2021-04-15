@@ -8,13 +8,11 @@ import (
 // TODO may support pkgName in future.
 func setLogger() {
 	logger.SetLoggerFactory(func(pkgName string) logger.ILogger {
-		return &iLogger{xlog.GetLogger()}
+		return &iLogger{}
 	})
 }
 
-type iLogger struct {
-	*xlog.ErrorLogger
-}
+type iLogger struct{}
 
 func (l *iLogger) SetLevel(level logger.LogLevel) {
 	switch level {
