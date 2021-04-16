@@ -1,6 +1,6 @@
 module g.tesamc.com/IT/keeper
 
-go 1.14
+go 1.16
 
 require (
 	g.tesamc.com/IT/zaipkg v0.0.0-20210221102003-7de4fb06bd59
