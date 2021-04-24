@@ -24,8 +24,8 @@ type Client interface {
 	// GetWritableGroup gets a writable group which matches the objectSize.
 	GetWritableGroup(ctx context.Context, objectSize int) (*Group, error)
 
-	// GetInstanceAddr gets instance address by its ID.
-	GetInstanceAddr(ctx context.Context, instanceID uint64) (string, error)
+	// GetInstanceAddrs gets instance addresses by its ID.
+	GetInstanceAddrs(ctx context.Context, instanceID uint64) ([]string, error)
 
 	// Close closes the client.
 	Close()
