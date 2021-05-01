@@ -17,6 +17,7 @@ require (
 	golang.org/x/exp v0.0.0-20201210212021-a20c86df00b4 // indirect
 	google.golang.org/grpc v1.29.1
 	google.golang.org/protobuf v1.25.0 // indirect
+	github.com/templexxx/tsc v0.0.3
 )
 
 // TODO GitLAB proxy issues

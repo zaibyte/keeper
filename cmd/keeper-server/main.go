@@ -70,6 +70,8 @@ func main() {
 		metric.TimeJumpBackCounter.Inc()
 	})
 
+	tsc.ResetEnabled(true)
+
 	go app.TimeCalibrateLoop(ctx, cfg.App.TimeCalibrateInterval.Duration)
 
 	mh := mhlc.New()
