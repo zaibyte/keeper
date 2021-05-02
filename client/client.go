@@ -2,19 +2,15 @@ package keeper
 
 import (
 	"context"
-
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
 // Client is a keeper client.
 // It should not be used after calling Close().
 type Client interface {
-	// Get gets the box ID from keeper.
-	GetBoxID(ctx context.Context) uint64
-	// Get gets the cluster ID from keeper.
+
+	// GetClusterID gets the cluster ID from keeper.
 	GetClusterID(ctx context.Context) uint64
-	// GetAllMembers gets the members Info from Keeper.
-	GetAllMembers(ctx context.Context) ([]*keeperpb.Member, error)
+
 	// GetLeaderAddr returns current leader's address. It returns "" before
 	// syncing leader from server.
 	GetLeaderAddr() string
