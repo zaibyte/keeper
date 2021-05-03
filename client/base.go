@@ -1,4 +1,4 @@
-package keeper
+package client
 
 import (
 	"context"
@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc"
 )
 
-// baseC is a basic client for all other complex client.
+// baseClient is a basic client for all other complex client.
 // It provides basic connection maintainer & member updating.
-type baseC struct {
+type baseClient struct {
 	boxID      uint64
 	clusterID  uint64
 	instanceID uint64
@@ -53,40 +53,40 @@ var (
 )
 
 // ClientOption configures client.
-type ClientOption func(c *baseC)
+type ClientOption func(c *baseClient)
 
 // WithGRPCDialOptions configures the client with gRPC dial options.
 func WithGRPCDialOptions(opts ...grpc.DialOption) ClientOption {
-	return func(c *baseC) {
+	return func(c *baseClient) {
 		c.gRPCDialOptions = append(c.gRPCDialOptions, opts...)
 	}
 }
 
 // WithCustomTimeoutOption configures the client with timeout option.
 func WithCustomTimeoutOption(timeout time.Duration) ClientOption {
-	return func(c *baseC) {
+	return func(c *baseClient) {
 		c.timeout = timeout
 	}
 }
 
 // WithForwardingOption configures the client with forwarding option.
 func WithForwardingOption(enableForwarding bool) ClientOption {
-	return func(c *baseC) {
+	return func(c *baseClient) {
 		c.enableForwarding = enableForwarding
 	}
 }
 
 // WithMaxErrorRetry configures the client max retry times when connect meets error.
 func WithMaxErrorRetry(count int) ClientOption {
-	return func(c *baseC) {
+	return func(c *baseClient) {
 		c.maxRetryTimes = count
 	}
 }
 
-// newBaseC returns a new baseC.
-func newBaseC(ctx context.Context, urls []string, opts ...ClientOption) (*baseC, error) {
+// newBaseC returns a new baseClient.
+func newBaseC(ctx context.Context, urls []string, opts ...ClientOption) (*baseClient, error) {
 	ctx1, cancel := context.WithCancel(ctx)
-	c := &baseC{
+	c := &baseClient{
 		urls:          urls,
 		checkLeaderCh: make(chan struct{}, 1),
 		ctx:           ctx1,
@@ -114,7 +114,7 @@ func newBaseC(ctx context.Context, urls []string, opts ...ClientOption) (*baseC,
 	return c, nil
 }
 
-func (c *baseC) initRetry(f func() error) error {
+func (c *baseClient) initRetry(f func() error) error {
 	var err error
 	for i := 0; i < c.maxRetryTimes; i++ {
 		if err = f(); err == nil {
@@ -129,7 +129,7 @@ func (c *baseC) initRetry(f func() error) error {
 	return err
 }
 
-func (c *baseC) memberLoop() {
+func (c *baseClient) memberLoop() {
 	defer c.wg.Done()
 
 	ctx, cancel := context.WithCancel(c.ctx)
@@ -150,7 +150,7 @@ func (c *baseC) memberLoop() {
 }
 
 // ScheduleCheckLeader is used to check leader.
-func (c *baseC) ScheduleCheckLeader() {
+func (c *baseClient) ScheduleCheckLeader() {
 	select {
 	case c.checkLeaderCh <- struct{}{}:
 	default:
@@ -158,12 +158,12 @@ func (c *baseC) ScheduleCheckLeader() {
 }
 
 // GetClusterID returns the ClusterID.
-func (c *baseC) GetClusterID(context.Context) uint64 {
+func (c *baseClient) GetClusterID(context.Context) uint64 {
 	return c.clusterID
 }
 
 // GetLeaderAddr returns the leader address.
-func (c *baseC) GetLeaderAddr() string {
+func (c *baseClient) GetLeaderAddr() string {
 	leaderAddr := c.leader.Load()
 	if leaderAddr == nil {
 		return ""
@@ -173,11 +173,11 @@ func (c *baseC) GetLeaderAddr() string {
 
 // GetURLs returns the URLs.
 // For testing use. It should only be called when the client is closed.
-func (c *baseC) GetURLs() []string {
+func (c *baseClient) GetURLs() []string {
 	return c.urls
 }
 
-func (c *baseC) initClusterID() error {
+func (c *baseClient) initClusterID() error {
 	ctx, cancel := context.WithCancel(c.ctx)
 	defer cancel()
 	for _, u := range c.urls {
@@ -194,7 +194,7 @@ func (c *baseC) initClusterID() error {
 	return errFailInitClusterID
 }
 
-func (c *baseC) updateMember() error {
+func (c *baseClient) updateMember() error {
 	for _, u := range c.urls {
 		ctx, cancel := context.WithTimeout(c.ctx, updateMemberTimeout)
 		members, err := c.getMembers(ctx, u)
@@ -227,7 +227,7 @@ func (c *baseC) updateMember() error {
 	return errors.New("leader address don't exist")
 }
 
-func (c *baseC) getMembers(ctx context.Context, url string) (*keeperpb.GetMemberResponse, error) {
+func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetMemberResponse, error) {
 	cc, err := c.getOrCreateGRPCConn(url)
 	if err != nil {
 		return nil, err
@@ -239,7 +239,7 @@ func (c *baseC) getMembers(ctx context.Context, url string) (*keeperpb.GetMember
 	return members, nil
 }
 
-func (c *baseC) updateURLs(members map[uint64]string) {
+func (c *baseClient) updateURLs(members map[uint64]string) {
 	urls := make([]string, 0, len(members))
 	for _, url := range members {
 		urls = append(urls, url)
@@ -255,7 +255,7 @@ func (c *baseC) updateURLs(members map[uint64]string) {
 	c.urls = urls
 }
 
-func (c *baseC) switchLeader(addr string) error {
+func (c *baseClient) switchLeader(addr string) error {
 
 	oldLeader := c.GetLeaderAddr()
 	if addr == oldLeader {
@@ -272,7 +272,7 @@ func (c *baseC) switchLeader(addr string) error {
 	return nil
 }
 
-func (c *baseC) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) {
+func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) {
 	conn, ok := c.conns.Load(addr)
 	if ok {
 		return conn.(*grpc.ClientConn), nil

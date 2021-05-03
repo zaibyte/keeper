@@ -1,43 +1,77 @@
-package keeper
+package client
 
 import (
 	"context"
-	"time"
+	"sync"
 
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
-const (
-	defaultTimeout        = 3 * time.Second
-	dialTimeout           = 3 * time.Second
-	updateMemberTimeout   = time.Second // Use a shorter timeout to recover faster from network isolation.
-	maxInitClusterRetries = 100
-	retryInterval         = 1 * time.Second
-	maxRetryTimes         = 5
-)
+// Client implements Clienter based on baseClient.
+type Client struct {
+	*baseClient
 
-// Client is a keeper client.
-// It should not be used after calling Close().
-type Client interface {
+	wg     sync.WaitGroup
+	ctx    context.Context
+	cancel context.CancelFunc
 
-	// Start starts the client.
-	Start() error
-	// Close closes the client.
-	Close()
+	leaderNetworkFailure int32
+}
 
-	// GetClusterID gets the cluster ID.
-	// Return cluster_id in client directly.
-	GetClusterID() uint64
-	// GetLeaderAddr returns current leader's address. It returns "" before
-	// syncing leader from Keeper.
-	GetLeaderAddr() string
+// New creates a PD client.
+func New(pdAddrs []string, opts ...ClientOption) (Clienter, error) {
+	return NewClientWithContext(context.Background(), pdAddrs, opts...)
+}
 
-	// GetZBufAddrs gets zbuf instance addresses by its ID.
-	GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error)
-	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
-	GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error)
-	// GetGroupByID gets a group by id.
-	GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error)
-	// DeleteObj deletes object by oid.
-	DeleteObj(ctx context.Context, oid uint64) error
+// NewClientWithContext creates a PD client with context.
+func NewClientWithContext(ctx context.Context, pdAddrs []string, opts ...ClientOption) (Clienter, error) {
+	log.Info("[pd] create pd client with endpoints", zap.Strings("pd-address", pdAddrs))
+	base, err := newBaseClient(ctx, addrsToUrls(pdAddrs), security, opts...)
+	if err != nil {
+		return nil, err
+	}
+	c := &client{
+		baseClient:        base,
+		checkTSDeadlineCh: make(chan struct{}),
+	}
+
+	c.updateTSODispatcher()
+	c.wg.Add(3)
+	go c.tsLoop()
+	go c.tsCancelLoop()
+	go c.leaderCheckLoop()
+
+	return c, nil
+}
+
+func (G *Client) Start() error {
+	panic("implement me")
+}
+
+func (G *Client) Close() {
+	panic("implement me")
+}
+
+func (G *Client) GetClusterID() uint64 {
+	panic("implement me")
+}
+
+func (G *Client) GetLeaderAddr() string {
+	panic("implement me")
+}
+
+func (G *Client) GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error) {
+	panic("implement me")
+}
+
+func (G *Client) GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error) {
+	panic("implement me")
+}
+
+func (G *Client) GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error) {
+	panic("implement me")
+}
+
+func (G *Client) DeleteObj(ctx context.Context, oid uint64) error {
+	panic("implement me")
 }
