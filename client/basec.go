@@ -19,6 +19,7 @@ import (
 )
 
 // baseC is a basic client for all other complex client.
+// It provides basic connection maintainer & member updating.
 type baseC struct {
 	boxID      uint64
 	clusterID  uint64
