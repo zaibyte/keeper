@@ -2,6 +2,8 @@ package keeper
 
 import (
 	"context"
+
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
 // Client is a keeper client.
@@ -23,9 +25,9 @@ type Client interface {
 	// GetZBufAddrs gets zbuf instance addresses by its ID.
 	GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error)
 	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
-	GetWritableGroup(ctx context.Context, objectSize int) (*Group, error)
+	GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error)
 	// GetGroupByID gets a group by id.
-	GetGroupByID(ctx context.Context, regionID uint64) (*Group, error)
+	GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error)
 	// DeleteObj deletes object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
 }
