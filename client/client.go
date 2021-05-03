@@ -2,8 +2,18 @@ package keeper
 
 import (
 	"context"
+	"time"
 
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+)
+
+const (
+	defaultTimeout        = 3 * time.Second
+	dialTimeout           = 3 * time.Second
+	updateMemberTimeout   = time.Second // Use a shorter timeout to recover faster from network isolation.
+	maxInitClusterRetries = 100
+	retryInterval         = 1 * time.Second
+	maxRetryTimes         = 5
 )
 
 // Client is a keeper client.
