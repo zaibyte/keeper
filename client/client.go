@@ -8,21 +8,24 @@ import (
 // It should not be used after calling Close().
 type Client interface {
 
-	// GetClusterID gets the cluster ID from keeper.
-	GetClusterID(ctx context.Context) uint64
-
-	// GetLeaderAddr returns current leader's address. It returns "" before
-	// syncing leader from server.
-	GetLeaderAddr() string
-
-	// GetGroupByID gets a group by id.
-	GetGroupByID(ctx context.Context, regionID uint64) (*Group, error)
-	// GetWritableGroup gets a writable group which matches the objectSize.
-	GetWritableGroup(ctx context.Context, objectSize int) (*Group, error)
-
-	// GetInstanceAddrs gets instance addresses by its ID.
-	GetInstanceAddrs(ctx context.Context, instanceID uint64) ([]string, error)
-
+	// Start starts the client.
+	Start() error
 	// Close closes the client.
 	Close()
+
+	// GetClusterID gets the cluster ID.
+	// Return cluster_id in client directly.
+	GetClusterID() uint64
+	// GetLeaderAddr returns current leader's address. It returns "" before
+	// syncing leader from Keeper.
+	GetLeaderAddr() string
+
+	// GetZBufAddrs gets zbuf instance addresses by its ID.
+	GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error)
+	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
+	GetWritableGroup(ctx context.Context, objectSize int) (*Group, error)
+	// GetGroupByID gets a group by id.
+	GetGroupByID(ctx context.Context, regionID uint64) (*Group, error)
+	// DeleteObj deletes object by oid.
+	DeleteObj(ctx context.Context, oid uint64) error
 }
