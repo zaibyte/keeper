@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/zaipkg/grpcutil"
-
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
@@ -31,7 +30,7 @@ type Client struct {
 
 	leaderNetworkFailure int32
 
-	nextConn int64
+	delRing *Ring
 }
 
 const (
@@ -77,13 +76,15 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	c := &Client{
 		cfg:        cfg,
 		baseClient: base,
+		delRing:    newRandRing(12),
 	}
 
 	c.adjustConfig()
 
-	c.wg.Add(2)
+	c.wg.Add(3)
 	go c.locationUpdateLoop()
 	go c.leaderCheckLoop()
+	go c.delLoop()
 
 	return c, nil
 }
@@ -157,6 +158,45 @@ func (c *Client) leaderCheckLoop() {
 		case <-ticker.C:
 			c.checkLeaderHealth(leaderCheckLoopCtx)
 		}
+	}
+}
+
+// BatchDeleteCnt is count of oids waiting for being sent to Keeper.
+const BatchDeleteCnt = 1024
+
+func (c *Client) delLoop() {
+	defer c.wg.Done()
+
+	ctx1, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+
+	oids := make([]uint64, 0, BatchDeleteCnt)
+
+	for {
+		if len(oids) == BatchDeleteCnt {
+			ctx, cancel := context.WithTimeout(c.ctx, c.timeout)
+			req := &keeperpb.DeleteObjsRequest{
+				Header: c.requestHeader(),
+				Oids:   oids,
+			}
+			ctx = grpcutil.BuildForwardContext(ctx1, c.GetLeaderAddr())
+			_, err := c.getClient(true).DeleteObjs(ctx, req)
+			cancel()
+
+			oids = oids[:0]
+
+			if err != nil {
+				c.ScheduleCheckLeader()
+				time.Sleep(time.Second)
+				continue
+			}
+		}
+		oid, has := c.delRing.TryPop()
+		if !has {
+			time.Sleep(time.Second)
+			continue
+		}
+		oids = append(oids, oid)
 	}
 }
 
@@ -244,9 +284,10 @@ func (c *Client) GetGroupByID(ctx context.Context, groupID uint32) (*keeperpb.Gr
 	return resp.GetGroup(), nil
 }
 
-// TODO Delete will buffer
 func (c *Client) DeleteObj(ctx context.Context, oid uint64) error {
-	panic("implement me")
+
+	c.delRing.Push(oid)
+	return nil
 }
 
 // leaderClient gets the client of current PD leader.
