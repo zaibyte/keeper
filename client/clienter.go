@@ -34,7 +34,7 @@ type Clienter interface {
 	GetLeaderAddr() string
 
 	// GetZBufAddrs gets zbuf instance addresses by its ID.
-	GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error)
+	GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string, error)
 	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
 	GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error)
 	// GetGroupByID gets a group by id.

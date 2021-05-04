@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/grpcutil"
+
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
@@ -51,6 +53,9 @@ const (
 )
 
 type Config struct {
+	BoxID      uint64
+	InstanceID uint32
+
 	MaxWritableGroupsCnt   int
 	WritableGroupsInterval time.Duration
 
@@ -65,7 +70,7 @@ func New(cfg Config, keeperAddrs []string, opts ...ClientOption) (Clienter, erro
 // NewWithContext creates a Keeper client with context.
 func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (Clienter, error) {
 	xlog.Infof("[keeper] create keeper client with endpoints: %s", strings.Join(keeperAddrs, ","))
-	base, err := newBaseClient(ctx, keeperAddrs, opts...)
+	base, err := newBaseClient(ctx, cfg.BoxID, cfg.InstanceID, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +207,20 @@ func (c *baseClient) GetLeaderAddr() string {
 }
 
 // TODO Update zbuf addresss background
-func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error) {
-	panic("implement me")
+func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	req := &keeperpb.GetZBufRequest{
+		Header:     c.requestHeader(),
+		InstanceId: instanceID,
+	}
+	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
+	resp, err := c.getClient(false).GetZBuf(ctx, req)
+	cancel()
+
+	if err != nil {
+		return nil, err
+	}
+	return resp.Zbuf.GetAddress(), nil
 }
 
 // TODO update group background
@@ -275,4 +292,12 @@ func (c *Client) getClient(leaderFirst bool) keeperpb.KEEPERClient {
 		}
 	}
 	return c.leaderClient()
+}
+
+func (c *Client) requestHeader() *keeperpb.RequestHeader {
+	return &keeperpb.RequestHeader{
+		BoxId:     c.boxID,
+		ClusterId: c.clusterID,
+		SenderId:  uint64(c.instanceID),
+	}
 }

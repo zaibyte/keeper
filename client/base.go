@@ -23,7 +23,7 @@ import (
 type baseClient struct {
 	boxID      uint64
 	clusterID  uint64
-	instanceID uint64
+	instanceID uint32
 
 	urls []string
 
@@ -85,9 +85,11 @@ func WithMaxErrorRetry(count int) ClientOption {
 }
 
 // newBaseClient returns a new baseClient.
-func newBaseClient(ctx context.Context, urls []string, opts ...ClientOption) (*baseClient, error) {
+func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []string, opts ...ClientOption) (*baseClient, error) {
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
+		boxID:         boxID,
+		instanceID:    instanceID,
 		urls:          urls,
 		checkLeaderCh: make(chan struct{}, 1),
 		ctx:           ctx1,
@@ -221,7 +223,7 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 	if err != nil {
 		return nil, err
 	}
-	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx, &keeperpb.RequestHeader{BoxId: c.boxID, SenderId: c.instanceID})
+	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx, &keeperpb.RequestHeader{BoxId: c.boxID, SenderId: uint64(c.instanceID)})
 	if err != nil {
 		return nil, fmt.Errorf("error:%s target:%s status:%s", err, cc.Target(), cc.GetState().String())
 	}
