@@ -225,11 +225,23 @@ func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string,
 
 // TODO update group background
 func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error) {
-	panic("implement me")
+
 }
 
-func (c *Client) GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error) {
-	panic("implement me")
+func (c *Client) GetGroupByID(ctx context.Context, groupID uint32) (*keeperpb.Group, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	req := &keeperpb.GetGroupRequest{
+		Header: c.requestHeader(),
+		Id:     groupID,
+	}
+	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
+	resp, err := c.getClient(false).GetGroup(ctx, req)
+	cancel()
+
+	if err != nil {
+		return nil, err
+	}
+	return resp.GetGroup(), nil
 }
 
 // TODO Delete will buffer

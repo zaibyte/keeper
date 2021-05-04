@@ -38,7 +38,7 @@ type Clienter interface {
 	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
 	GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error)
 	// GetGroupByID gets a group by id.
-	GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error)
+	GetGroupByID(ctx context.Context, groupID uint32) (*keeperpb.Group, error)
 	// DeleteObj deletes object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
 }
