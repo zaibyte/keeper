@@ -28,7 +28,8 @@ type baseClient struct {
 	urls []string
 
 	// Keeper leader URL
-	leader atomic.Value // Store as string
+	leader    atomic.Value // Store as string
+	followers atomic.Value // Store as []string
 
 	// address -> gRPC connection
 	conns sync.Map // Store as map[string]*grpc.ClientConn
@@ -83,8 +84,8 @@ func WithMaxErrorRetry(count int) ClientOption {
 	}
 }
 
-// newBaseC returns a new baseClient.
-func newBaseC(ctx context.Context, urls []string, opts ...ClientOption) (*baseClient, error) {
+// newBaseClient returns a new baseClient.
+func newBaseClient(ctx context.Context, urls []string, opts ...ClientOption) (*baseClient, error) {
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
 		urls:          urls,
@@ -157,20 +158,6 @@ func (c *baseClient) ScheduleCheckLeader() {
 	}
 }
 
-// GetClusterID returns the ClusterID.
-func (c *baseClient) GetClusterID(context.Context) uint64 {
-	return c.clusterID
-}
-
-// GetLeaderAddr returns the leader address.
-func (c *baseClient) GetLeaderAddr() string {
-	leaderAddr := c.leader.Load()
-	if leaderAddr == nil {
-		return ""
-	}
-	return leaderAddr.(string)
-}
-
 // GetURLs returns the URLs.
 // For testing use. It should only be called when the client is closed.
 func (c *baseClient) GetURLs() []string {
@@ -219,6 +206,8 @@ func (c *baseClient) updateMember() error {
 		}
 
 		c.updateURLs(members.GetMembers())
+		c.updateFollowers(members.GetMembers(), members.GetLeader())
+
 		if err := c.switchLeader(members.GetMembers()[members.GetLeader()]); err != nil {
 			return err
 		}
@@ -237,6 +226,16 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 		return nil, fmt.Errorf("error:%s target:%s status:%s", err, cc.Target(), cc.GetState().String())
 	}
 	return members, nil
+}
+
+func (c *baseClient) updateFollowers(members map[uint64]string, leader uint64) {
+	var addrs []string
+	for id, addr := range members {
+		if id != leader {
+			addrs = append(addrs, addr)
+		}
+	}
+	c.followers.Store(addrs)
 }
 
 func (c *baseClient) updateURLs(members map[uint64]string) {
@@ -291,4 +290,13 @@ func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) 
 	}
 	c.conns.Store(addr, cc)
 	return cc, nil
+}
+
+// GetFollowerAddr returns the follower address.
+func (c *baseClient) GetFollowerAddr() []string {
+	followerAddrs := c.followers.Load()
+	if followerAddrs == nil {
+		return []string{}
+	}
+	return followerAddrs.([]string)
 }

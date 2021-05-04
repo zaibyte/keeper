@@ -2,76 +2,277 @@ package client
 
 import (
 	"context"
+	"math/rand"
+	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
+	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/status"
 )
 
 // Client implements Clienter based on baseClient.
 type Client struct {
 	*baseClient
 
+	cfg Config
+
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
 
 	leaderNetworkFailure int32
+
+	nextConn int64
 }
 
-// New creates a PD client.
-func New(pdAddrs []string, opts ...ClientOption) (Clienter, error) {
-	return NewClientWithContext(context.Background(), pdAddrs, opts...)
+const (
+	// DefaultWritableGroupsInterval is the interval of each request to Keeper to get
+	// the newest writable groups with the highest scores.
+	// In practice, we will add [0, 9) seconds on it,
+	// the really interval will be [16, 25) seconds for getting more chances to use different
+	// sets of group for each Client.
+	DefaultWritableGroupsInterval = 16 * time.Second
+	// DefaultMaxWritableGroupsCnt is the default count of writable groups return by Keeper server.
+	// 16 * 256GB (extent size) = 4TB at most, but if the loading of extent is balanced,
+	// and all extent getting full. The avail space won't be much.
+	// Using a coefficient = 4, try to get more groups and there will be more chance that
+	// different Client chooses different group.
+	// Enough for DefaultWritableGroupsInterval.
+	DefaultMaxWritableGroupsCnt = 16 * 4
+
+	DefaultZbufInterval = 30 * time.Second
+)
+
+type Config struct {
+	MaxWritableGroupsCnt   int
+	WritableGroupsInterval time.Duration
+
+	ZbufInterval time.Duration
 }
 
-// NewClientWithContext creates a PD client with context.
-func NewClientWithContext(ctx context.Context, pdAddrs []string, opts ...ClientOption) (Clienter, error) {
-	log.Info("[pd] create pd client with endpoints", zap.Strings("pd-address", pdAddrs))
-	base, err := newBaseClient(ctx, addrsToUrls(pdAddrs), security, opts...)
+// New creates a Keeper client.
+func New(cfg Config, keeperAddrs []string, opts ...ClientOption) (Clienter, error) {
+	return NewWithContext(cfg, context.Background(), keeperAddrs, opts...)
+}
+
+// NewWithContext creates a Keeper client with context.
+func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (Clienter, error) {
+	xlog.Infof("[keeper] create keeper client with endpoints: %s", strings.Join(keeperAddrs, ","))
+	base, err := newBaseClient(ctx, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err
 	}
-	c := &client{
-		baseClient:        base,
-		checkTSDeadlineCh: make(chan struct{}),
+	c := &Client{
+		cfg:        cfg,
+		baseClient: base,
 	}
 
-	c.updateTSODispatcher()
-	c.wg.Add(3)
-	go c.tsLoop()
-	go c.tsCancelLoop()
+	c.adjustConfig()
+
+	c.wg.Add(2)
+	go c.locationUpdateLoop()
 	go c.leaderCheckLoop()
 
 	return c, nil
 }
 
-func (G *Client) Start() error {
+func (c *Client) adjustConfig() {
+	if c.cfg.MaxWritableGroupsCnt == 0 {
+		c.cfg.MaxWritableGroupsCnt = DefaultMaxWritableGroupsCnt
+	}
+	if c.cfg.WritableGroupsInterval == 0 {
+		c.cfg.WritableGroupsInterval = DefaultWritableGroupsInterval + time.Duration(rand.Int63n(9))*time.Second
+	}
+	if c.cfg.ZbufInterval == 0 {
+		c.cfg.ZbufInterval = DefaultZbufInterval
+	}
+}
+
+// locationUpdateLoop does the location(zbuf, group service) updating in background.
+func (c *Client) locationUpdateLoop() {
+	defer c.wg.Done()
+
+	ctx1, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+
+	ticker1 := time.NewTicker(c.cfg.WritableGroupsInterval)
+	defer ticker1.Stop()
+
+	ticker2 := time.NewTicker(c.cfg.ZbufInterval)
+	defer ticker2.Stop()
+
+	for {
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-ticker1.C:
+			c.updateWritableGroups(ctx1)
+		case <-ticker2.C:
+
+		}
+	}
+}
+
+func (c *Client) updateWritableGroups(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
+		healthCli := healthpb.NewHealthClient(cc.(*grpc.ClientConn))
+		resp, err := healthCli.Check(ctx, &healthpb.HealthCheckRequest{Service: ""})
+		rpcErr, ok := status.FromError(err)
+
+		if (ok && isNetworkError(rpcErr.Code())) || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(1))
+		} else {
+			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(0))
+		}
+	}
+}
+
+func (c *Client) leaderCheckLoop() {
+	defer c.wg.Done()
+
+	leaderCheckLoopCtx, leaderCheckLoopCancel := context.WithCancel(c.ctx)
+	defer leaderCheckLoopCancel()
+
+	ticker := time.NewTicker(LeaderHealthCheckInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-ticker.C:
+			c.checkLeaderHealth(leaderCheckLoopCtx)
+		}
+	}
+}
+
+func (c *Client) checkLeaderHealth(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
+		healthCli := healthpb.NewHealthClient(cc.(*grpc.ClientConn))
+		resp, err := healthCli.Check(ctx, &healthpb.HealthCheckRequest{Service: ""})
+		rpcErr, ok := status.FromError(err)
+
+		if (ok && isNetworkError(rpcErr.Code())) || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(1))
+		} else {
+			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(0))
+		}
+	}
+}
+
+func isNetworkError(code codes.Code) bool {
+	return code == codes.Unavailable || code == codes.DeadlineExceeded
+}
+
+func (c *Client) Close() {
+	c.cancel()
+	c.wg.Wait()
+
+	c.conns.Range(func(_, cc interface{}) bool {
+		if err := cc.(*grpc.ClientConn).Close(); err != nil {
+			xlog.Errorf("[keeper] failed to close gRPC clientConn: %s", err.Error())
+		}
+		return true
+	})
+}
+
+// GetClusterID returns the ClusterID.
+func (c *baseClient) GetClusterID() uint64 {
+	return c.clusterID
+}
+
+// GetLeaderAddr returns the leader address.
+func (c *baseClient) GetLeaderAddr() string {
+	leaderAddr := c.leader.Load()
+	if leaderAddr == nil {
+		return ""
+	}
+	return leaderAddr.(string)
+}
+
+// TODO Update zbuf addresss background
+func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error) {
 	panic("implement me")
 }
 
-func (G *Client) Close() {
+// TODO update group background
+func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error) {
 	panic("implement me")
 }
 
-func (G *Client) GetClusterID() uint64 {
+func (c *Client) GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error) {
 	panic("implement me")
 }
 
-func (G *Client) GetLeaderAddr() string {
+// TODO Delete will buffer
+func (c *Client) DeleteObj(ctx context.Context, oid uint64) error {
 	panic("implement me")
 }
 
-func (G *Client) GetZBufAddrs(ctx context.Context, instanceID uint64) ([]string, error) {
-	panic("implement me")
+// leaderClient gets the client of current PD leader.
+func (c *Client) leaderClient() keeperpb.KEEPERClient {
+	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
+		return keeperpb.NewKEEPERClient(cc.(*grpc.ClientConn))
+	}
+	return nil
 }
 
-func (G *Client) GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error) {
-	panic("implement me")
+// followerClient gets the client of current PD follower.
+func (c *Client) followerClient() (keeperpb.KEEPERClient, string) {
+	addrs := c.GetFollowerAddr()
+	var cc *grpc.ClientConn
+	var err error
+	if len(addrs) < 1 {
+		return nil, ""
+	}
+
+	for i := 0; i < len(addrs); i++ {
+		addr := addrs[rand.Intn(len(addrs))]
+		if cc, err = c.getOrCreateGRPCConn(addr); err != nil {
+			continue
+		}
+		healthCtx, healthCancel := context.WithTimeout(c.ctx, c.timeout)
+		resp, err := healthpb.NewHealthClient(cc).Check(healthCtx, &healthpb.HealthCheckRequest{Service: ""})
+		if err == nil && resp.GetStatus() == healthpb.HealthCheckResponse_SERVING {
+			healthCancel()
+			return keeperpb.NewKEEPERClient(cc), addr
+		}
+		healthCancel()
+	}
+	return nil, ""
 }
 
-func (G *Client) GetGroupByID(ctx context.Context, regionID uint64) (*keeperpb.Group, error) {
-	panic("implement me")
-}
+func (c *Client) getClient(leaderFirst bool) keeperpb.KEEPERClient {
 
-func (G *Client) DeleteObj(ctx context.Context, oid uint64) error {
-	panic("implement me")
+	if !leaderFirst { // If leader isn't first class, pick up follower first.
+		followerClient, addr := c.followerClient()
+		if followerClient != nil {
+			xlog.Debugf("use follower client: %s", addr)
+			return followerClient
+		}
+
+		// No follower return leader.
+		return c.leaderClient()
+	}
+
+	// If leaderFirst but no leader available.
+	if c.enableForwarding && atomic.LoadInt32(&c.leaderNetworkFailure) == 1 {
+		followerClient, addr := c.followerClient()
+		if followerClient != nil {
+			xlog.Debugf("use follower client: %s", addr)
+			return followerClient
+		}
+	}
+	return c.leaderClient()
 }

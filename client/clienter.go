@@ -16,12 +16,13 @@ const (
 	maxRetryTimes         = 5
 )
 
+// LeaderHealthCheckInterval might be changed in the unit to shorten the testing time.
+var LeaderHealthCheckInterval = time.Second
+
 // Clienter is a keeper client interface.
 // It should not be used after calling Close().
 type Clienter interface {
 
-	// Start starts the Clienter.
-	Start() error
 	// Close closes the Clienter.
 	Close()
 
