@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
@@ -33,8 +35,8 @@ type Clienter interface {
 	// syncing leader from Keeper.
 	GetLeaderAddr() string
 
-	// GetZBufAddrs gets zbuf instance addresses by its ID.
-	GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string, error)
+	// GetZbuf gets zbuf info by its ID.
+	GetZbuf(ctx context.Context, instanceID uint32) (*metapb.ZBuf, error)
 	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
 	GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error)
 	// GetGroupByID gets a group by id.
