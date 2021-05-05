@@ -111,6 +111,10 @@ func (c *Client) adjustConfig() {
 	}
 }
 
+func (c *Client) getAllGroups() {
+
+}
+
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
 func (c *Client) locationUpdateLoop() {
 	defer c.wg.Done()
@@ -148,7 +152,6 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 		Header: c.requestHeader(),
 		Cnt:    cnt,
 	}
-	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
 	resp, err := c.getClient(false).GetWritableGroups(ctx, req)
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
@@ -166,7 +169,6 @@ func (c *Client) updateZBuf(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	req := c.requestHeader()
-	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
 	resp, err := c.getClient(false).GetAllZBufs(ctx, req)
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
