@@ -167,7 +167,11 @@ func (c *Client) getPutPolicy() {
 	c.putPolicies = make([]config.PutPolicy, len(pp))
 
 	for i, p := range pp {
-		c.putPolicies[i] = p
+		c.putPolicies[i] = config.PutPolicy{
+			Min:     uint16(p.Min),
+			Max:     uint16(p.Max),
+			Version: uint16(p.Version),
+		}
 	}
 }
 
