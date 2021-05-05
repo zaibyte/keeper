@@ -340,7 +340,7 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 		return nil, err
 	}
 
-	c.zbufs.Store(instanceID, resp.Zbuf)
+	c.zbufs.Store(instanceID, resp.GetZbuf())
 
 	return resp.Zbuf, nil
 }
@@ -350,10 +350,13 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) ([]*keepe
 
 }
 
-func (c *Client) GetGroupByID(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
+func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
 
 	if !forceUpdate {
-
+		v, ok := c.groups.Load(groupID)
+		if ok {
+			return v.(*keeperpb.Group), nil
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -367,6 +370,15 @@ func (c *Client) GetGroupByID(ctx context.Context, groupID uint32, forceUpdate b
 	if err != nil {
 		return nil, err
 	}
+
+	if resp.GetGroup() == nil {
+		err := xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group_id: %d", groupID))
+		xlog.Warn(err.Error())
+		return nil, err
+	}
+
+	c.groups.Store(groupID, resp.GetGroup())
+
 	return resp.GetGroup(), nil
 }
 

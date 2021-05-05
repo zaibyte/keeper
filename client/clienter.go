@@ -51,9 +51,9 @@ type Clienter interface {
 	// e.g. Invoker will use two-random choice algorithm which needs two candidates.
 	// If There is no available writable group, return not found error. Invoker should give up putting and return orpc.ErrBoxFull.
 	GetWritableGroup(ctx context.Context, objectSize int) ([]*keeperpb.Group, error)
-	// GetGroupByID gets a group by id.
+	// GetGroup gets a group by id.
 	// Using forceUpdate when group not found, but invoker really need it becasue it appears in oid.
-	GetGroupByID(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error)
+	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error)
 
 	// DeleteObj deletes object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
