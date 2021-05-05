@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/orpc"
+
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"g.tesamc.com/IT/zaipkg/grpcutil"
@@ -273,8 +275,16 @@ func (c *baseClient) GetLeaderAddr() string {
 	return leaderAddr.(string)
 }
 
-// TODO Update zbuf addresss background
 func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
+
+	if !forceUpdate {
+		v, ok := c.zbufs.Load(instanceID)
+		if !ok {
+			return nil, orpc.ErrNotFound
+		}
+		return v.(*metapb.ZBuf), nil
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	req := &keeperpb.GetZBufRequest{
 		Header:     c.requestHeader(),
@@ -287,7 +297,10 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 	if err != nil {
 		return nil, err
 	}
-	return resp.Zbuf.GetAddress(), nil
+
+	c.zbufs.Store(instanceID, resp.Zbuf)
+
+	return resp.Zbuf, nil
 }
 
 // TODO update group background
