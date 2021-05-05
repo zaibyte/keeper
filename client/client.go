@@ -37,10 +37,8 @@ type Client struct {
 
 	delRing *Ring
 
-	rwMutex        sync.RWMutex
-	writableGroups []*keeperpb.Group
-
-	zbufs sync.Map
+	zbufs          sync.Map
+	writableGroups atomic.Value // []*keeperpb.Group
 }
 
 const (
@@ -136,21 +134,25 @@ func (c *Client) locationUpdateLoop() {
 	}
 }
 
-// TODO
 func (c *Client) updateWritableGroups(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
-		healthCli := healthpb.NewHealthClient(cc.(*grpc.ClientConn))
-		resp, err := healthCli.Check(ctx, &healthpb.HealthCheckRequest{Service: ""})
-		rpcErr, ok := status.FromError(err)
-
-		if (ok && isNetworkError(rpcErr.Code())) || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(1))
-		} else {
-			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(0))
-		}
+	req := &keeperpb.GetWritableGroupRequest{
+		Header: c.requestHeader(),
+		Cnt:    uint32(c.cfg.MaxWritableGroupsCnt),
 	}
+	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
+	resp, err := c.getClient(false).GetWritableGroups(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
+		return
+	}
+
+	if resp.GetGroups() == nil {
+		return
+	}
+
+	c.writableGroups.Store(resp.GetGroups())
 }
 
 func (c *Client) updateZBuf(ctx context.Context) {
@@ -164,7 +166,11 @@ func (c *Client) updateZBuf(ctx context.Context) {
 		return
 	}
 
-	for _, zbuf := range resp.Zbufs {
+	if resp.GetZbufs() == nil {
+		return
+	}
+
+	for _, zbuf := range resp.GetZbufs() {
 		// We ignore offline zbuf here, because zbuf won't be many, it's okay to maintain
 		// the whole history.
 		c.zbufs.Store(zbuf.Id, zbuf)
