@@ -3,21 +3,21 @@ package client
 import (
 	"context"
 	"fmt"
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-	"github.com/templexxx/tsc"
-	"math/rand"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+	"github.com/templexxx/tsc"
+
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -87,7 +87,7 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	xlog.Infof("[keeper] create keeper client with endpoints: %s", strings.Join(keeperAddrs, ","))
 
 	xrand.Seed(tsc.UnixNano())
-	
+
 	base, err := newBaseClient(ctx, cfg.BoxID, cfg.InstanceID, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err
@@ -386,50 +386,55 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 	return resp.Zbuf, nil
 }
 
-// TODO update group background
 func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error) {
 	ver := c.putPolicies.GetVersion(objectSize)
 
-	v, ok := c.groups.Load(uint32(ver))
+	v, ok := c.writableGroups.Load(uint32(ver))
 	if !ok {
 		c.updateWritableGroups(ctx)
 
-		v2, ok := c.groups.Load(uint32(ver))
+		v2, ok := c.writableGroups.Load(uint32(ver))
 		if !ok {
 			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for ext.v%d", ver))
 		}
 
+		return pickupGroupRand(v2.(*keeperpb.Groups), 2), nil
+
 	}
 
+	return pickupGroupRand(v.(*keeperpb.Groups), 2), nil
 }
 
-func pickupGroupRand(groups []*keeperpb.Groups, cnt int) []*keeperpb.Groups {
-	n := len(groups)
+func pickupGroupRand(groups *keeperpb.Groups, cnt int) []*keeperpb.Group {
+
+	gs := groups.GetGroups()
+	n := len(gs)
 	if cnt > n {
 		cnt = n
 	}
 
 	ret := make([]*keeperpb.Group, cnt)
-	picked := make([]int, 0, cnt)
+	picked := make([]int64, 0, cnt)
 	for i := range ret {
 		for {
-			idx := xrand.Int63n(n)
+			idx := xrand.Int63n(int64(n))
 			if isIn(idx, picked) {
 				continue
 			}
-			ret[i] = xrand.Int63n()
+			ret[i] = gs[idx]
+			break
 		}
-
 	}
+	return ret
 }
 
-func isIn(n int, s []int) bool {
+func isIn(n int64, s []int64) bool {
 	for _, e := range s {
 		if e == n {
 			return true
 		}
 	}
-	reurn false
+	return false
 }
 
 func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
