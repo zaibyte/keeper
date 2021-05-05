@@ -3,6 +3,7 @@ package config
 import (
 	"g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/config/settings"
+	"g.tesamc.com/IT/zaipkg/uid"
 )
 
 type BufferConfig struct {
@@ -10,7 +11,7 @@ type BufferConfig struct {
 	// If writable group < MinWritable , make new buffer groups.
 	// key is extent version, value is min writable.
 	MinWritable map[uint16]uint32 `toml:"min_writable"`
-	PutPolicies []PutPolicy       `toml:"put_policies"`
+	PutPolicies PutPolicies       `toml:"put_policies"`
 
 	//
 	//      high space stage         transition stage           low space stage
@@ -39,10 +40,6 @@ func (c *BufferConfig) adjust() {
 		if min == 0 {
 			c.MinWritable[ver] = defaultMinWritable
 		}
-	}
-	if len(c.PutPolicies) == 0 {
-		c.PutPolicies = make([]PutPolicy, 1)
-		c.PutPolicies[0] = DefaultPutPolicy
 	}
 
 	config.Adjust(&c.HighSpaceRatio, defaultHighSpaceRatio)
@@ -126,18 +123,22 @@ type PutPolicy struct {
 	Version uint16 `toml:"version"`
 }
 
-// DefaultPutPolicy is the default put policy when there is no user-defined put policy.
-var DefaultPutPolicy = PutPolicy{
-	Min: 0,
-	Max: 0,
-	// If there is no avail put policy, using ext.v2, because ext.v2 should have the bigger capacity in production env
-	// (it'll be deployed on SATA).
-	Version: settings.ExtV2,
-}
+// DefaultExtVersion is the default put policy when there is no user-defined put policy.
+// If there is no avail put policy, using ext.v2, because ext.v2 should have the bigger capacity in production env
+// (it'll be deployed on SATA).
+const DefaultExtVersion = settings.ExtV2
 
 type PutPolicies []PutPolicy
 
-//
-func (pp *PutPolicies) GetVersion() uint16 {
+// GetVersion get extent version by put policies.
+func (pp PutPolicies) GetVersion(objSize uint64) uint16 {
 
+	grains := uint16(objSize / uid.GrainSize)
+	for _, p := range pp { // Here ignore illegal(dup) policies.
+		if grains >= p.Min && grains < p.Max {
+			return p.Version
+		}
+	}
+
+	return DefaultExtVersion
 }
