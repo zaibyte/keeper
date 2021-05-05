@@ -15,7 +15,6 @@ import (
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
-	"g.tesamc.com/IT/zaipkg/grpcutil"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
@@ -218,12 +217,11 @@ func (c *Client) delLoop() {
 
 	for {
 		if len(oids) == BatchDeleteCnt {
-			ctx, cancel := context.WithTimeout(c.ctx, c.timeout)
+			ctx, cancel := context.WithTimeout(ctx1, c.timeout)
 			req := &keeperpb.DeleteObjsRequest{
 				Header: c.requestHeader(),
 				Oids:   oids,
 			}
-			ctx = grpcutil.BuildForwardContext(ctx1, c.GetLeaderAddr())
 			_, err := c.getClient(true).DeleteObjs(ctx, req)
 			cancel()
 
@@ -305,7 +303,6 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 		Header:     c.requestHeader(),
 		InstanceId: instanceID,
 	}
-	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
 	resp, err := c.getClient(false).GetZBuf(ctx, req)
 	cancel()
 
@@ -329,7 +326,6 @@ func (c *Client) GetGroupByID(ctx context.Context, groupID uint32, forceUpdate b
 		Header: c.requestHeader(),
 		Id:     groupID,
 	}
-	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
 	resp, err := c.getClient(false).GetGroup(ctx, req)
 	cancel()
 
