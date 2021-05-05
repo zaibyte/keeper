@@ -60,17 +60,19 @@ const (
 	// Enough for DefaultWritableGroupsInterval.
 	DefaultMaxWritableGroupsCnt = 16 * 4
 
-	DefaultZbufInterval = 30 * time.Second
+	DefaultZbufInterval  = 128 * time.Second
+	DefaultGroupInterval = 64 * time.Second
 )
 
 type Config struct {
 	BoxID      uint64
 	InstanceID uint32
 
-	MaxWritableGroupsCnt   uint32
-	WritableGroupsInterval time.Duration
+	MaxWritableGroupsCnt uint32
 
-	ZbufInterval time.Duration
+	WritableGroupsInterval time.Duration
+	ZbufInterval           time.Duration
+	GroupsInterval         time.Duration
 }
 
 // New creates a Keeper client.
@@ -93,7 +95,10 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 
 	c.adjustConfig()
 
-	c.getAllGroups()
+	// Init at starting.
+	c.updateGroups()
+	c.updateZBuf(ctx)
+	c.updateWritableGroups(ctx)
 
 	c.wg.Add(3)
 	go c.locationUpdateLoop()
@@ -113,9 +118,12 @@ func (c *Client) adjustConfig() {
 	if c.cfg.ZbufInterval == 0 {
 		c.cfg.ZbufInterval = DefaultZbufInterval
 	}
+	if c.cfg.GroupsInterval == 0 {
+		c.cfg.GroupsInterval = DefaultGroupInterval
+	}
 }
 
-func (c *Client) getAllGroups() {
+func (c *Client) updateGroups() {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
 	req := c.requestHeader()
@@ -152,6 +160,9 @@ func (c *Client) locationUpdateLoop() {
 	ticker2 := time.NewTicker(c.cfg.ZbufInterval)
 	defer ticker2.Stop()
 
+	ticker3 := time.NewTicker(c.cfg.GroupsInterval)
+	defer ticker3.Stop()
+
 	for {
 		select {
 		case <-c.ctx.Done():
@@ -160,6 +171,8 @@ func (c *Client) locationUpdateLoop() {
 			c.updateWritableGroups(ctx1)
 		case <-ticker2.C:
 			c.updateZBuf(ctx1)
+		case <-ticker3.C:
+			c.updateGroups()
 		}
 	}
 }
