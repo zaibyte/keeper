@@ -1,6 +1,9 @@
 package config
 
-import "g.tesamc.com/IT/zaipkg/config"
+import (
+	"g.tesamc.com/IT/zaipkg/config"
+	"g.tesamc.com/IT/zaipkg/config/settings"
+)
 
 type BufferConfig struct {
 	Replicas ReplicationConfig `toml:"replicas"`
@@ -127,5 +130,5 @@ type PutPolicy struct {
 var DefaultPutPolicy = PutPolicy{
 	Min:     0,
 	Max:     0,
-	Version: 0,
+	Version: settings.ExtV1,
 }
