@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"fmt"
+	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+	"github.com/templexxx/tsc"
 	"math/rand"
 	"strings"
 	"sync"
@@ -10,14 +12,10 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/keeper/server/config"
-
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
-
 	"g.tesamc.com/IT/zaipkg/config/settings"
-
 	"g.tesamc.com/IT/zproto/pkg/metapb"
-
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
@@ -87,6 +85,9 @@ func New(cfg Config, keeperAddrs []string, opts ...ClientOption) (Clienter, erro
 // NewWithContext creates a Keeper client with context.
 func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (Clienter, error) {
 	xlog.Infof("[keeper] create keeper client with endpoints: %s", strings.Join(keeperAddrs, ","))
+
+	xrand.Seed(tsc.UnixNano())
+	
 	base, err := newBaseClient(ctx, cfg.BoxID, cfg.InstanceID, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err
@@ -118,7 +119,7 @@ func (c *Client) adjustConfig() {
 		c.cfg.MaxWritableGroupsCnt = DefaultMaxWritableGroupsCnt
 	}
 	if c.cfg.WritableGroupsInterval == 0 {
-		c.cfg.WritableGroupsInterval = DefaultWritableGroupsInterval + time.Duration(rand.Int63n(9))*time.Second
+		c.cfg.WritableGroupsInterval = DefaultWritableGroupsInterval + time.Duration(xrand.Int63n(9))*time.Second
 	}
 	if c.cfg.ZbufInterval == 0 {
 		c.cfg.ZbufInterval = DefaultZbufInterval
@@ -219,8 +220,9 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 	}
 
 	if resp.GetGroups() == nil {
-		c.writableGroups.Store(uint32(settings.ExtV1), nil)
-		c.writableGroups.Store(uint32(settings.ExtV2), nil)
+		// Delete when no resp, because Keeper cannot find any writable groups.
+		c.writableGroups.Delete(uint32(settings.ExtV1))
+		c.writableGroups.Delete(uint32(settings.ExtV2))
 		return
 	}
 
@@ -386,9 +388,48 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 
 // TODO update group background
 func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error) {
-	v := c.putPolicies.GetVersion(objectSize)
+	ver := c.putPolicies.GetVersion(objectSize)
 
-	c.groups.Load()
+	v, ok := c.groups.Load(uint32(ver))
+	if !ok {
+		c.updateWritableGroups(ctx)
+
+		v2, ok := c.groups.Load(uint32(ver))
+		if !ok {
+			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for ext.v%d", ver))
+		}
+
+	}
+
+}
+
+func pickupGroupRand(groups []*keeperpb.Groups, cnt int) []*keeperpb.Groups {
+	n := len(groups)
+	if cnt > n {
+		cnt = n
+	}
+
+	ret := make([]*keeperpb.Group, cnt)
+	picked := make([]int, 0, cnt)
+	for i := range ret {
+		for {
+			idx := xrand.Int63n(n)
+			if isIn(idx, picked) {
+				continue
+			}
+			ret[i] = xrand.Int63n()
+		}
+
+	}
+}
+
+func isIn(n int, s []int) bool {
+	for _, e := range s {
+		if e == n {
+			return true
+		}
+	}
+	reurn false
 }
 
 func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
@@ -447,7 +488,7 @@ func (c *Client) followerClient() (keeperpb.KEEPERClient, string) {
 	}
 
 	for i := 0; i < len(addrs); i++ {
-		addr := addrs[rand.Intn(len(addrs))]
+		addr := addrs[xrand.Int63n(int64(len(addrs)))]
 		if cc, err = c.getOrCreateGRPCConn(addr); err != nil {
 			continue
 		}
