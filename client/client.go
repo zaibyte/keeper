@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/config/settings"
@@ -43,7 +44,7 @@ type Client struct {
 
 	groups sync.Map // group_id: *keeperpb.Group
 
-	putPolicies config.PutPolicies
+	putPolicies unsafe.Pointer // *config.PutPolicies
 }
 
 const (
@@ -61,8 +62,9 @@ const (
 	// Enough for DefaultWritableGroupsInterval.
 	DefaultMaxWritableGroupsCnt = 16 * 4
 
-	DefaultZbufInterval  = 128 * time.Second
-	DefaultGroupInterval = 64 * time.Second
+	DefaultZbufInterval      = 128 * time.Second
+	DefaultGroupInterval     = 64 * time.Second
+	DefaultPutPolicyInterval = time.Hour
 )
 
 type Config struct {
@@ -74,6 +76,7 @@ type Config struct {
 	WritableGroupsInterval time.Duration
 	ZbufInterval           time.Duration
 	GroupsInterval         time.Duration
+	PutPolicyInterval      time.Duration
 }
 
 // New creates a Keeper client.
@@ -100,7 +103,7 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	c.adjustConfig()
 
 	// Init at starting.
-	c.getPutPolicy()
+	c.updatePutPolicy()
 	c.updateGroups()
 	c.updateZBuf(ctx)
 	c.updateWritableGroups(ctx)
@@ -126,6 +129,9 @@ func (c *Client) adjustConfig() {
 	if c.cfg.GroupsInterval == 0 {
 		c.cfg.GroupsInterval = DefaultGroupInterval
 	}
+	if c.cfg.PutPolicyInterval == 0 {
+		c.cfg.PutPolicyInterval = DefaultPutPolicyInterval
+	}
 }
 
 func (c *Client) updateGroups() {
@@ -148,7 +154,7 @@ func (c *Client) updateGroups() {
 	}
 }
 
-func (c *Client) getPutPolicy() {
+func (c *Client) updatePutPolicy() {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
 	req := c.requestHeader()
@@ -163,15 +169,17 @@ func (c *Client) getPutPolicy() {
 	}
 
 	pp := resp.GetPolicies()
-	c.putPolicies = make([]config.PutPolicy, len(pp))
+	putPolicies := make([]config.PutPolicy, len(pp))
 
 	for i, p := range pp {
-		c.putPolicies[i] = config.PutPolicy{
+		putPolicies[i] = config.PutPolicy{
 			Min:     uint16(p.Min),
 			Max:     uint16(p.Max),
 			Version: uint16(p.Version),
 		}
 	}
+
+	atomic.StorePointer(&c.putPolicies, unsafe.Pointer(&putPolicies))
 }
 
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
@@ -190,6 +198,9 @@ func (c *Client) locationUpdateLoop() {
 	ticker3 := time.NewTicker(c.cfg.GroupsInterval)
 	defer ticker3.Stop()
 
+	ticker4 := time.NewTicker(c.cfg.PutPolicyInterval)
+	defer ticker4.Stop()
+
 	for {
 		select {
 		case <-c.ctx.Done():
@@ -200,6 +211,8 @@ func (c *Client) locationUpdateLoop() {
 			c.updateZBuf(ctx1)
 		case <-ticker3.C:
 			c.updateGroups()
+		case <-ticker4.C:
+			c.updatePutPolicy()
 		}
 	}
 }
@@ -390,7 +403,10 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 }
 
 func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error) {
-	ver := c.putPolicies.GetVersion(objectSize)
+
+	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
+	pp := *ppp
+	ver := pp.GetVersion(objectSize)
 
 	v, ok := c.writableGroups.Load(uint32(ver))
 	if !ok {
