@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/keeper/server/config"
+
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 
@@ -40,9 +42,11 @@ type Client struct {
 	delRing *Ring
 
 	zbufs          sync.Map
-	writableGroups atomic.Value // []*keeperpb.Group
+	writableGroups sync.Map // ext_version: []*keeperpb.Group
 
 	groups sync.Map
+
+	putPolicies config.PutPolicies
 }
 
 const (
@@ -96,6 +100,7 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	c.adjustConfig()
 
 	// Init at starting.
+	c.getPutPolicy()
 	c.updateGroups()
 	c.updateZBuf(ctx)
 	c.updateWritableGroups(ctx)
@@ -144,7 +149,25 @@ func (c *Client) updateGroups() {
 }
 
 func (c *Client) getPutPolicy() {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req := c.requestHeader()
+	resp, err := c.getClient(false).GetPutPolicy(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
+		return
+	}
 
+	if resp.GetPolicies() == nil {
+		return
+	}
+
+	pp := resp.GetPolicies()
+	c.putPolicies = make([]config.PutPolicy, len(pp))
+
+	for i, p := range pp {
+		c.putPolicies[i] = p
+	}
 }
 
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
@@ -196,10 +219,13 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 	}
 
 	if resp.GetGroups() == nil {
+		c.writableGroups.Store(uint32(settings.ExtV1), nil)
+		c.writableGroups.Store(uint32(settings.ExtV2), nil)
 		return
 	}
 
-	c.writableGroups.Store(resp.GetGroups())
+	c.writableGroups.Store(uint32(settings.ExtV1), resp.Groups[uint32(settings.ExtV1)])
+	c.writableGroups.Store(uint32(settings.ExtV2), resp.Groups[uint32(settings.ExtV2)])
 }
 
 func (c *Client) updateZBuf(ctx context.Context) {
@@ -359,8 +385,10 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 }
 
 // TODO update group background
-func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) ([]*keeperpb.Group, error) {
+func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error) {
+	v := c.putPolicies.GetVersion(objectSize)
 
+	c.groups.Load()
 }
 
 func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
