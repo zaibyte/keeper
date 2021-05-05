@@ -4,17 +4,15 @@ import (
 	"context"
 	"errors"
 	"path"
-	"sync"
 	"sync/atomic"
 
-	"g.tesamc.com/IT/keeper/server/cluster/raft"
-
-	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/cluster/raft"
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
+
 	"github.com/julienschmidt/httprouter"
 )
 
@@ -23,15 +21,12 @@ type Server struct {
 
 	cfg *config.Config
 
-	ctx              context.Context
-	serverLoopCtx    context.Context
-	serverLoopCancel func()
-	serverLoopWg     sync.WaitGroup
+	ctx context.Context
 
 	httpSvr *xhttp.Server
 	cluster cluster.Cluster
 
-	// For async region heartbeat.
+	// For async extent heartbeat.
 	hbStreams *hbstream.HeartbeatStreams
 }
 
@@ -116,7 +111,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 
 func (s *Server) Run() error {
 
-	if err := s.start(s.ctx); err != nil {
+	if err := s.start(); err != nil {
 		return err
 	}
 
@@ -124,7 +119,7 @@ func (s *Server) Run() error {
 	return nil
 }
 
-func (s *Server) start(ctx context.Context) error {
+func (s *Server) start() error {
 	atomic.StoreInt64(&s.isServing, 1)
 
 	s.httpSvr.Start()
