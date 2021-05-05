@@ -38,10 +38,10 @@ type Client struct {
 
 	delRing *Ring
 
-	zbufs          sync.Map
-	writableGroups sync.Map // ext_version: []*keeperpb.Group
+	zbufs          sync.Map // instance_id: *metapb.ZBuf
+	writableGroups sync.Map // ext_version: *keeperpb.Groups
 
-	groups sync.Map
+	groups sync.Map // group_id: *keeperpb.Group
 
 	putPolicies config.PutPolicies
 }
