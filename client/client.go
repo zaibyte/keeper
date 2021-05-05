@@ -134,54 +134,6 @@ func (c *Client) adjustConfig() {
 	}
 }
 
-func (c *Client) updateGroups() {
-	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
-	defer cancel()
-	req := c.requestHeader()
-	resp, err := c.getClient(false).GetAllGroups(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetGroups() == nil {
-		return
-	}
-
-	for _, group := range resp.GetGroups() {
-		// We ignore removed group here, because the life of a group should be forever.
-		c.groups.Store(group.GetId(), group)
-	}
-}
-
-func (c *Client) updatePutPolicy() {
-	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
-	defer cancel()
-	req := c.requestHeader()
-	resp, err := c.getClient(false).GetPutPolicy(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetPolicies() == nil {
-		return
-	}
-
-	pp := resp.GetPolicies()
-	putPolicies := make([]config.PutPolicy, len(pp))
-
-	for i, p := range pp {
-		putPolicies[i] = config.PutPolicy{
-			Min:     uint16(p.Min),
-			Max:     uint16(p.Max),
-			Version: uint16(p.Version),
-		}
-	}
-
-	atomic.StorePointer(&c.putPolicies, unsafe.Pointer(&putPolicies))
-}
-
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
 func (c *Client) locationUpdateLoop() {
 	defer c.wg.Done()
@@ -265,6 +217,54 @@ func (c *Client) updateZBuf(ctx context.Context) {
 		// the whole history.
 		c.zbufs.Store(zbuf.Id, zbuf)
 	}
+}
+
+func (c *Client) updateGroups() {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req := c.requestHeader()
+	resp, err := c.getClient(false).GetAllGroups(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
+		return
+	}
+
+	if resp.GetGroups() == nil {
+		return
+	}
+
+	for _, group := range resp.GetGroups() {
+		// We ignore removed group here, because the life of a group should be forever.
+		c.groups.Store(group.GetId(), group)
+	}
+}
+
+func (c *Client) updatePutPolicy() {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req := c.requestHeader()
+	resp, err := c.getClient(false).GetPutPolicy(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
+		return
+	}
+
+	if resp.GetPolicies() == nil {
+		return
+	}
+
+	pp := resp.GetPolicies()
+	putPolicies := make([]config.PutPolicy, len(pp))
+
+	for i, p := range pp {
+		putPolicies[i] = config.PutPolicy{
+			Min:     uint16(p.Min),
+			Max:     uint16(p.Max),
+			Version: uint16(p.Version),
+		}
+	}
+
+	atomic.StorePointer(&c.putPolicies, unsafe.Pointer(&putPolicies))
 }
 
 func (c *Client) leaderCheckLoop() {
@@ -441,6 +441,7 @@ func pickupGroupRand(groups *keeperpb.Groups, cnt int) []*keeperpb.Group {
 				continue
 			}
 			ret[i] = gs[idx]
+			picked = append(picked, idx)
 			break
 		}
 	}
