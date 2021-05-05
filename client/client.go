@@ -2,11 +2,14 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"math/rand"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"g.tesamc.com/IT/zaipkg/grpcutil"
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -31,15 +34,20 @@ type Client struct {
 	leaderNetworkFailure int32
 
 	delRing *Ring
+
+	rwMutex        sync.RWMutex
+	writableGroups []*keeperpb.Group
+
+	zbufs sync.Map
 }
 
 const (
 	// DefaultWritableGroupsInterval is the interval of each request to Keeper to get
 	// the newest writable groups with the highest scores.
 	// In practice, we will add [0, 9) seconds on it,
-	// the really interval will be [16, 25) seconds for getting more chances to use different
+	// the really interval will be [128, 137) seconds for getting more chances to use different
 	// sets of group for each Client.
-	DefaultWritableGroupsInterval = 16 * time.Second
+	DefaultWritableGroupsInterval = 128 * time.Second
 	// DefaultMaxWritableGroupsCnt is the default count of writable groups return by Keeper server.
 	// 16 * 256GB (extent size) = 4TB at most, but if the loading of extent is balanced,
 	// and all extent getting full. The avail space won't be much.
@@ -121,11 +129,12 @@ func (c *Client) locationUpdateLoop() {
 		case <-ticker1.C:
 			c.updateWritableGroups(ctx1)
 		case <-ticker2.C:
-
+			c.updateZBuf(ctx1)
 		}
 	}
 }
 
+// TODO
 func (c *Client) updateWritableGroups(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -139,6 +148,24 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 		} else {
 			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(0))
 		}
+	}
+}
+
+func (c *Client) updateZBuf(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	req := c.requestHeader()
+	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
+	resp, err := c.getClient(false).GetAllZBufs(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
+		return
+	}
+
+	for _, zbuf := range resp.Zbufs {
+		// We ignore offline zbuf here, because zbuf won't be many, it's okay to maintain
+		// the whole history.
+		c.zbufs.Store(zbuf.Id, zbuf)
 	}
 }
 
@@ -247,7 +274,7 @@ func (c *baseClient) GetLeaderAddr() string {
 }
 
 // TODO Update zbuf addresss background
-func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string, error) {
+func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	req := &keeperpb.GetZBufRequest{
 		Header:     c.requestHeader(),
@@ -264,11 +291,11 @@ func (c *Client) GetZBufAddrs(ctx context.Context, instanceID uint32) ([]string,
 }
 
 // TODO update group background
-func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) (*keeperpb.Group, error) {
+func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) ([]*keeperpb.Group, error) {
 
 }
 
-func (c *Client) GetGroupByID(ctx context.Context, groupID uint32) (*keeperpb.Group, error) {
+func (c *Client) GetGroupByID(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	req := &keeperpb.GetGroupRequest{
 		Header: c.requestHeader(),
