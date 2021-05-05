@@ -1,4 +1,4 @@
-package metric
+package server
 
 import (
 	"github.com/VictoriaMetrics/metrics"

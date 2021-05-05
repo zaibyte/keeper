@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"g.tesamc.com/IT/zaipkg/xruntime"
 	"log"
 	"math/rand"
 	"os"
 	"os/signal"
 	"syscall"
 
-	"g.tesamc.com/IT/keeper/metric"
+	"g.tesamc.com/IT/zaipkg/xruntime"
+
 	"g.tesamc.com/IT/keeper/server"
 	scfg "g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/app"
@@ -67,7 +67,7 @@ func main() {
 
 	go systimemon.StartMonitor(ctx, tsc.UnixNano, func() {
 		xlog.Error("system time jumps backward")
-		metric.TimeJumpBackCounter.Inc()
+		server.TimeJumpBackCounter.Inc()
 	})
 
 	tsc.ResetEnabled(true)
