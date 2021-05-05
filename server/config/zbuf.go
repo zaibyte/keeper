@@ -128,7 +128,16 @@ type PutPolicy struct {
 
 // DefaultPutPolicy is the default put policy when there is no user-defined put policy.
 var DefaultPutPolicy = PutPolicy{
-	Min:     0,
-	Max:     0,
-	Version: settings.ExtV1,
+	Min: 0,
+	Max: 0,
+	// If there is no avail put policy, using ext.v2, because ext.v2 should have the bigger capacity in production env
+	// (it'll be deployed on SATA).
+	Version: settings.ExtV2,
+}
+
+type PutPolicies []PutPolicy
+
+//
+func (pp *PutPolicies) GetVersion() uint16 {
+
 }
