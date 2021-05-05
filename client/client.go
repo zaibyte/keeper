@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/config/settings"
+
 	"g.tesamc.com/IT/zaipkg/orpc"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -63,7 +65,7 @@ type Config struct {
 	BoxID      uint64
 	InstanceID uint32
 
-	MaxWritableGroupsCnt   int
+	MaxWritableGroupsCnt   uint32
 	WritableGroupsInterval time.Duration
 
 	ZbufInterval time.Duration
@@ -137,9 +139,14 @@ func (c *Client) locationUpdateLoop() {
 func (c *Client) updateWritableGroups(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
+	cnt := map[uint32]uint32{
+		uint32(settings.ExtV1): c.cfg.MaxWritableGroupsCnt,
+		uint32(settings.ExtV2): c.cfg.MaxWritableGroupsCnt}
+
 	req := &keeperpb.GetWritableGroupRequest{
 		Header: c.requestHeader(),
-		Cnt:    uint32(c.cfg.MaxWritableGroupsCnt),
+		Cnt:    cnt,
 	}
 	ctx = grpcutil.BuildForwardContext(ctx, c.GetLeaderAddr())
 	resp, err := c.getClient(false).GetWritableGroups(ctx, req)
