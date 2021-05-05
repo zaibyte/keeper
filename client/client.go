@@ -9,9 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
-
 	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/xerrors"
+
+	"g.tesamc.com/IT/zaipkg/config/settings"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
@@ -40,6 +41,8 @@ type Client struct {
 
 	zbufs          sync.Map
 	writableGroups atomic.Value // []*keeperpb.Group
+
+	groups sync.Map
 }
 
 const (
@@ -90,6 +93,8 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 
 	c.adjustConfig()
 
+	c.getAllGroups()
+
 	c.wg.Add(3)
 	go c.locationUpdateLoop()
 	go c.leaderCheckLoop()
@@ -111,6 +116,26 @@ func (c *Client) adjustConfig() {
 }
 
 func (c *Client) getAllGroups() {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req := c.requestHeader()
+	resp, err := c.getClient(false).GetAllGroups(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
+		return
+	}
+
+	if resp.GetGroups() == nil {
+		return
+	}
+
+	for _, group := range resp.GetGroups() {
+		// We ignore removed group here, because the life of a group should be forever.
+		c.groups.Store(group.GetId(), group)
+	}
+}
+
+func (c *Client) getPutPolicy() {
 
 }
 
@@ -292,10 +317,9 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 
 	if !forceUpdate {
 		v, ok := c.zbufs.Load(instanceID)
-		if !ok {
-			return nil, orpc.ErrNotFound
+		if ok {
+			return v.(*metapb.ZBuf), nil
 		}
-		return v.(*metapb.ZBuf), nil
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -310,6 +334,12 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 		return nil, err
 	}
 
+	if resp.GetZbuf() == nil {
+		err := xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("instance_id: %d", instanceID))
+		xlog.Warn(err.Error())
+		return nil, err
+	}
+
 	c.zbufs.Store(instanceID, resp.Zbuf)
 
 	return resp.Zbuf, nil
@@ -321,6 +351,11 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize int) ([]*keepe
 }
 
 func (c *Client) GetGroupByID(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
+
+	if !forceUpdate {
+
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	req := &keeperpb.GetGroupRequest{
 		Header: c.requestHeader(),
