@@ -29,9 +29,9 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 	if c == nil {
 		return &keeperpb.GetZBufResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbuf := c.GetZBuf(request.GetInstanceId())
-	if zbuf == nil {
-		return &keeperpb.GetZBufResponse{Header: s.header()}, nil
+	zbuf, err := c.GetZBuf(request.GetInstanceId())
+	if err != nil {
+		return &keeperpb.GetZBufResponse{Header: s.header()}, err
 	}
 
 	return &keeperpb.GetZBufResponse{
