@@ -109,17 +109,17 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 
 func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetAllZbufResponse, error) {
 
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
 	if err := s.validReqWithClusterID(request); err != nil {
 		return nil, err
 	}
 
-	c := s.cluster
-	if c == nil {
-		return &keeperpb.GetAllZbufResponse{Header: s.notBootstrappedHeader()}, nil
-	}
-	zbufs, err := c.GetAllZBufs()
+	zbufs, err := s.cluster.GetAllZBufs(ctx)
 	if err != nil {
-		return &keeperpb.GetAllZbufResponse{Header: s.header()}, err
+		return nil, err
 	}
 
 	return &keeperpb.GetAllZbufResponse{
