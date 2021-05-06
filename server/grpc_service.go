@@ -86,22 +86,19 @@ func (s *Server) GetMember(ctx context.Context, request *keeperpb.RequestHeader)
 	}, nil
 }
 
-// GetZBuf gets ZBuf address by its ID.
-// It'll be invoked when Client has no address info of a certain ZBuf,
-// it's rare just in case bad things happen.
 func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) (*keeperpb.GetZBufResponse, error) {
+
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
 
 	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
-	c := s.cluster
-	if c == nil {
-		return &keeperpb.GetZBufResponse{Header: s.notBootstrappedHeader()}, nil
-	}
-	zbuf, err := c.GetZBuf(request.GetInstanceId())
+	zbuf, err := s.cluster.GetZBuf(ctx, request.GetInstanceId())
 	if err != nil {
-		return &keeperpb.GetZBufResponse{Header: s.header()}, err
+		return nil, err
 	}
 
 	return &keeperpb.GetZBufResponse{
