@@ -118,9 +118,10 @@ func isValidIsolation(ll string) bool {
 // [0, 0): 2 means if object can't fit in any range or there is not enough extent in this range for putting,
 // using extent version 2 for putting.
 type PutPolicy struct {
-	Min     uint16 `toml:"min"`
-	Max     uint16 `toml:"max"`
-	Version uint16 `toml:"version"`
+	Min        uint16 `toml:"min"`
+	Max        uint16 `toml:"max"`
+	Version    uint16 `toml:"version"`
+	PreferDisk uint16 `toml:"prefer_disk"`
 }
 
 // DefaultExtVersion is the default put policy when there is no user-defined put policy.
