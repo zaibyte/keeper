@@ -3,6 +3,10 @@ package server
 import (
 	"context"
 	"errors"
+	"log"
+	"net"
+	"net/http"
+	"net/rpc"
 	"path"
 	"sync/atomic"
 
@@ -12,8 +16,13 @@ import (
 	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
 	"github.com/julienschmidt/httprouter"
+	"github.com/soheilhy/cmux"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
 )
 
 type Server struct {
@@ -23,6 +32,7 @@ type Server struct {
 
 	ctx context.Context
 
+	mux     cmux.CMux
 	httpSvr *xhttp.Server
 	cluster cluster.Cluster
 
@@ -99,6 +109,54 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 			return nil, err
 		}
 	}
+
+	l, err := net.Listen("tcp", cfg.App.HTTPServerAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Create a cmux.
+	m := cmux.New(l)
+	s.mux = cmux.New(l)
+
+	// Match connections in order:
+	// First grpc, then HTTP, and otherwise Go RPC/TCP.
+	grpcL := m.Match(cmux.HTTP2HeaderField("content-type", "application/grpc"))
+	httpL := m.Match(cmux.HTTP1Fast())
+	trpcL := m.Match(cmux.Any()) // Any means anything that is not yet matched.
+
+	// Create your protocol servers.
+	grpcS := grpc.NewServer()
+	grpchello.RegisterGreeterServer(grpcS, &server{})
+
+	httpS := &http.Server{
+		Handler: &helloHTTP1Handler{},
+	}
+
+	trpcS := rpc.NewServer()
+	trpcS.Register(&ExampleRPCRcvr{})
+
+	// Use the muxed listeners for your servers.
+	go grpcS.Serve(grpcL)
+	go httpS.Serve(httpL)
+	go trpcS.Accept(trpcL)
+
+	// Start serving!
+	m.Serve()
+
+	lis, err := net.Listen("tcp", port)
+	if err != nil {
+		log.Fatalf("failed to listen: %v", err)
+	}
+	s := grpc.NewServer()
+	pb.RegisterToUpperServer(s, &server{})
+	// Register reflection service on gRPC server.
+	reflection.Register(s)
+	if err := s.Serve(lis); err != nil {
+		log.Fatalf("failed to serve: %v", err)
+	}
+
+	keeperpb.RegisterKEEPERServer(gs, s)
 
 	c, err := raft.NewRaftCluster(&cfg.Raft)
 	if err != nil {

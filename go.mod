@@ -14,6 +14,7 @@ require (
 	github.com/kr/text v0.2.0 // indirect
 	github.com/lni/dragonboat/v3 v3.1.1-0.20201211124920-79d5e54396f7
 	github.com/pingcap/errors v0.11.4
+	github.com/soheilhy/cmux v0.1.5
 	github.com/stretchr/testify v1.6.1
 	github.com/templexxx/cpu v0.0.8-0.20210423085042-1c810926b5dd
 	github.com/templexxx/tsc v0.0.3
