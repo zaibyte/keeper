@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"g.tesamc.com/IT/keeper/server/core"
@@ -15,13 +14,64 @@ import (
 
 // RaftCluster providing strong consistence distributed service for Keeper.
 type RaftCluster struct {
-	ID uint64
+	NodeID uint64
 
 	cfg *xraft.Config
 	rc  config.Config
 	nh  *dragonboat.NodeHost
 
 	ctx context.Context
+}
+
+func (c *RaftCluster) GetClusterID() uint64 {
+	return c.cfg.RaftNode.ClusterID
+}
+
+func (c *RaftCluster) GetLeaderID() (uint64, bool, error) {
+	return c.nh.GetLeaderID(c.GetClusterID())
+}
+
+func (c *RaftCluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+	m, err := c.nh.SyncGetClusterMembership(ctx, c.GetClusterID())
+	if err != nil {
+		return nil, err
+	}
+	ret := m.Nodes
+	if len(m.Removed) != 0 {
+		for id := range m.Removed {
+			delete(ret, id)
+		}
+	}
+
+	return ret, nil
+}
+
+func (c *RaftCluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
+	panic("implement me")
+}
+
+func (c *RaftCluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {
+	panic("implement me")
+}
+
+func (c *RaftCluster) RemoveZBuf(ctx context.Context, id uint32) error {
+	panic("implement me")
+}
+
+func (c *RaftCluster) GetAllGroups(ctx context.Context) ([]*keeperpb.Group, error) {
+	panic("implement me")
+}
+
+func (c *RaftCluster) GetGroup(ctx context.Context, id uint32) (*keeperpb.Group, error) {
+	panic("implement me")
+}
+
+func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
+	panic("implement me")
+}
+
+func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
+	panic("implement me")
 }
 
 // NewRaftCluster creates a RaftCluster instance.
@@ -56,7 +106,7 @@ func NewRaftCluster(cfg *xraft.Config) (*RaftCluster, error) {
 		return nil, err
 	}
 
-	return &RaftCluster{ID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+	return &RaftCluster{NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
 
 func (c *RaftCluster) Start() error {
@@ -72,33 +122,4 @@ func (c *RaftCluster) Start() error {
 
 func (c *RaftCluster) Stop() {
 	c.nh.Stop()
-}
-
-func (c *RaftCluster) GetID() uint64 {
-	return c.ID
-}
-
-func (c *RaftCluster) GetZBuf(id uint32) *metapb.ZBuf {
-	return nil // TODO wait stm binary order encode/decode
-}
-
-func (c *RaftCluster) GetZBufs() []*metapb.ZBuf {
-
-	return nil // TODO how to get the notify
-}
-
-func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
-	return nil
-}
-
-func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
-	return nil
-}
-
-func (c *RaftCluster) GetGroup(id uint32) *keeperpb.Group {
-	return nil
-}
-
-func (c *RaftCluster) GetGroups() map[uint32]*keeperpb.Group {
-	return nil
 }

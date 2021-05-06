@@ -11,15 +11,22 @@ type Cluster interface {
 	Start() error
 	Stop()
 
-	// GetID gets cluster id.
-	GetID() uint64
-
-	// GetLeader gets leader node_id.
-	GetLeader() uint64
+	CMember
 
 	ZBufer
 	Grouper
 	Heartbeater
+}
+
+// CMember provides methods to access cluster members.
+type CMember interface {
+	// GetClusterID gets cluster id.
+	GetClusterID() uint64
+	// GetLeaderID returns the leader node ID of the specified Raft cluster based
+	// on local node's knowledge. The returned boolean value indicates whether the
+	// leader information is available.
+	GetLeaderID() (uint64, bool, error)
+	GetMember(ctx context.Context) (map[uint64]string, error)
 }
 
 // ZBufer provides methods to access ZBuf info in Cluster.
