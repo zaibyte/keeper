@@ -63,15 +63,26 @@ func (s *Server) GetMember(ctx context.Context, request *keeperpb.RequestHeader)
 		return nil, orpc.ErrServiceClosed
 	}
 
-	// We won't do cluster id check here, because the Client may don't have cluster id in this time.
 	err := s.validReqWithClusterID(request)
 	if err != nil {
 		return nil, err
 	}
 
-	return &keeperpb.GetLeaderResponse{
-		Header: s.header(),
-		Id:     s.cluster.GetLeaderID(),
+	m, err := s.cluster.GetMember(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	id, avail, err := s.cluster.GetLeaderID()
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetMemberResponse{
+		Header:      s.header(),
+		Members:     m,
+		Leader:      id,
+		LeaderAvail: avail,
 	}, nil
 }
 
