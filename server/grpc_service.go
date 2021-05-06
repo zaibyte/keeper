@@ -16,12 +16,30 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+func (s *Server) GetInfo(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.ResponseHeader, error) {
+
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	// We won't do cluster id check here, because the Client may don't have cluster id in this time.
+	err := s.validateRequest(request)
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.ResponseHeader{
+		BoxId:     uint64(s.cfg.App.BoxID),
+		ClusterId: s.cluster.GetID(),
+	}, nil
+}
+
 // GetZBuf gets ZBuf address by its ID.
 // It'll be invoked when Client has no address info of a certain ZBuf,
 // it's rare just in case bad things happen.
 func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) (*keeperpb.GetZBufResponse, error) {
 
-	if err := s.validateRequest(request.GetHeader()); err != nil {
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
@@ -40,22 +58,22 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 	}, nil
 }
 
-func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsRequest) (*keeperpb.GetAllZBufsResponse, error) {
+func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetAllZbufResponse, error) {
 
-	if err := s.validateRequest(request.GetHeader()); err != nil {
+	if err := s.validReqWithClusterID(request); err != nil {
 		return nil, err
 	}
 
 	c := s.cluster
 	if c == nil {
-		return &keeperpb.GetAllZBufsResponse{Header: s.notBootstrappedHeader()}, nil
+		return &keeperpb.GetAllZbufResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbufs := c.GetAllZBufs()
-	if zbufs == nil {
-		return &keeperpb.GetAllZBufsResponse{Header: s.header()}, nil
+	zbufs, err := c.GetAllZBufs()
+	if err != nil {
+		return &keeperpb.GetAllZbufResponse{Header: s.header()}, err
 	}
 
-	return &keeperpb.GetAllZBufsResponse{
+	return &keeperpb.GetAllZbufResponse{
 		Header: s.header(),
 		Zbufs:  zbufs,
 	}, nil
@@ -63,7 +81,7 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsR
 
 func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
 
-	if err := s.validateRequest(request.GetHeader()); err != nil {
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
@@ -155,7 +173,7 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 			return err
 		}
 
-		if err = s.validateRequest(request.GetHeader()); err != nil {
+		if err = s.validReqWithClusterID(request.GetHeader()); err != nil {
 			return err
 		}
 
@@ -175,7 +193,7 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 }
 
 func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
-	if err := s.validateRequest(request.GetHeader()); err != nil {
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
@@ -195,7 +213,7 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 }
 
 func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRequest) (*keeperpb.GetAllGroupsResponse, error) {
-	if err := s.validateRequest(request.GetHeader()); err != nil {
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
@@ -219,15 +237,30 @@ func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{ClusterId: s.cluster.GetID()}
 }
 
-// validateRequest checks if Server is running and clusterID is matched.
+// validReqWithClusterID checks if Server is running and boxID & clusterID are matched.
+// TODO: Call it in gRPC interceptor.
+func (s *Server) validReqWithClusterID(header *keeperpb.RequestHeader) error {
+	err := s.validateRequest(header)
+	if err != nil {
+		return err
+	}
+	if header.GetClusterId() != s.cluster.GetID() {
+		return status.Errorf(codes.FailedPrecondition, "mismatch cluster id, need %d but got %d", s.cluster.GetID(), header.GetClusterId())
+	}
+	return nil
+}
+
+// validReqWithClusterID checks if Server is running and boxID is matched.
+// Sometimes Client doesn't have the cluster id.
 // TODO: Call it in gRPC interceptor.
 func (s *Server) validateRequest(header *keeperpb.RequestHeader) error {
 	if s.IsClosed() {
 		return status.Errorf(codes.Unknown, "server not started")
 	}
-	if header.GetClusterId() != s.cluster.GetID() {
-		return status.Errorf(codes.FailedPrecondition, "mismatch cluster id, need %d but got %d", s.cluster.GetID(), header.GetClusterId())
+	if header.GetBoxId() != uint64(s.cfg.App.BoxID) {
+		return status.Errorf(codes.FailedPrecondition, "mismatch box id, need %d but got %d", s.cfg.App.BoxID, header.GetBoxId())
 	}
+
 	return nil
 }
 
