@@ -40,17 +40,14 @@ type baseClient struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	gRPCDialOptions  []grpc.DialOption
-	timeout          time.Duration
-	maxRetryTimes    int
-	enableForwarding bool
+	gRPCDialOptions []grpc.DialOption
+	timeout         time.Duration
+	maxRetryTimes   int
 }
 
 var (
 	// errFailInitClusterID is returned when failed to load clusterID from all supplied keeper addresses.
 	errFailInitClusterID = errors.New("[keeper] failed to get cluster id")
-	// errClosing is returned when request is canceled when client is closing.
-	errClosing = errors.New("[keeper] closing")
 )
 
 // ClientOption configures client.
@@ -67,13 +64,6 @@ func WithGRPCDialOptions(opts ...grpc.DialOption) ClientOption {
 func WithCustomTimeoutOption(timeout time.Duration) ClientOption {
 	return func(c *baseClient) {
 		c.timeout = timeout
-	}
-}
-
-// WithForwardingOption configures the client with forwarding option.
-func WithForwardingOption(enableForwarding bool) ClientOption {
-	return func(c *baseClient) {
-		c.enableForwarding = enableForwarding
 	}
 }
 

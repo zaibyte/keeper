@@ -528,6 +528,9 @@ func (c *Client) followerClient() (keeperpb.KEEPERClient, string) {
 	return nil, ""
 }
 
+// getClient gets a keeperpb.KEEPERClient.
+// if leaderFirst == true, try to pick up leader connections first,
+// it could save a bit forwarding cost(follower to leader, when follower wants to create a proposal).
 func (c *Client) getClient(leaderFirst bool) keeperpb.KEEPERClient {
 
 	if !leaderFirst { // If leader isn't first class, pick up follower first.
@@ -542,7 +545,7 @@ func (c *Client) getClient(leaderFirst bool) keeperpb.KEEPERClient {
 	}
 
 	// If leaderFirst but no leader available.
-	if c.enableForwarding && atomic.LoadInt32(&c.leaderNetworkFailure) == 1 {
+	if atomic.LoadInt32(&c.leaderNetworkFailure) == 1 {
 		followerClient, addr := c.followerClient()
 		if followerClient != nil {
 			xlog.Debugf("use follower client: %s", addr)
