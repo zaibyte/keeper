@@ -14,6 +14,9 @@ type Cluster interface {
 	// GetID gets cluster id.
 	GetID() uint64
 
+	// GetLeader gets leader node_id.
+	GetLeader() uint64
+
 	ZBufer
 	Grouper
 	Heartbeater

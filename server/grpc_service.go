@@ -34,6 +34,24 @@ func (s *Server) GetInfo(ctx context.Context, request *keeperpb.RequestHeader) (
 	}, nil
 }
 
+func (s *Server) GetLeader(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetLeaderResponse, error) {
+
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	// We won't do cluster id check here, because the Client may don't have cluster id in this time.
+	err := s.validReqWithClusterID(request)
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetLeaderResponse{
+		Header: s.header(),
+		Id:     s.cluster.GetLeader(),
+	}, nil
+}
+
 // GetZBuf gets ZBuf address by its ID.
 // It'll be invoked when Client has no address info of a certain ZBuf,
 // it's rare just in case bad things happen.
@@ -234,7 +252,10 @@ func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRe
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
-	return &keeperpb.ResponseHeader{ClusterId: s.cluster.GetID()}
+	return &keeperpb.ResponseHeader{
+		BoxId:     uint64(s.cfg.App.BoxID),
+		ClusterId: s.cluster.GetID(),
+	}
 }
 
 // validReqWithClusterID checks if Server is running and boxID & clusterID are matched.
