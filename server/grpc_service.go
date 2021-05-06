@@ -130,19 +130,18 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeade
 
 func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
 
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
 	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
 
-	c := s.cluster
-	if c == nil {
-		return &keeperpb.ZBufHeartbeatResponse{Header: s.notBootstrappedHeader()}, nil
-	}
-
-	if kperr := checkZBuf(c, request.GetId()); kperr != nil {
-		return &keeperpb.ZBufHeartbeatResponse{
-			Header: s.errorHeader(kperr),
-		}, nil
+	if err := checkZBuf(ctx, s.cluster, request.GetId()); err != nil {
+		if !errors.Is(err, orpc.ErrNotFound) {
+			return nil, err
+		}
 	}
 
 	zid := request.GetId()
@@ -334,8 +333,11 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 
 // checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
 // It returns nil if it can't get the ZBuf.
-func checkZBuf(rc cluster.Cluster, id uint32) *keeperpb.Error {
-	zb := rc.GetZBuf(id)
+func checkZBuf(ctx context.Context, rc cluster.Cluster, id uint32) error {
+	zb, err := rc.GetZBuf(ctx, id)
+	if err != nil {
+		return err
+	}
 	if zb != nil {
 		if zb.GetState() == metapb.ZBufState_ZBuf_Tombstone {
 			return &keeperpb.Error{
