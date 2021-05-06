@@ -299,13 +299,13 @@ func (c *Client) delLoop() {
 
 	for {
 		if len(oids) == BatchDeleteCnt {
-			ctx, cancel := context.WithTimeout(ctx1, c.timeout)
+			ctx, cancel2 := context.WithTimeout(ctx1, c.timeout)
 			req := &keeperpb.DeleteObjsRequest{
 				Header: c.requestHeader(),
 				Oids:   oids,
 			}
 			_, err := c.getClient(true).DeleteObjs(ctx, req)
-			cancel()
+			cancel2()
 
 			oids = oids[:0]
 
