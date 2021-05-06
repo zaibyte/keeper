@@ -1,6 +1,8 @@
 package cluster
 
 import (
+	"context"
+
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
@@ -21,22 +23,22 @@ type Cluster interface {
 type ZBufer interface {
 	// GetAllZBufs gets all *metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllZBufs() ([]*metapb.ZBuf, error)
+	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
-	GetZBuf(id uint32) (*metapb.ZBuf, error)
+	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
 	// RemoveZBuf removes ZBuf instance.
-	RemoveZBuf(id uint32) error
+	RemoveZBuf(ctx context.Context, id uint32) error
 }
 
 // Grouper provides methods to access Group info in Cluster.
 type Grouper interface {
 	// GetAllGroups gets all *keeperpb.Group in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllGroups() ([]*keeperpb.Group, error)
+	GetAllGroups(ctx context.Context) ([]*keeperpb.Group, error)
 	// GetGroup gets *keeperpb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
-	GetGroup(id uint32) (*keeperpb.Group, error)
+	GetGroup(ctx context.Context, id uint32) (*keeperpb.Group, error)
 }
 
 // Heartbeater provides methods to handle Zai heartbeat(zbuf-server & extent).
