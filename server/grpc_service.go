@@ -50,7 +50,7 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.GetAllZBufsR
 	if c == nil {
 		return &keeperpb.GetAllZBufsResponse{Header: s.notBootstrappedHeader()}, nil
 	}
-	zbufs := c.GetZBufs()
+	zbufs := c.GetAllZBufs()
 	if zbufs == nil {
 		return &keeperpb.GetAllZBufsResponse{Header: s.header()}, nil
 	}
@@ -204,7 +204,7 @@ func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRe
 		return &keeperpb.GetAllGroupsResponse{Header: s.notBootstrappedHeader()}, nil
 	}
 
-	groups := rc.GetGroups()
+	groups := rc.GetAllGroups()
 	if groups == nil {
 		return &keeperpb.GetAllGroupsResponse{Header: s.header()}, nil
 	}

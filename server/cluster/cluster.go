@@ -17,13 +17,13 @@ type Cluster interface {
 }
 
 type ZBufer interface {
-	GetZBufs() []*metapb.ZBuf
-	GetZBuf(id uint32) *metapb.ZBuf
+	GetAllZBufs() ([]*metapb.ZBuf, error)
+	GetZBuf(id uint32) (*metapb.ZBuf, error)
 }
 
 type Grouper interface {
-	GetGroup(id uint32) *keeperpb.Group
-	GetGroups() map[uint32]*keeperpb.Group
+	GetAllGroups() ([]*keeperpb.Group, error)
+	GetGroup(id uint32) (*keeperpb.Group, error)
 }
 
 type Heartbeater interface {
