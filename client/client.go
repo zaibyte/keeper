@@ -40,9 +40,9 @@ type Client struct {
 	delRing *Ring
 
 	zbufs          sync.Map // instance_id: *metapb.ZBuf
-	writableGroups sync.Map // ext_version: *keeperpb.Groups
+	writableGroups sync.Map // ext_version: *metapb.Groups
 
-	groups sync.Map // group_id: *keeperpb.Group
+	groups sync.Map // group_id: *metapb.Group
 
 	putPolicies unsafe.Pointer // *config.PutPolicies
 }
@@ -58,13 +58,13 @@ const (
 	// 16 * 256GB (extent size) = 4TB at most, but if the loading of extent is balanced,
 	// and all extent getting full. The avail space won't be much.
 	// Using a coefficient = 4, try to get more groups and there will be more chance that
-	// different Client chooses different group.
+	// different Client chooses different group (after picking up two randomly).
 	// Enough for DefaultWritableGroupsInterval.
 	DefaultMaxWritableGroupsCnt = 16 * 4
 
 	DefaultZbufInterval      = 128 * time.Second
 	DefaultGroupInterval     = 64 * time.Second
-	DefaultPutPolicyInterval = time.Hour
+	DefaultPutPolicyInterval = time.Hour // PutPolicy won't be changed frequently.
 )
 
 type Config struct {
@@ -175,7 +175,7 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 
 	cnt := map[uint32]uint32{
 		uint32(settings.ExtV1): c.cfg.MaxWritableGroupsCnt,
-		uint32(settings.ExtV2): c.cfg.MaxWritableGroupsCnt}
+	}
 
 	req := &keeperpb.GetWritableGroupRequest{
 		Header: c.requestHeader(),
@@ -258,9 +258,10 @@ func (c *Client) updatePutPolicy() {
 
 	for i, p := range pp {
 		putPolicies[i] = config.PutPolicy{
-			Min:     uint16(p.Min),
-			Max:     uint16(p.Max),
-			Version: uint16(p.Version),
+			Min:        p.GetMin(),
+			Max:        p.GetMax(),
+			Version:    p.GetVersion(),
+			PreferDisk: p.GetPreferDisk().String(),
 		}
 	}
 
@@ -402,7 +403,7 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 	return resp.Zbuf, nil
 }
 
-func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error) {
+func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*metapb.Group, error) {
 
 	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
 	pp := *ppp
@@ -417,14 +418,14 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*ke
 			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for ext.v%d", ver))
 		}
 
-		return pickupGroupRand(v2.(*keeperpb.Groups), 2), nil
+		return pickupGroupRand(v2.(*metapb.Groups), 2), nil
 
 	}
 
-	return pickupGroupRand(v.(*keeperpb.Groups), 2), nil
+	return pickupGroupRand(v.(*metapb.Groups), 2), nil
 }
 
-func pickupGroupRand(groups *keeperpb.Groups, cnt int) []*keeperpb.Group {
+func pickupGroupRand(groups *metapb.Groups, cnt int) []*metapb.Group {
 
 	gs := groups.GetGroups()
 	n := len(gs)
@@ -432,7 +433,7 @@ func pickupGroupRand(groups *keeperpb.Groups, cnt int) []*keeperpb.Group {
 		cnt = n
 	}
 
-	ret := make([]*keeperpb.Group, cnt)
+	ret := make([]*metapb.Group, cnt)
 	picked := make([]int64, 0, cnt)
 	for i := range ret {
 		for {
@@ -457,12 +458,12 @@ func isIn(n int64, s []int64) bool {
 	return false
 }
 
-func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error) {
+func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error) {
 
 	if !forceUpdate {
 		v, ok := c.groups.Load(groupID)
 		if ok {
-			return v.(*keeperpb.Group), nil
+			return v.(*metapb.Group), nil
 		}
 	}
 
