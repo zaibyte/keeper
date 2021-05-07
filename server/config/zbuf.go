@@ -123,30 +123,28 @@ func isValidIsolation(ll string) bool {
 // [0, 0): 2 means if object can't fit in any range or there is not enough extent in this range for putting,
 // using extent version 2 for putting.
 type PutPolicy struct {
-	Min        uint16 `toml:"min"`
-	Max        uint16 `toml:"max"`
-	Version    uint16 `toml:"version"`
-	PreferDisk uint16 `toml:"prefer_disk"`
+	Min        uint32 `toml:"min"`
+	Max        uint32 `toml:"max"`
+	Version    uint32 `toml:"version"`
+	PreferDisk uint32 `toml:"prefer_disk"`
 }
 
-// DefaultExtVersion is the default put policy when there is no user-defined put policy.
-// If there is no avail put policy, using ext.v2, because ext.v2 should have the bigger capacity in production env
-// (it'll be deployed on SATA).
-const DefaultExtVersion = settings.ExtV1
+// DefaultGroupAttr is the default put policy when there is no user-defined put policy could satisfy.
+var DefaultGroupAttr = MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_SATA))
 
 type PutPolicies []PutPolicy
 
-// GetPreferGroup get prefer group version & disk type by put policies.
-func (pp PutPolicies) GetPreferGroup(objSize uint64) uint16 {
+// GetGroupAttr get prefer group attr by put policies.
+func (pp PutPolicies) GetGroupAttr(objSize uint64) uint64 {
 
-	grains := uint16(objSize / uid.GrainSize)
+	grains := uint32(objSize / uid.GrainSize)
 	for _, p := range pp { // Here ignore illegal(dup) policies.
 		if grains >= p.Min && grains < p.Max {
-			return p.Version
+			return MakeGroupAttr(p.Version, p.PreferDisk)
 		}
 	}
 
-	return DefaultExtVersion
+	return DefaultGroupAttr
 }
 
 // MakeGroupAttr makes group prefer attr: version & prefer_disk.
