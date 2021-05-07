@@ -117,16 +117,21 @@ func isValidIsolation(ll string) bool {
 // PutPolicy is the policy of putting request, it defines the destination extent version of
 // a certain size object.
 //
-// [Min, Max): Version, Grain is 4KB.
+// [Min, Max): Version-PreferDisk
+// Min & Max are using grain size 4KB.
 // e.g.
-// [0, 4): 1 means object >= 0B && < 4KB will be put into version 1 extent.
-// [0, 0): 2 means if object can't fit in any range or there is not enough extent in this range for putting,
-// using extent version 2 for putting.
+// [0, 1): 1 means object >= 0B && < 4KB will be put into version 1 extent.
 type PutPolicy struct {
-	Min        uint32 `toml:"min"`
-	Max        uint32 `toml:"max"`
-	Version    uint32 `toml:"version"`
-	PreferDisk uint32 `toml:"prefer_disk"`
+	Min     uint32 `toml:"min"`
+	Max     uint32 `toml:"max"`
+	Version uint32 `toml:"version"`
+
+	// var DiskType_name = map[int32]string{
+	// 0: "Disk_NVMe",
+	// 1: "Disk_Optane",
+	// 2: "Disk_SATA",
+	// 3: "Disk_Unknown",
+	PreferDisk string `toml:"prefer_disk"`
 }
 
 // DefaultGroupAttr is the default put policy when there is no user-defined put policy could satisfy.
@@ -140,7 +145,7 @@ func (pp PutPolicies) GetGroupAttr(objSize uint64) uint64 {
 	grains := uint32(objSize / uid.GrainSize)
 	for _, p := range pp { // Here ignore illegal(dup) policies.
 		if grains >= p.Min && grains < p.Max {
-			return MakeGroupAttr(p.Version, p.PreferDisk)
+			return MakeGroupAttr(p.Version, uint32(metapb.DiskType_value[p.PreferDisk]))
 		}
 	}
 
