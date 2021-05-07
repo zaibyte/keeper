@@ -406,7 +406,7 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*ke
 
 	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
 	pp := *ppp
-	ver := pp.GetVersion(objectSize)
+	ver := pp.GetPreferGroup(objectSize)
 
 	v, ok := c.writableGroups.Load(uint32(ver))
 	if !ok {

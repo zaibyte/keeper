@@ -127,12 +127,12 @@ type PutPolicy struct {
 // DefaultExtVersion is the default put policy when there is no user-defined put policy.
 // If there is no avail put policy, using ext.v2, because ext.v2 should have the bigger capacity in production env
 // (it'll be deployed on SATA).
-const DefaultExtVersion = settings.ExtV2
+const DefaultExtVersion = settings.ExtV1
 
 type PutPolicies []PutPolicy
 
-// GetVersion get extent version by put policies.
-func (pp PutPolicies) GetVersion(objSize uint64) uint16 {
+// GetPreferGroup get prefer group version & disk type by put policies.
+func (pp PutPolicies) GetPreferGroup(objSize uint64) uint16 {
 
 	grains := uint16(objSize / uid.GrainSize)
 	for _, p := range pp { // Here ignore illegal(dup) policies.
@@ -142,4 +142,16 @@ func (pp PutPolicies) GetVersion(objSize uint64) uint16 {
 	}
 
 	return DefaultExtVersion
+}
+
+// MakeGroupAttr makes group prefer attr: version & prefer_disk.
+func MakeGroupAttr(version, diskType uint32) uint64 {
+	return uint64(version)<<32 | uint64(diskType)
+}
+
+// ParseGroupAttr parses group attr to version & prefer_disk.
+func ParseGroupAttr(a uint64) (version, diskType uint32) {
+	diskType = uint32(a)
+	version = uint32(a >> 32)
+	return
 }
