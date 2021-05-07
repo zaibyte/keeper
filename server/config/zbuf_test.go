@@ -21,3 +21,18 @@ func TestMakeGroupAttr(t *testing.T) {
 		assert.Equal(t, dt, actDT)
 	}
 }
+
+func TestGroupAttrToStr(t *testing.T) {
+	for i := 0; i < 1024; i++ {
+		ver := uint32(xrand.Int63())
+		dt := uint32(xrand.Int63n(4)) // the max disk type in metapb is 3.
+
+		a := MakeGroupAttr(ver, dt)
+
+		as := GroupAttrToStr(a)
+
+		aa := ParseGroupAttrFromStr(as)
+
+		assert.Equal(t, a, aa)
+	}
+}

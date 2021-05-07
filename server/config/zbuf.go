@@ -1,9 +1,14 @@
 package config
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
+
 	"g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/uid"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 type BufferConfig struct {
@@ -154,4 +159,23 @@ func ParseGroupAttr(a uint64) (version, diskType uint32) {
 	diskType = uint32(a)
 	version = uint32(a >> 32)
 	return
+}
+
+// GroupAttrToStr converts group attr to string.
+func GroupAttrToStr(a uint64) string {
+	v, d := ParseGroupAttr(a)
+	ds := metapb.DiskType(d).String()
+	return fmt.Sprintf("ext.v%d-%s", v, ds)
+}
+
+func ParseGroupAttrFromStr(s string) uint64 {
+	s = strings.TrimPrefix(s, "ext.v")
+	ss := strings.Split(s, "-")
+	vi, err := strconv.Atoi(ss[0])
+	if err != nil {
+		panic(err)
+	}
+	v := uint32(vi)
+	d := uint32(metapb.DiskType_value[ss[1]])
+	return MakeGroupAttr(v, d)
 }
