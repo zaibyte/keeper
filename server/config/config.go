@@ -34,22 +34,9 @@ type Config struct {
 	App  app.Config   `toml:"app"`
 	Raft xraft.Config `toml:"raft"`
 
-	Deletion DeleteConfig `toml:"deletion"`
-	ZBuf     BufferConfig `toml:"zbuf"`
+	ZBuf BufferConfig `toml:"zbuf"`
 
 	HeartbeatStreamBindInterval typeutil.Duration `toml:"heartbeat_stream_bind_interval"`
-}
-
-// 1Mi objects, it's enough for most cases.
-const defaultDeletePending = 1024 * 1024
-
-// TODO use diodes drop if full
-type DeleteConfig struct {
-	// Pending is the maximum number of objects which in delete queue will hold.
-	// The queue will drop message if full and won't guarantee order.
-	// It's ok because we'll always have a meta service in front of Zai, and this meta service will provide
-	// consensus guarantee. The only issues caused by lost messages is a bit garbage on disk.
-	Pending int64 `toml:"pending"`
 }
 
 // Validate is used to Validate if some configurations are right.
@@ -74,7 +61,6 @@ func (c *Config) Adjust() error {
 		return err
 	}
 
-	config.Adjust(&c.Deletion.Pending, defaultDeletePending)
 	config.Adjust(&c.HeartbeatStreamBindInterval, defaultHeartbeatStreamRebindInterval)
 
 	c.Raft.Adjust()
