@@ -79,5 +79,12 @@ func (c *Config) Adjust() error {
 
 	c.Raft.Adjust()
 
+	// It's a good choice that use boxID as clusterID,
+	// and instanceID as nodeID.
+	// Because each box will have only one cluster, and one cluster will only service one box.
+	// And in each box, the instanceID is unique.
+	config.Adjust(&c.Raft.RaftNode.ClusterID, uint64(c.App.BoxID))
+	config.Adjust(&c.Raft.RaftNode.NodeID, uint64(c.App.InstanceID))
+
 	return nil
 }
