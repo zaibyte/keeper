@@ -13,9 +13,9 @@ import (
 
 type BufferConfig struct {
 	Replicas ReplicationConfig `toml:"replicas"`
-	// If writable group < MinWritable , make new buffer groups.
-	// key is extent version, value is min writable.
-	MinWritable map[uint16]uint32 `toml:"min_writable"`
+	// If writable group < MinWritable , make new groups.
+	// key is group_attr_str, value is min writable.
+	MinWritable map[string]uint32 `toml:"min_writable"`
 	PutPolicies PutPolicies       `toml:"put_policies"`
 
 	//
