@@ -16,8 +16,6 @@ type Cluster interface {
 	ZBufer
 	Grouper
 	Heartbeater
-
-	Objecter
 }
 
 // CMember provides methods to access cluster members.
@@ -60,8 +58,4 @@ type Grouper interface {
 type Heartbeater interface {
 	HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error
 	HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error
-}
-
-type Objecter interface {
-	DeleteObjs(ctx context.Context, oids []uint64) error
 }
