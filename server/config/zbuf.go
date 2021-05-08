@@ -41,9 +41,26 @@ const (
 // TODO add more checking
 func (c *BufferConfig) adjust() {
 	c.Replicas.adjust()
-	for ver, min := range c.MinWritable {
+
+	if c.MinWritable == nil {
+		c.MinWritable = make(map[string]uint32, 1)
+		c.MinWritable[GroupAttrToStr(DefaultGroupAttr)] = defaultMinWritable
+	}
+
+	if c.PutPolicies == nil {
+		c.PutPolicies = make([]PutPolicy, 1)
+		c.PutPolicies[0] = PutPolicy{
+			Min:            0,
+			Max:            0,
+			Version:        uint32(settings.ExtV1),
+			PreferDisk:     metapb.DiskType_Disk_SATA.String(),
+			PreferDiskCode: uint32(metapb.DiskType_Disk_SATA),
+		}
+	}
+
+	for attr, min := range c.MinWritable {
 		if min == 0 {
-			c.MinWritable[ver] = defaultMinWritable
+			c.MinWritable[attr] = defaultMinWritable
 		}
 	}
 
