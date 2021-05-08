@@ -213,6 +213,10 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 			return err
 		}
 
+		if s.IsClosed() {
+			return orpc.ErrServiceClosed
+		}
+
 		if err = s.validReqWithClusterID(request.GetHeader()); err != nil {
 			return err
 		}
@@ -316,8 +320,8 @@ func (s *Server) errorHeader(err *keeperpb.Error) *keeperpb.ResponseHeader {
 
 func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 	return s.errorHeader(&keeperpb.Error{
-		Type:    uint32(orpc.ErrNotBootstrapped),
-		Message: "cluster is not bootstrapped",
+		Code: uint32(orpc.ErrNotBootstrapped),
+		Msg:  "cluster is not bootstrapped",
 	})
 }
 
