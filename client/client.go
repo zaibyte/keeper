@@ -39,7 +39,7 @@ type Client struct {
 	leaderNetworkFailure int32
 
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
-	delRing *randring.Ring
+	delRing *randring.U64Ring
 
 	zbufs          sync.Map // instance_id: *metapb.ZBuf
 	writableGroups sync.Map // group_attr: *metapb.Groups

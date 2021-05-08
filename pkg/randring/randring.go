@@ -8,9 +8,9 @@ import (
 
 const falseSharingRange = cpu.X86FalseSharingRange
 
-// Ring provides a ring buckets for multi-producer & one-consumer.
+// U64Ring provides a ring buckets for multi-producer & one-consumer.
 // For buffer deletion.
-type Ring struct {
+type U64Ring struct {
 	mask       uint64
 	_          [falseSharingRange]byte
 	writeIndex uint64
@@ -27,13 +27,13 @@ type Ring struct {
 
 // New creates a ring.
 // ring size = 2 ^ n.
-func New(n uint64) *Ring {
+func New(n uint64) *U64Ring {
 
 	if n > 16 || n == 0 {
 		panic("illegal ring size")
 	}
 
-	r := &Ring{
+	r := &U64Ring{
 		buckets: make([]uint64, 1<<n),
 		mask:    (1 << n) - 1,
 	}
@@ -43,14 +43,14 @@ func New(n uint64) *Ring {
 }
 
 // Push puts the data in ring in the next bucket no matter what in it.
-func (r *Ring) Push(oid uint64) {
+func (r *U64Ring) Push(oid uint64) {
 	idx := atomic.AddUint64(&r.writeIndex, 1) & r.mask
 	atomic.SwapUint64(&r.buckets[idx], oid)
 }
 
 // TryPop tries to pop data from the next bucket,
 // return (nil, false) if no data available.
-func (r *Ring) TryPop() (uint64, bool) {
+func (r *U64Ring) TryPop() (uint64, bool) {
 
 	if r.readIndex > r.writeIndexCache {
 		r.writeIndexCache = atomic.LoadUint64(&r.writeIndex)
