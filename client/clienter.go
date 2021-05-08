@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
-
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )
 
 const (
@@ -14,8 +12,6 @@ const (
 	dialTimeout           = 3 * time.Second
 	updateMemberTimeout   = time.Second // Use a shorter timeout to recover faster from network isolation.
 	maxInitClusterRetries = 100
-	retryInterval         = 1 * time.Second
-	maxRetryTimes         = 5
 )
 
 // LeaderHealthCheckInterval might be changed in the unit to shorten the testing time.
@@ -50,10 +46,10 @@ type Clienter interface {
 	// Because invoker may know the load of Group better than keeper (keeper has no I/O interface).
 	// e.g. Invoker will use two-random choice algorithm which needs two candidates.
 	// If There is no available writable group, return not found error. Invoker should give up putting and return orpc.ErrBoxFull.
-	GetWritableGroup(ctx context.Context, objectSize uint64) ([]*keeperpb.Group, error)
+	GetWritableGroup(ctx context.Context, objectSize uint64) ([]*metapb.Group, error)
 	// GetGroup gets a group by id.
 	// Using forceUpdate when group not found, but invoker really need it becasue it appears in oid.
-	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*keeperpb.Group, error)
+	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error)
 
 	// DeleteObj deletes object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
