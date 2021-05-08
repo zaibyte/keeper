@@ -257,22 +257,21 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 	}, nil
 }
 
-func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.GetAllGroupsRequest) (*keeperpb.GetAllGroupsResponse, error) {
-	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
+func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetGroupsResponse, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request); err != nil {
 		return nil, err
 	}
 
-	rc := s.cluster
-	if rc == nil {
-		return &keeperpb.GetAllGroupsResponse{Header: s.notBootstrappedHeader()}, nil
+	groups, err := s.cluster.GetAllGroups(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	groups := rc.GetAllGroups()
-	if groups == nil {
-		return &keeperpb.GetAllGroupsResponse{Header: s.header()}, nil
-	}
-
-	return &keeperpb.GetAllGroupsResponse{
+	return &keeperpb.GetGroupsResponse{
 		Header: s.header(),
 		Groups: groups,
 	}, nil
