@@ -237,6 +237,11 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 }
 
 func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
+
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
 	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
