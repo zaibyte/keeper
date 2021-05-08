@@ -43,12 +43,12 @@ type ZBufer interface {
 
 // Grouper provides methods to access Group info in Cluster.
 type Grouper interface {
-	// GetAllGroups gets all *keeperpb.Group in this box.
+	// GetAllGroups gets all *metapb.Group in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllGroups(ctx context.Context) ([]*keeperpb.Group, error)
-	// GetGroup gets *keeperpb.Group by its group_id.
+	GetAllGroups(ctx context.Context) ([]*metapb.Group, error)
+	// GetGroup gets *metapb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
-	GetGroup(ctx context.Context, id uint32) (*keeperpb.Group, error)
+	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
 }
 
 // Heartbeater provides methods to handle Zai heartbeat(zbuf-server & extent).

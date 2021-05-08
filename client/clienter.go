@@ -48,7 +48,7 @@ type Clienter interface {
 	// If There is no available writable group, return not found error. Invoker should give up putting and return orpc.ErrBoxFull.
 	GetWritableGroup(ctx context.Context, objectSize uint64) ([]*metapb.Group, error)
 	// GetGroup gets a group by id.
-	// Using forceUpdate when group not found, but invoker really need it becasue it appears in oid.
+	// Using forceUpdate when group not found, but invoker really need it because it appears in oid.
 	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error)
 
 	// DeleteObj deletes object by oid.
