@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"sync/atomic"
 	"time"
@@ -144,16 +143,9 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 		}
 	}
 
-	zid := request.GetId()
-	zbf := c.GetZBuf(zid)
-
-	if zbf == nil {
-		return nil, errors.New(fmt.Sprintf("store %d not found", zid))
-	}
-
-	err := c.HandleZBufHeartbeat(request)
+	err := s.cluster.HandleZBufHeartbeat(request)
 	if err != nil {
-		return nil, status.Errorf(codes.Unknown, err.Error())
+		return nil, err
 	}
 
 	return &keeperpb.ZBufHeartbeatResponse{}, nil
@@ -340,10 +332,7 @@ func checkZBuf(ctx context.Context, rc cluster.Cluster, id uint32) error {
 	}
 	if zb != nil {
 		if zb.GetState() == metapb.ZBufState_ZBuf_Tombstone {
-			return &keeperpb.Error{
-				Type:    uint32(orpc.ErrInstanceTombstone),
-				Message: "zbuf instance is tombstone",
-			}
+			return orpc.ErrInstanceTombstone
 		}
 	}
 	return nil
