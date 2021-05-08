@@ -277,6 +277,43 @@ func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHead
 	}, nil
 }
 
+func (s *Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWritableGroupRequest) (*keeperpb.GetWritableGroupResponse, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	groups, err := s.cluster.GetWritableGroups(ctx, request.GetCnt())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetWritableGroupResponse{
+		Header: s.header(),
+		Groups: groups,
+	}, nil
+}
+
+func (s *Server) DeleteObjs(ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	err := s.cluster.DeleteObjs(ctx, request.Oids)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.header(), nil
+}
+
 func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
 		BoxId:     uint64(s.cfg.App.BoxID),
@@ -324,8 +361,6 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 		Msg:  "cluster is not bootstrapped",
 	})
 }
-
-// TODO validateLeader
 
 // checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
 // It returns nil if it can't get the ZBuf.

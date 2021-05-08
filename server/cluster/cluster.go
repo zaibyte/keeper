@@ -16,6 +16,8 @@ type Cluster interface {
 	ZBufer
 	Grouper
 	Heartbeater
+
+	Objecter
 }
 
 // CMember provides methods to access cluster members.
@@ -49,10 +51,17 @@ type Grouper interface {
 	// GetGroup gets *metapb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
+	// GetWritableGroups get writable group_attr:groups.
+	// Any return could be ignored if error is not nil.
+	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
 }
 
 // Heartbeater provides methods to handle Zai heartbeat(zbuf-server & extent).
 type Heartbeater interface {
 	HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error
 	HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error
+}
+
+type Objecter interface {
+	DeleteObjs(ctx context.Context, oids []uint64) error
 }
