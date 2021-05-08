@@ -197,13 +197,7 @@ func (s *heartbeatServer) Send(m *keeperpb.ExtentHeartbeatResponse) error {
 func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) error {
 
 	server := &heartbeatServer{stream: stream}
-	rc := s.cluster
-	if rc == nil {
-		resp := &keeperpb.ExtentHeartbeatResponse{
-			Header: s.notBootstrappedHeader(),
-		}
-		return server.Send(resp)
-	}
+	c := s.cluster
 
 	var lastBind time.Time
 	for {
@@ -229,7 +223,7 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 			lastBind = time.Now()
 		}
 
-		err = rc.HandleExtentHeartbeat(request)
+		err = c.HandleExtentHeartbeat(request)
 		if err != nil {
 			msg := err.Error()
 			s.hbStreams.SendErr(uint32(orpc.ErrInternalServer), msg)
