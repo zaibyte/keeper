@@ -297,7 +297,7 @@ func (s *Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWri
 	}, nil
 }
 
-func (s *Server) DeleteObjs(ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
+func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -306,10 +306,7 @@ func (s *Server) DeleteObjs(ctx context.Context, request *keeperpb.DeleteObjsReq
 		return nil, err
 	}
 
-	err := s.cluster.DeleteObjs(ctx, request.Oids)
-	if err != nil {
-		return nil, err
-	}
+	s.delQ.Push(request.Oids)
 
 	return s.header(), nil
 }

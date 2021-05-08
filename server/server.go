@@ -36,6 +36,8 @@ type Server struct {
 	httpSvr *xhttp.Server
 	cluster cluster.Cluster
 
+	delQ DelQueue
+
 	// For async extent heartbeat.
 	hbStreams *hbstream.HeartbeatStreams
 }
