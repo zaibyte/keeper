@@ -16,7 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (s *Server) GetInfo(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.ResponseHeader, error) {
+func (s *Server) GetInfo(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.ResponseHeader, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -34,7 +34,7 @@ func (s *Server) GetInfo(ctx context.Context, request *keeperpb.RequestHeader) (
 	}, nil
 }
 
-func (s *Server) GetLeader(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetLeaderResponse, error) {
+func (s *Server) GetLeader(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetLeaderResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
