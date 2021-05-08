@@ -314,7 +314,7 @@ func (c *Client) delLoop() {
 				Header: c.requestHeader(),
 				Oids:   oids,
 			}
-			_, err := c.getClient(true).DeleteObjs(ctx, req)
+			_, err := c.getClient(false).DeleteObjs(ctx, req)
 			cancel2()
 
 			oids = oids[:0]
