@@ -1,4 +1,4 @@
-package client
+package randring
 
 import (
 	"sync/atomic"
@@ -27,7 +27,7 @@ type Ring struct {
 
 // New creates a ring.
 // ring size = 2 ^ n.
-func newRandRing(n uint64) *Ring {
+func New(n uint64) *Ring {
 
 	if n > 16 || n == 0 {
 		panic("illegal ring size")
