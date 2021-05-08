@@ -132,6 +132,9 @@ type PutPolicy struct {
 	// 2: "Disk_SATA",
 	// 3: "Disk_Unknown",
 	PreferDisk string `toml:"prefer_disk"`
+
+	// It's the code of prefer_disk string.
+	PreferDiskCode uint32
 }
 
 // DefaultGroupAttr is the default put policy when there is no user-defined put policy could satisfy.
