@@ -180,7 +180,7 @@ func (c *baseClient) updateMember() error {
 		cancel()
 
 		if err == nil {
-			if !members.HasLeader {
+			if !members.LeaderAvail {
 				err = errors.New("leader address don't exist")
 			}
 		}
