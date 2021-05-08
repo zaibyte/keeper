@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/xerrors"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -309,6 +311,36 @@ func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRe
 	s.delQ.Push(request.Oids)
 
 	return s.header(), nil
+}
+
+func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetPutPolicyResponse, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request); err != nil {
+		return nil, err
+	}
+
+	pcnt := len(s.cfg.ZBuf.PutPolicies)
+	if pcnt == 0 {
+		return nil, xerrors.WithMessage(orpc.ErrNotFound, "there is no avail put policy")
+	}
+
+	ps := make([]*keeperpb.PutPolicy, pcnt)
+	for i, p := range s.cfg.ZBuf.PutPolicies {
+		ps[i] = &keeperpb.PutPolicy{
+			Min:        p.Min,
+			Max:        p.Max,
+			Version:    p.Version,
+			PreferDisk: metapb.DiskType(p.PreferDiskCode),
+		}
+	}
+
+	return &keeperpb.GetPutPolicyResponse{
+		Header:   s.header(),
+		Policies: ps,
+	}, nil
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
