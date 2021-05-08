@@ -10,7 +10,6 @@ import (
 	"unsafe"
 
 	"g.tesamc.com/IT/keeper/server/config"
-	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -37,13 +36,15 @@ type Client struct {
 
 	leaderNetworkFailure int32
 
+	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
 	delRing *Ring
 
 	zbufs          sync.Map // instance_id: *metapb.ZBuf
-	writableGroups sync.Map // ext_version: *metapb.Groups
+	writableGroups sync.Map // group_attr: *metapb.Groups
 
 	groups sync.Map // group_id: *metapb.Group
 
+	// PutPolicies maybe changed after
 	putPolicies unsafe.Pointer // *config.PutPolicies
 }
 
@@ -173,8 +174,13 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	cnt := map[uint32]uint32{
-		uint32(settings.ExtV1): c.cfg.MaxWritableGroupsCnt,
+	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
+	pp := *ppp
+
+	cnt := make(map[uint64]uint32, len(pp))
+
+	for _, p := range pp {
+		cnt[config.MakeGroupAttr(p.Version, p.PreferDiskCode)] = c.cfg.MaxWritableGroupsCnt
 	}
 
 	req := &keeperpb.GetWritableGroupRequest{
@@ -189,13 +195,16 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 
 	if resp.GetGroups() == nil {
 		// Delete when no resp, because Keeper cannot find any writable groups.
-		c.writableGroups.Delete(uint32(settings.ExtV1))
-		c.writableGroups.Delete(uint32(settings.ExtV2))
+		c.writableGroups.Range(func(key, value interface{}) bool {
+			c.writableGroups.Delete(key)
+			return true
+		})
 		return
 	}
 
-	c.writableGroups.Store(uint32(settings.ExtV1), resp.Groups[uint32(settings.ExtV1)])
-	c.writableGroups.Store(uint32(settings.ExtV2), resp.Groups[uint32(settings.ExtV2)])
+	for a, g := range resp.Groups {
+		c.writableGroups.Store(a, g)
+	}
 }
 
 func (c *Client) updateZBuf(ctx context.Context) {
@@ -407,15 +416,15 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*me
 
 	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
 	pp := *ppp
-	ver := pp.GetGroupAttr(objectSize)
+	a := pp.GetGroupAttr(objectSize)
 
-	v, ok := c.writableGroups.Load(uint32(ver))
+	v, ok := c.writableGroups.Load(a)
 	if !ok {
 		c.updateWritableGroups(ctx)
 
-		v2, ok := c.writableGroups.Load(uint32(ver))
+		v2, ok := c.writableGroups.Load(a)
 		if !ok {
-			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for ext.v%d", ver))
+			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for attr: %s", config.GroupAttrToStr(a)))
 		}
 
 		return pickupGroupRand(v2.(*metapb.Groups), 2), nil
