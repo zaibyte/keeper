@@ -9,6 +9,8 @@ import (
 	"time"
 	"unsafe"
 
+	"g.tesamc.com/IT/keeper/pkg/randring"
+
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
@@ -37,7 +39,7 @@ type Client struct {
 	leaderNetworkFailure int32
 
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
-	delRing *Ring
+	delRing *randring.Ring
 
 	zbufs          sync.Map // instance_id: *metapb.ZBuf
 	writableGroups sync.Map // group_attr: *metapb.Groups
@@ -98,7 +100,7 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	c := &Client{
 		cfg:        cfg,
 		baseClient: base,
-		delRing:    newRandRing(12),
+		delRing:    randring.New(12),
 	}
 
 	c.adjustConfig()
