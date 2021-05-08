@@ -246,13 +246,9 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 		return nil, err
 	}
 
-	rc := s.cluster
-	if rc == nil {
-		return &keeperpb.GetGroupResponse{Header: s.notBootstrappedHeader()}, nil
-	}
-	group := rc.GetGroup(request.GetId())
-	if group == nil {
-		return &keeperpb.GetGroupResponse{Header: s.header()}, nil
+	group, err := s.cluster.GetGroup(ctx, request.GetId())
+	if err != nil {
+		return nil, err
 	}
 
 	return &keeperpb.GetGroupResponse{
@@ -261,7 +257,7 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 	}, nil
 }
 
-func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetAllGroupsRequest) (*keeperpb.GetAllGroupsResponse, error) {
+func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.GetAllGroupsRequest) (*keeperpb.GetAllGroupsResponse, error) {
 	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
 		return nil, err
 	}
