@@ -83,8 +83,51 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 // It's not a wise idea that keeping retry delete batch, because the network & disk I/O is high.
 // (big block will be transferred through network and in ext.v1 we will flush down the block to disk
 // first without checking).
+//
+// Warn:
+// 1. All oids must be in the same group.
+// 2. len(oids) must be <= 8192
 func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Duration) error {
-	panic("implement me")
+	groupID := uid.GetGroupIDFromOID(oids[0])
+
+	group, err := c.cluster.GetGroup(context.Background(), groupID)
+	if err != nil {
+		return err
+	}
+
+	exts := group.GetExts()
+	if exts == nil {
+		return xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group: %d has no extent", groupID))
+	}
+
+	for _, ext := range exts {
+		zb, err2 := c.cluster.GetZBuf(context.Background(), ext.InstanceId)
+		if err2 != nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
+			continue
+		}
+
+		var oc orpc.Client
+		addrs := zb.GetAddress()
+		for i := 0; i < len(addrs); i++ {
+			addr := addrs[xrand.Int63n(int64(len(addrs)))]
+			if oc, err = c.getOrCreateOClient(addr); err != nil {
+				continue
+			}
+		}
+		if oc == nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %d collapse", ext.InstanceId))
+			continue
+		}
+
+		err = oc.DeleteBatch(reqid, oids, ext.GetId(), timeout)
+		if err != nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: %s", err.Error()))
+			continue
+		}
+	}
+
+	return nil
 }
 
 func (c *DelClient) getOrCreateOClient(addr string) (orpc.Client, error) {
