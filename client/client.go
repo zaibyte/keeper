@@ -448,15 +448,6 @@ func pick2Group(groups *metapb.Groups) []*metapb.Group {
 	return ret
 }
 
-func isIn(n int64, s []int64) bool {
-	for _, e := range s {
-		if e == n {
-			return true
-		}
-	}
-	return false
-}
-
 func (c *Client) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error) {
 
 	if !forceUpdate {
