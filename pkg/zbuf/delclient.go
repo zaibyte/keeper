@@ -77,6 +77,12 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 	return nil
 }
 
+// DeleteBatch deletes multi objects by their oids.
+// It ignores error in the deletion process.
+// The invoker could log the returned error, then ignore unless invoker has way to retry.
+// It's not a wise idea that keeping retry delete batch, because the network & disk I/O is high.
+// (big block will be transferred through network and in ext.v1 we will flush down the block to disk
+// first without checking).
 func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Duration) error {
 	panic("implement me")
 }
