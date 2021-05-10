@@ -6,14 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/orpc/otcp"
-
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-
-	"g.tesamc.com/IT/zaipkg/uid"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/orpc/otcp"
+	"g.tesamc.com/IT/zaipkg/uid"
+	"g.tesamc.com/IT/zaipkg/xerrors"
+	"g.tesamc.com/IT/zaipkg/xlog"
+	"g.tesamc.com/IT/zaipkg/xmath/xrand"
 )
 
 // DelClient implements Client Deletion.
@@ -31,6 +30,9 @@ func (c *DelClient) GetObj(reqid uint64, oid uint64, objData []byte, isClone boo
 	return nil
 }
 
+// DeleteObj deletes one object by its oid.
+// It ignores error in the deletion process.
+// The invoker could log the returned error, then ignore unless invoker has way to retry.
 func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) error {
 
 	groupID := uid.GetGroupIDFromOID(oid)
@@ -43,6 +45,33 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 	exts := group.GetExts()
 	if exts == nil {
 		return xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group: %d has no extent", groupID))
+	}
+
+	for _, ext := range exts {
+		zb, err2 := c.cluster.GetZBuf(context.Background(), ext.InstanceId)
+		if err2 != nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
+			continue
+		}
+
+		var oc orpc.Client
+		addrs := zb.GetAddress()
+		for i := 0; i < len(addrs); i++ {
+			addr := addrs[xrand.Int63n(int64(len(addrs)))]
+			if oc, err = c.getOrCreateOClient(addr); err != nil {
+				continue
+			}
+		}
+		if oc == nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %d collapse", ext.InstanceId))
+			continue
+		}
+
+		err = oc.DeleteObj(reqid, oid, ext.GetId(), timeout)
+		if err != nil {
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: %s", err.Error()))
+			continue
+		}
 	}
 
 	return nil

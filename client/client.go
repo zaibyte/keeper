@@ -509,8 +509,8 @@ func (c *Client) followerClient() (keeperpb.KEEPERClient, string) {
 			continue
 		}
 		healthCtx, healthCancel := context.WithTimeout(c.ctx, c.timeout)
-		resp, err := healthpb.NewHealthClient(cc).Check(healthCtx, &healthpb.HealthCheckRequest{Service: ""})
-		if err == nil && resp.GetStatus() == healthpb.HealthCheckResponse_SERVING {
+		resp, err2 := healthpb.NewHealthClient(cc).Check(healthCtx, &healthpb.HealthCheckRequest{Service: ""})
+		if err2 == nil && resp.GetStatus() == healthpb.HealthCheckResponse_SERVING {
 			healthCancel()
 			return keeperpb.NewKEEPERClient(cc), addr
 		}
