@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
+
+	"g.tesamc.com/IT/zaipkg/xlog"
 
 	"g.tesamc.com/IT/keeper/pkg/randring"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -20,9 +24,6 @@ type DelQueue interface {
 
 	// Do does deletion in background.
 	Do()
-
-	// Close releases resource.
-	Close()
 }
 
 // DelQueueFast implements DelQueue.
@@ -34,11 +35,16 @@ type DelQueueFast struct {
 	groupPendingCnt sync.Map // group_id:int64
 	groupPending    sync.Map // group_id: *randring.U64Ring
 
-	job chan uint32 // Notify Do to delete oids in group pending. Value is group_id.
+	jobs chan delJob // Notify Do to delete oids in group pending. Value is group_id.
 
 	cluster cluster.Cluster
 
 	zc zbuf.Client
+}
+
+type delJob struct {
+	gid uint32
+	cnt int64
 }
 
 // NewDelQueueFast creates a DelQueueFast.
@@ -48,6 +54,8 @@ func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, cluster cluster.Cl
 		ctx: ctx,
 
 		cluster: cluster,
+
+		jobs: make(chan delJob, 256),
 
 		zc: zbuf.NewDelClient(cluster),
 	}
@@ -64,11 +72,17 @@ func (d *DelQueueFast) Push(oids []uint64) {
 			d.groupPending.Store(gid, rr)
 		}
 		vv := v.(int64)
-		atomic.AddInt64(&vv, 1)
-
+		cnt := atomic.AddInt64(&vv, 1)
 		rv, _ := d.groupPending.Load(gid)
 		rr := rv.(*randring.U64Ring)
 		rr.Push(oid)
+
+		if cnt >= 1024 {
+			d.jobs <- delJob{
+				gid: gid,
+				cnt: cnt,
+			}
+		}
 	}
 }
 
@@ -83,12 +97,25 @@ func (d *DelQueueFast) Do() {
 		select {
 		case <-ctx.Done():
 			return
-		default:
+		case job := <-d.jobs:
+
+			oids := make([]uint64, 0, job.cnt)
+			rv, _ := d.groupPending.Load(job.gid)
+			rr := rv.(*randring.U64Ring)
+			for i := 0; i < int(job.cnt); i++ {
+				oid, ok := rr.TryPop()
+				if !ok {
+					break
+				}
+				oids = append(oids, oid)
+			}
+
+			reqid := uid.MakeReqID()
+			err := d.zc.DeleteBatch(reqid, oids, 3*time.Second)
+			if err != nil {
+				xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed in Do loop for gid: %d, cnt: %d: %s", job.gid, job.cnt, err.Error()))
+			}
 
 		}
 	}
-}
-
-func (d *DelQueueFast) Close() {
-	panic("implement me")
 }
