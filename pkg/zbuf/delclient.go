@@ -22,6 +22,12 @@ type DelClient struct {
 	orpcc   sync.Map // addr:orpc.Client
 }
 
+func NewDelClient(c cluster.Cluster) *DelClient {
+	return &DelClient{
+		cluster: c,
+	}
+}
+
 func (c *DelClient) PutObj(reqid uint64, oid uint64, objData []byte, timeout time.Duration) error {
 	return nil
 }
