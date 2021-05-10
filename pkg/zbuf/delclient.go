@@ -23,15 +23,15 @@ type DelClient struct {
 	orpcc   sync.Map // addr:orpc.Client
 }
 
-func (c *DelClient) PutObj(reqid uint64, oid uint64, extID uint32, objData []byte, timeout time.Duration) error {
+func (c *DelClient) PutObj(reqid uint64, oid uint64, objData []byte, timeout time.Duration) error {
 	return nil
 }
 
-func (c *DelClient) GetObj(reqid uint64, oid uint64, extID uint32, objData []byte, isClone bool, timeout time.Duration) error {
+func (c *DelClient) GetObj(reqid uint64, oid uint64, objData []byte, isClone bool, timeout time.Duration) error {
 	return nil
 }
 
-func (c *DelClient) DeleteObj(reqid uint64, oid uint64, extID uint32, timeout time.Duration) error {
+func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) error {
 
 	groupID := uid.GetGroupIDFromOID(oid)
 
@@ -40,14 +40,15 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, extID uint32, timeout ti
 		return err
 	}
 
-	if group.GetExts() == nil {
+	exts := group.GetExts()
+	if exts == nil {
 		return xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group: %d has no extent", groupID))
 	}
 
 	return nil
 }
 
-func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, extID uint32, timeout time.Duration) error {
+func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Duration) error {
 	panic("implement me")
 }
 
@@ -64,7 +65,7 @@ func (c *DelClient) getOrCreateOClient(addr string) (orpc.Client, error) {
 		return nil, err
 	}
 
-	if old, ok := c.orpcc.Load(addr); ok {
+	if old, ok2 := c.orpcc.Load(addr); ok2 { // Check again, reducing the chance of leaking.
 		tc.Close(nil)
 		return old.(orpc.Client), nil
 	}
