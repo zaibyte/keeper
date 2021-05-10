@@ -424,39 +424,27 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*me
 	if !ok {
 		c.updateWritableGroups(ctx)
 
-		v2, ok := c.writableGroups.Load(a)
-		if !ok {
+		v2, ok2 := c.writableGroups.Load(a)
+		if !ok2 {
 			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for attr: %s", config.GroupAttrToStr(a)))
 		}
 
-		return pickupGroupRand(v2.(*metapb.Groups), 2), nil
+		return pick2Group(v2.(*metapb.Groups)), nil
 
 	}
 
-	return pickupGroupRand(v.(*metapb.Groups), 2), nil
+	return pick2Group(v.(*metapb.Groups)), nil
 }
 
-func pickupGroupRand(groups *metapb.Groups, cnt int) []*metapb.Group {
+func pick2Group(groups *metapb.Groups) []*metapb.Group {
 
 	gs := groups.GetGroups()
 	n := len(gs)
-	if cnt > n {
-		cnt = n
-	}
 
-	ret := make([]*metapb.Group, cnt)
-	picked := make([]int64, 0, cnt)
-	for i := range ret {
-		for {
-			idx := xrand.Int63n(int64(n))
-			if isIn(idx, picked) {
-				continue
-			}
-			ret[i] = gs[idx]
-			picked = append(picked, idx)
-			break
-		}
-	}
+	ret := make([]*metapb.Group, 2)
+	i0, i1 := xrand.PickTwo(int64(n))
+	ret[0], ret[1] = gs[i0], gs[i1]
+
 	return ret
 }
 
