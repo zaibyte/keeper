@@ -14,7 +14,6 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
-	grpc_middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -406,6 +405,7 @@ func checkZBuf(ctx context.Context, rc cluster.Cluster, id uint32) error {
 }
 
 const (
+	maxRequestBytes   = 10 * 1024 * 1024
 	grpcOverheadBytes = 512 * 1024
 	maxStreams        = math.MaxUint32
 	maxSendBytes      = math.MaxInt32
@@ -415,11 +415,7 @@ const (
 func registerGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
 	var opts []grpc.ServerOption
 
-	opts = append(opts, grpc.StreamInterceptor(grpc_middleware.ChainStreamServer(
-		newStreamInterceptor(s),
-		grpc_prometheus.StreamServerInterceptor,
-	)))
-	opts = append(opts, grpc.MaxRecvMsgSize(int(s.Cfg.MaxRequestBytes+grpcOverheadBytes)))
+	opts = append(opts, grpc.MaxRecvMsgSize(maxRequestBytes+grpcOverheadBytes))
 	opts = append(opts, grpc.MaxSendMsgSize(maxSendBytes))
 	opts = append(opts, grpc.MaxConcurrentStreams(maxStreams))
 	grpcServer := grpc.NewServer(append(opts, gopts...)...)
@@ -432,9 +428,6 @@ func registerGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
 	hsrv := health.NewServer()
 	hsrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthpb.RegisterHealthServer(grpcServer, hsrv)
-
-	// set zero values for metrics registered for this grpc server
-	grpc_prometheus.Register(grpcServer)
 
 	return grpcServer
 }
