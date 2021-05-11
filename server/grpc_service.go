@@ -63,7 +63,7 @@ func (s *Server) GetLeader(_ctx context.Context, request *keeperpb.RequestHeader
 	}, nil
 }
 
-func (s *Server) GetMember(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetMemberResponse, error) {
+func (s *Server) GetMembers(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetMemberResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -411,7 +411,8 @@ const (
 	maxSendBytes      = math.MaxInt32
 )
 
-func serverGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
+// registerGRPC creates *grpc.Server and register keeper server to grpc.
+func registerGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
 	var opts []grpc.ServerOption
 
 	opts = append(opts, grpc.StreamInterceptor(grpc_middleware.ChainStreamServer(
@@ -423,12 +424,7 @@ func serverGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
 	opts = append(opts, grpc.MaxConcurrentStreams(maxStreams))
 	grpcServer := grpc.NewServer(append(opts, gopts...)...)
 
-	pb.RegisterKVServer(grpcServer, NewQuotaKVServer(s))
-	pb.RegisterWatchServer(grpcServer, NewWatchServer(s))
-	pb.RegisterLeaseServer(grpcServer, NewQuotaLeaseServer(s))
-	pb.RegisterClusterServer(grpcServer, NewClusterServer(s))
-	pb.RegisterAuthServer(grpcServer, NewAuthServer(s))
-	pb.RegisterMaintenanceServer(grpcServer, NewMaintenanceServer(s))
+	keeperpb.RegisterKEEPERServer(grpcServer, s)
 
 	// server should register all the services manually
 	// use empty service name for all etcd services' health status,
