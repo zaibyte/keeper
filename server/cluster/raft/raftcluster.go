@@ -23,10 +23,6 @@ type RaftCluster struct {
 	ctx context.Context
 }
 
-func (c *RaftCluster) GetClusterID() uint64 {
-	return c.cfg.RaftNode.ClusterID
-}
-
 func (c *RaftCluster) GetLeaderID() (uint64, bool, error) {
 	return c.nh.GetLeaderID(c.GetClusterID())
 }
@@ -58,11 +54,15 @@ func (c *RaftCluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetAllGroups(ctx context.Context) ([]*keeperpb.Group, error) {
+func (c *RaftCluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetGroup(ctx context.Context, id uint32) (*keeperpb.Group, error) {
+func (c *RaftCluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
+	panic("implement me")
+}
+
+func (c *RaftCluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
 	panic("implement me")
 }
 
@@ -72,6 +72,10 @@ func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) er
 
 func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
 	panic("implement me")
+}
+
+func (c *RaftCluster) GetClusterID() uint64 {
+	return c.cfg.RaftNode.ClusterID
 }
 
 // NewRaftCluster creates a RaftCluster instance.
