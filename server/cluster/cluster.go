@@ -51,6 +51,7 @@ type Grouper interface {
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
 	// GetWritableGroups get writable group_attr:groups.
 	// Any return could be ignored if error is not nil.
+	// If cnt is nil, return all writable groups.
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
 }
 

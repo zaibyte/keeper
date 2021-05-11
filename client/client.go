@@ -382,6 +382,19 @@ func (c *baseClient) GetLeaderAddr() string {
 	return leaderAddr.(string)
 }
 
+func (c *Client) AllocateDiskID(ctx context.Context) (uint32, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	req := c.requestHeader()
+	resp, err := c.getClient(false).AllocateDiskID(ctx, req)
+	cancel()
+
+	if err != nil {
+		return 0, err
+	}
+
+	return resp.GetDiskId(), nil
+}
+
 func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
 
 	if !forceUpdate {
@@ -392,7 +405,7 @@ func (c *Client) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate boo
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	req := &keeperpb.GetZBufRequest{
+	req := &keeperpb.ZbufRequest{
 		Header:     c.requestHeader(),
 		InstanceId: instanceID,
 	}

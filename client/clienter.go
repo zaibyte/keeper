@@ -53,4 +53,7 @@ type Clienter interface {
 
 	// DeleteObj deletes object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
+
+	// AllocateDiskID allocates disk_id from Keeper.
+	AllocateDiskID(ctx context.Context) (uint32, error)
 }
