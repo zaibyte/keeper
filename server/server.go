@@ -5,9 +5,12 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/rpc"
 	"sync/atomic"
 
+	"github.com/VictoriaMetrics/metrics"
+	"github.com/julienschmidt/httprouter"
+
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/grpclog"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -16,12 +19,8 @@ import (
 	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
 	"github.com/soheilhy/cmux"
-
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/reflection"
 )
 
 type Server struct {
@@ -32,6 +31,7 @@ type Server struct {
 	ctx context.Context
 
 	mux     cmux.CMux
+	grpcSvr *grpc.Server
 	httpSvr *xhttp.Server
 	cluster cluster.Cluster
 
@@ -56,6 +56,10 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	s.httpSvr = xhttp.NewServer(&xhttp.ServerConfig{
 		Address: cfg.App.ServerAddr,
 	})
+	// Add prometheus metrics handler.
+	s.httpSvr.AddHandler(http.MethodGet, "/v1/metrics", func(w http.ResponseWriter, req *http.Request, params httprouter.Params) {
+		metrics.WritePrometheus(w, false)
+	})
 
 	if len(builders) != 0 {
 		err = registerHandler(ctx, s, builders...)
@@ -64,21 +68,10 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 		}
 	}
 
-	grpclog.SetLoggerV2(xlog.GetGRPCLoggerV2())
+	grpclog.SetLoggerV2(xlog.GetGRPCLoggerV2()) // Using my own log.
 
-	lis, err := net.Listen("tcp", port)
-	if err != nil {
-		log.Fatalf("failed to listen: %v", err)
-	}
-	s := grpc.NewServer()
-	pb.RegisterToUpperServer(s, &server{})
-	// Register reflection service on gRPC server.
-	reflection.Register(s)
-	if err := s.Serve(lis); err != nil {
-		log.Fatalf("failed to serve: %v", err)
-	}
-
-	keeperpb.RegisterKEEPERServer(gs, s)
+	gs := registerGRPC(s)
+	s.grpcSvr = gs
 
 	c, err := raft.NewRaftCluster(&cfg.Raft)
 	if err != nil {
@@ -100,48 +93,45 @@ func (s *Server) Run() error {
 }
 
 func (s *Server) start() error {
-	atomic.StoreInt64(&s.isServing, 1)
 
-	l, err := net.Listen("tcp", cfg.App.HTTPServerAddr)
-	if err != nil {
-		log.Fatal(err)
+	if !atomic.CompareAndSwapInt64(&s.isServing, 0, 1) {
+		// server is already closed
+		return nil
 	}
 
-	// Create a cmux.
-	m := cmux.New(l)
-	s.mux = cmux.New(l)
-
-	// Match connections in order:
-	// First grpc, then HTTP, and otherwise Go RPC/TCP.
-	grpcL := m.Match(cmux.HTTP2HeaderField("content-type", "application/grpc"))
-	httpL := m.Match(cmux.HTTP1Fast())
-	trpcL := m.Match(cmux.Any()) // Any means anything that is not yet matched.
-
-	// Create your protocol servers.
-	grpcS := grpc.NewServer()
-	grpchello.RegisterGreeterServer(grpcS, &server{})
-
-	httpS := &http.Server{
-		Handler: &helloHTTP1Handler{},
-	}
-
-	trpcS := rpc.NewServer()
-	trpcS.Register(&ExampleRPCRcvr{})
-
-	// Use the muxed listeners for your servers.
-	go grpcS.Serve(grpcL)
-	go httpS.Serve(httpL)
-	go trpcS.Accept(trpcL)
-
-	// Start serving!
-	m.Serve()
-
-	s.httpSvr.Start()
 	err := s.cluster.Start()
 	if err != nil {
 		return err
 	}
+
+	s.serve()
+
 	return nil
+}
+
+// serve starts Server's rpc service.
+func (s *Server) serve() {
+	l, err := net.Listen("tcp", s.cfg.App.ServerAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	m := cmux.New(l)
+	s.mux = cmux.New(l)
+
+	// Match connections in order:
+	// First grpc, otherwise HTTP/1.
+	grpcL := m.Match(cmux.HTTP2()) // GRPC are using HTTP/2.
+	httpL := m.Match(cmux.Any())
+
+	go s.grpcSvr.Serve(grpcL)
+	go s.httpSvr.SVR.Serve(httpL)
+
+	// Start serving!
+	go func() {
+		_ = m.Serve()
+	}()
+
 }
 
 func (s *Server) Close() {
@@ -152,8 +142,11 @@ func (s *Server) Close() {
 
 	xlog.Info("closing server")
 
+	s.grpcSvr.GracefulStop()
 	s.httpSvr.Close()
 	s.cluster.Stop()
+	s.mux.Close()
+
 	xlog.Info("server closed")
 }
 
