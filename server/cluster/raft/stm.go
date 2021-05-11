@@ -1,7 +1,9 @@
-package core
+package raft
 
 import (
 	"io"
+
+	"g.tesamc.com/IT/keeper/server/core"
 
 	"github.com/lni/dragonboat/v3/statemachine"
 )
@@ -11,14 +13,14 @@ type STM struct {
 	clusterID uint64
 	nodeID    uint64
 
-	zbox *ZBox
+	zbox *core.ZBox
 }
 
 func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 	return &STM{
 		clusterID: clusterID,
 		nodeID:    nodeID,
-		zbox:      NewZBox(),
+		zbox:      core.NewZBox(),
 	}
 }
 
