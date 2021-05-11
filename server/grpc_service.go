@@ -91,7 +91,7 @@ func (s *Server) GetMembers(ctx context.Context, request *keeperpb.RequestHeader
 	}, nil
 }
 
-func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) (*keeperpb.GetZBufResponse, error) {
+func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.GetZBufResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -155,6 +155,62 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	}
 
 	return &keeperpb.ZBufHeartbeatResponse{}, nil
+}
+
+func (s *Server) RemoveZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.ResponseHeader, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	err := s.cluster.RemoveZBuf(ctx, request.GetInstanceId())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.ResponseHeader{
+		BoxId:     uint64(s.cfg.App.BoxID),
+		ClusterId: s.cluster.GetClusterID(),
+	}, nil
+}
+
+func (s *Server) AllocateDiskID(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.AllocateDiskIDResponse, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(header); err != nil {
+		return nil, err
+	}
+
+	id, err := s.cluster.AllocateDiskID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &keeperpb.AllocateDiskIDResponse{Header: s.header(), DiskId: id}, nil
+}
+
+func (s *Server) RemoveDisk(ctx context.Context, request *keeperpb.DiskRequest) (*keeperpb.ResponseHeader, error) {
+	if s.IsClosed() {
+		return nil, orpc.ErrServiceClosed
+	}
+
+	if err := s.validReqWithClusterID(request.GetHeader()); err != nil {
+		return nil, err
+	}
+
+	err := s.cluster.RemoveDisk(ctx, request.GetInstanceId(), request.GetDiskId())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.ResponseHeader{
+		BoxId:     uint64(s.cfg.App.BoxID),
+		ClusterId: s.cluster.GetClusterID(),
+	}, nil
 }
 
 // heartbeatServer wraps KEEPER_ExtentHeartbeatServer to ensure when any error

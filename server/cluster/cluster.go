@@ -15,6 +15,8 @@ type Cluster interface {
 
 	ZBufer
 	Grouper
+	Disker
+
 	Heartbeater
 }
 
@@ -53,6 +55,12 @@ type Grouper interface {
 	// Any return could be ignored if error is not nil.
 	// If cnt is nil, return all writable groups.
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
+}
+
+// Disker provides methods to control disks.
+type Disker interface {
+	RemoveDisk(ctx context.Context, instanceID, diskID uint32) error
+	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
 
 // Heartbeater provides methods to handle Zai heartbeat(zbuf-server & extent).
