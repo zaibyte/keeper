@@ -6,14 +6,13 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"github.com/lni/dragonboat/v3"
 	"github.com/lni/dragonboat/v3/config"
 )
 
-// RaftCluster providing strong consistence distributed service for Keeper.
-type RaftCluster struct {
+// Cluster providing strong consistence distributed service for Keeper.
+type Cluster struct {
 	NodeID uint64
 
 	cfg *xraft.Config
@@ -23,11 +22,11 @@ type RaftCluster struct {
 	ctx context.Context
 }
 
-func (c *RaftCluster) GetLeaderID() (uint64, bool, error) {
+func (c *Cluster) GetLeaderID() (uint64, bool, error) {
 	return c.nh.GetLeaderID(c.GetClusterID())
 }
 
-func (c *RaftCluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
 	m, err := c.nh.SyncGetClusterMembership(ctx, c.GetClusterID())
 	if err != nil {
 		return nil, err
@@ -42,44 +41,44 @@ func (c *RaftCluster) GetMember(ctx context.Context) (map[uint64]string, error) 
 	return ret, nil
 }
 
-func (c *RaftCluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
+func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {
+func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) RemoveZBuf(ctx context.Context, id uint32) error {
+func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
+func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
+func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
+func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
 	panic("implement me")
 }
 
-func (c *RaftCluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
+func (c *Cluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
 	panic("implement me")
 }
 
-func (c *RaftCluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
+func (c *Cluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
 	panic("implement me")
 }
 
-func (c *RaftCluster) GetClusterID() uint64 {
+func (c *Cluster) GetClusterID() uint64 {
 	return c.cfg.RaftNode.ClusterID
 }
 
 // NewRaftCluster creates a RaftCluster instance.
-func NewRaftCluster(cfg *xraft.Config) (*RaftCluster, error) {
+func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 
 	setLogger()
 
@@ -110,20 +109,20 @@ func NewRaftCluster(cfg *xraft.Config) (*RaftCluster, error) {
 		return nil, err
 	}
 
-	return &RaftCluster{NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+	return &Cluster{NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
 
-func (c *RaftCluster) Start() error {
+func (c *Cluster) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
 	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, core.NewSTM, c.rc); err != nil {
+	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, NewSTM, c.rc); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (c *RaftCluster) Stop() {
+func (c *Cluster) Stop() {
 	c.nh.Stop()
 }
