@@ -3,24 +3,32 @@ package raft
 import (
 	"io"
 
-	"g.tesamc.com/IT/keeper/server/core"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"github.com/lni/dragonboat/v3/statemachine"
 )
 
 // STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
 type STM struct {
-	clusterID uint64
-	nodeID    uint64
-
-	zbox *core.ZBox
+	*stmpb.STM
 }
 
-func NewSTM(boxID uint32, clusterID, nodeID uint64) statemachine.IStateMachine {
+func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 	return &STM{
-		clusterID: clusterID,
-		nodeID:    nodeID,
-		zbox:      core.NewZBox(boxID),
+		&stmpb.STM{
+			ClusterId:      clusterID,
+			NodeId:         nodeID,
+			Version:        0,
+			Members:        make(map[uint64]string),
+			Zbufs:          make(map[uint32]*metapb.ZBuf),
+			Groups:         make(map[uint32]*metapb.Group),
+			Clones:         make(map[uint64]*metapb.CloneJob),
+			NextDiskId:     0,
+			NextGroupId:    0,
+			NextCloneJobId: 0,
+		},
 	}
 }
 

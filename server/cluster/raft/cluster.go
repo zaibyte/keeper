@@ -3,7 +3,6 @@ package raft
 import (
 	"context"
 
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"g.tesamc.com/IT/zaipkg/xraft"
@@ -18,30 +17,25 @@ type Cluster struct {
 	cfg *xraft.Config
 	rc  config.Config
 	nh  *dragonboat.NodeHost
+}
 
-	ctx context.Context
+func (c *Cluster) GetVersion() (uint64, error) {
+	return 0, nil
 }
 
 func (c *Cluster) GetLeaderID() (uint64, bool, error) {
-	return c.nh.GetLeaderID(c.GetClusterID())
+	panic("implement me")
 }
 
-func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
-	m, err := c.nh.SyncGetClusterMembership(ctx, c.GetClusterID())
-	if err != nil {
-		return nil, err
-	}
-	ret := m.Nodes
-	if len(m.Removed) != 0 {
-		for id := range m.Removed {
-			delete(ret, id)
-		}
-	}
-
-	return ret, nil
+func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) error {
+	panic("implement me")
 }
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
+	panic("implement me")
+}
+
+func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
 	panic("implement me")
 }
 
@@ -65,12 +59,31 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	panic("implement me")
 }
 
-func (c *Cluster) HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error {
+func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
 	panic("implement me")
 }
 
-func (c *Cluster) HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error {
+func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) error {
 	panic("implement me")
+}
+
+func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
+	panic("implement me")
+}
+
+func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+	m, err := c.nh.SyncGetClusterMembership(ctx, c.GetClusterID())
+	if err != nil {
+		return nil, err
+	}
+	ret := m.Nodes
+	if len(m.Removed) != 0 {
+		for id := range m.Removed {
+			delete(ret, id)
+		}
+	}
+
+	return ret, nil
 }
 
 func (c *Cluster) GetClusterID() uint64 {

@@ -10,6 +10,9 @@ type Cluster interface {
 	Start() error
 	Stop()
 
+	// GetVersion gets version of STM inside Cluster.
+	GetVersion() (uint64, error)
+
 	CMember
 
 	ZBufer
