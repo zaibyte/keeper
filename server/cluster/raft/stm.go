@@ -44,6 +44,11 @@ const (
 	ScopeCloneJobID
 )
 
+const (
+	ActionMemberAdd = iota
+	ActionMemberGet
+)
+
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
 	panic("implement me")
 }

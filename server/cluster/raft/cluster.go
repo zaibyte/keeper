@@ -2,7 +2,9 @@ package raft
 
 import (
 	"context"
+	"encoding/binary"
 
+	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"g.tesamc.com/IT/zaipkg/xraft"
@@ -24,13 +26,40 @@ type Cluster struct {
 
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	exp := &stmpb.Expression{
+		Scope: ScopeVersion,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
 	if err != nil {
 		return 0, err
 	}
+	return v.(uint64), nil
+}
+
+func (c *Cluster) GetClusterID() uint64 {
+	return c.ClusterID
+}
+
+func (c *Cluster) GetLeaderID() (uint64, bool, error) {
+
+	return c.nh.GetLeaderID(c.ClusterID)
+}
+
+func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, nodeID)
 
 	exp := &stmpb.Expression{
-		Scope: ScopeVersion,
+		Scope:  ScopeMember,
+		Action: ActionMemberAdd,
+		Key:    key,
+		Value:  []byte(addr),
 	}
 
 	cmd, err := exp.Marshal()
@@ -42,16 +71,23 @@ func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	ret.Value
-	return 0, nil
+	// GetVersion is a special propose, we're using Value as result.
+	return ret.Value, nil
 }
 
-func (c *Cluster) GetLeaderID() (uint64, bool, error) {
-	panic("implement me")
-}
+func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+	m, err := c.nh.SyncGetClusterMembership(ctx, c.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	ret := m.Nodes
+	if len(m.Removed) != 0 {
+		for id := range m.Removed {
+			delete(ret, id)
+		}
+	}
 
-func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) error {
-	panic("implement me")
+	return ret, nil
 }
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
@@ -94,24 +130,7 @@ func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 	panic("implement me")
 }
 
-func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
-	m, err := c.nh.SyncGetClusterMembership(ctx, c.GetClusterID())
-	if err != nil {
-		return nil, err
-	}
-	ret := m.Nodes
-	if len(m.Removed) != 0 {
-		for id := range m.Removed {
-			delete(ret, id)
-		}
-	}
-
-	return ret, nil
-}
-
-func (c *Cluster) GetClusterID() uint64 {
-	return c.cfg.RaftNode.ClusterID
-}
+var _rc cluster.Cluster = new(Cluster)
 
 // NewRaftCluster creates a RaftCluster instance.
 func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
