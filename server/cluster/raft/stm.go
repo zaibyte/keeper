@@ -39,6 +39,7 @@ const (
 	ScopeZbuf
 	ScopeGroup
 	ScopeClone
+	ScopeDisk
 	ScopeDiskID
 	ScopeGroupID
 	ScopeCloneJobID
@@ -59,6 +60,10 @@ const (
 	MethodGroupGet = iota
 	MethodGroupPut
 	MethodGroupWritable
+)
+
+const (
+	MethodDiskRemove = iota
 )
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

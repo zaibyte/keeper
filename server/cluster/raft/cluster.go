@@ -305,7 +305,28 @@ func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
 }
 
 func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) error {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint32(key[:4], instanceID)
+	binary.LittleEndian.PutUint32(key[4:8], diskID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeDisk,
+		Method: MethodDiskRemove,
+		Key:    key,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
 }
 
 func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
