@@ -275,7 +275,33 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 }
 
 func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, group.GetId())
+
+	value, err := group.Marshal()
+	if err != nil {
+		return err
+	}
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Method: MethodGroupPut,
+		Key:    key,
+		Value:  value,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose group async.
+	return err
 }
 
 func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) error {
