@@ -249,6 +249,12 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 
 func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
 	key := make([]byte, len(cnt)*(8+4))
+	i := 0
+	for attr, n := range cnt {
+		binary.LittleEndian.PutUint64(key[i*12:i*12+8], attr)
+		binary.LittleEndian.PutUint32(key[i*12+8:i*12+12], n)
+		i++
+	}
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeGroup,
@@ -265,7 +271,7 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 		return nil, orpc.ErrNotFound
 	}
 
-	return v.(*metapb.Group), nil
+	return v.(map[uint64]*metapb.Groups), nil
 }
 
 func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
