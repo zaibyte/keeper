@@ -207,7 +207,21 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
-	panic("implement me")
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Method: ActionGroupGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.Group), nil
 }
 
 func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {

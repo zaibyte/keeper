@@ -55,6 +55,11 @@ const (
 	ActionZbufRemove
 )
 
+const (
+	ActionGroupGet = iota
+	ActionGroupPut
+)
+
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
 	panic("implement me")
 }
