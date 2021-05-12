@@ -225,7 +225,26 @@ func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 }
 
 func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
-	panic("implement me")
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, id)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Method: ActionGroupGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.(*metapb.Group), nil
 }
 
 func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
