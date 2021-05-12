@@ -330,7 +330,25 @@ func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) err
 }
 
 func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return 0, err
+	}
+
+	exp := &stmpb.Expression{
+		Scope: ScopeDiskID,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return 0, err
+	}
+
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return 0, err
+	}
+	return uint32(ret.Value), err
 }
 
 var _rc cluster.Cluster = new(Cluster)
