@@ -3,6 +3,9 @@ package raft
 import (
 	"context"
 	"encoding/binary"
+	"time"
+
+	"g.tesamc.com/IT/zaipkg/orpc"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
@@ -64,18 +67,31 @@ func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) err
 
 	cmd, err := exp.Marshal()
 	if err != nil {
-		return 0, err
+		return err
 	}
 
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return 0, err
-	}
-	// GetVersion is a special propose, we're using Value as result.
-	return ret.Value, nil
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
 }
 
 func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeMember,
+		Method: ActionMemberGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	kpMem := v.(map[uint64]string)
+
 	m, err := c.nh.SyncGetClusterMembership(ctx, c.ClusterID)
 	if err != nil {
 		return nil, err
@@ -87,23 +103,107 @@ func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
 		}
 	}
 
+	for id := range ret {
+		ret[id] = kpMem[id] // Using keeper member's address replacing raft member address.
+	}
+
 	return ret, nil
 }
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
-	panic("implement me")
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeZbuf,
+		Method: ActionZbufGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.ZBuf), nil
 }
 
 func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, zBuf.GetId())
+
+	value, err := zBuf.Marshal()
+	if err != nil {
+		return err
+	}
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeZbuf,
+		Action: ActionZbufPut,
+		Key:    key,
+		Value:  value,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
 }
 
 func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {
-	panic("implement me")
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, id)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeZbuf,
+		Method: ActionZbufGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.(*metapb.ZBuf), nil
 }
 
 func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, id)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeZbuf,
+		Action: ActionZbufRemove,
+		Key:    key,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {

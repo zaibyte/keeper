@@ -49,6 +49,12 @@ const (
 	ActionMemberGet
 )
 
+const (
+	ActionZbufGet = iota
+	ActionZbufPut
+	ActionZbufRemove
+)
+
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
 	panic("implement me")
 }
