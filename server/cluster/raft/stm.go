@@ -45,19 +45,20 @@ const (
 )
 
 const (
-	ActionMemberAdd = iota
-	ActionMemberGet
+	MethodMemberAdd = iota
+	MethodMemberGet
 )
 
 const (
-	ActionZbufGet = iota
-	ActionZbufPut
-	ActionZbufRemove
+	MethodZbufGet = iota
+	MethodZbufPut
+	MethodZbufRemove
 )
 
 const (
-	ActionGroupGet = iota
-	ActionGroupPut
+	MethodGroupGet = iota
+	MethodGroupPut
+	MethodGroupWritable
 )
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

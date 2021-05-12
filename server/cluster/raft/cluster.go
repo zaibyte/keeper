@@ -60,7 +60,7 @@ func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) err
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeMember,
-		Action: ActionMemberAdd,
+		Method: MethodMemberAdd,
 		Key:    key,
 		Value:  []byte(addr),
 	}
@@ -78,7 +78,7 @@ func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeMember,
-		Method: ActionMemberGet,
+		Method: MethodMemberGet,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
@@ -114,7 +114,7 @@ func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeZbuf,
-		Method: ActionZbufGet,
+		Method: MethodZbufGet,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
@@ -145,7 +145,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeZbuf,
-		Action: ActionZbufPut,
+		Method: MethodZbufPut,
 		Key:    key,
 		Value:  value,
 	}
@@ -166,7 +166,7 @@ func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) 
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeZbuf,
-		Method: ActionZbufGet,
+		Method: MethodZbufGet,
 		Key:    key,
 	}
 
@@ -193,7 +193,7 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeZbuf,
-		Action: ActionZbufRemove,
+		Method: MethodZbufRemove,
 		Key:    key,
 	}
 
@@ -209,7 +209,7 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	exp := &stmpb.Expression{
 		Scope:  ScopeGroup,
-		Method: ActionGroupGet,
+		Method: MethodGroupGet,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
@@ -231,7 +231,7 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeGroup,
-		Method: ActionGroupGet,
+		Method: MethodGroupGet,
 		Key:    key,
 	}
 
@@ -248,7 +248,24 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 }
 
 func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
-	panic("implement me")
+	key := make([]byte, len(cnt)*(8+4))
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Method: MethodGroupWritable,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.(*metapb.Group), nil
 }
 
 func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
