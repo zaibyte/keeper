@@ -3,23 +3,46 @@ package raft
 import (
 	"context"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"g.tesamc.com/IT/zaipkg/xraft"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+
 	"github.com/lni/dragonboat/v3"
-	"github.com/lni/dragonboat/v3/config"
+	rconfig "github.com/lni/dragonboat/v3/config"
 )
 
 // Cluster providing strong consistence distributed service for Keeper.
 type Cluster struct {
-	NodeID uint64
+	ClusterID uint64
+	NodeID    uint64
 
 	cfg *xraft.Config
-	rc  config.Config
+	rc  rconfig.Config
 	nh  *dragonboat.NodeHost
 }
 
-func (c *Cluster) GetVersion() (uint64, error) {
+func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return 0, err
+	}
+
+	exp := &stmpb.Expression{
+		Scope: ScopeVersion,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return 0, err
+	}
+
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return 0, err
+	}
+	ret.Value
 	return 0, nil
 }
 
@@ -96,7 +119,7 @@ func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 	setLogger()
 
 	// raft config.
-	rc := config.Config{
+	rc := rconfig.Config{
 		NodeID:                 cfg.RaftNode.NodeID,
 		ClusterID:              cfg.RaftNode.ClusterID,
 		CheckQuorum:            cfg.RaftNode.CheckQuorum,
@@ -109,7 +132,7 @@ func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 	}
 
 	// nodehost config
-	nhc := config.NodeHostConfig{
+	nhc := rconfig.NodeHostConfig{
 		WALDir:         cfg.NodeHost.WALDir,
 		NodeHostDir:    cfg.NodeHost.NodeHostDir,
 		RTTMillisecond: cfg.NodeHost.RTTMillisecond,
@@ -122,7 +145,7 @@ func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 		return nil, err
 	}
 
-	return &Cluster{NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+	return &Cluster{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
 
 func (c *Cluster) Start() error {

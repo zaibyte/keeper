@@ -32,6 +32,18 @@ func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 	}
 }
 
+// Scopes in stmpb.Expression.
+const (
+	ScopeVersion = iota
+	ScopeMember
+	ScopeZbuf
+	ScopeGroup
+	ScopeClone
+	ScopeDiskID
+	ScopeGroupID
+	ScopeCloneJobID
+)
+
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
 	panic("implement me")
 }

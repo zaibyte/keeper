@@ -6,12 +6,18 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
+// These codes are propose statemachine result value.
+const (
+	Applied       = 0
+	RejectedApply = 1 // STM rejects committed request because the version is not matched.
+)
+
 type Cluster interface {
 	Start() error
 	Stop()
 
 	// GetVersion gets version of STM inside Cluster.
-	GetVersion() (uint64, error)
+	GetVersion(ctx context.Context) (uint64, error)
 
 	CMember
 
