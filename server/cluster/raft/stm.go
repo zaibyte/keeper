@@ -16,11 +16,11 @@ type STM struct {
 	zbox *core.ZBox
 }
 
-func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
+func NewSTM(boxID uint32, clusterID, nodeID uint64) statemachine.IStateMachine {
 	return &STM{
 		clusterID: clusterID,
 		nodeID:    nodeID,
-		zbox:      core.NewZBox(),
+		zbox:      core.NewZBox(boxID),
 	}
 }
 

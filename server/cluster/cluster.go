@@ -3,7 +3,6 @@ package cluster
 import (
 	"context"
 
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -16,8 +15,6 @@ type Cluster interface {
 	ZBufer
 	Grouper
 	Disker
-
-	Heartbeater
 }
 
 // CMember provides methods to access cluster members.
@@ -28,7 +25,11 @@ type CMember interface {
 	// on local node's knowledge. The returned boolean value indicates whether the
 	// leader information is available.
 	GetLeaderID() (uint64, bool, error)
+
+	// GetMember gets Keeper's member node_id(in cluster) & address(keeper grpc, not cluster internal).
 	GetMember(ctx context.Context) (map[uint64]string, error)
+	// AddMember adds Keeper's member, it'll be invoked at keeper server starting.
+	AddMember(ctx context.Context, nodeID uint64, addr string) error
 }
 
 // ZBufer provides methods to access ZBuf info in Cluster.
@@ -36,6 +37,8 @@ type ZBufer interface {
 	// GetAllZBufs gets all *metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
 	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
+	// PutZBuf adds/updates *metapb.ZBuf.
+	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
@@ -55,16 +58,12 @@ type Grouper interface {
 	// Any return could be ignored if error is not nil.
 	// If cnt is nil, return all writable groups.
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
+	// PutGroup adds/updates *metapb.Group.
+	PutGroup(ctx context.Context, group *metapb.Group) error
 }
 
 // Disker provides methods to control disks.
 type Disker interface {
 	RemoveDisk(ctx context.Context, instanceID, diskID uint32) error
 	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
-}
-
-// Heartbeater provides methods to handle Zai heartbeat(zbuf-server & extent).
-type Heartbeater interface {
-	HandleZBufHeartbeat(req *keeperpb.ZBufHeartbeatRequest) error
-	HandleExtentHeartbeat(req *keeperpb.ExtentHeartbeatRequest) error
 }

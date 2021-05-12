@@ -6,7 +6,6 @@ import (
 
 // ZBox provides basic data member and interface for a Zai Box.
 type ZBox struct {
-	boxID      uint32
 	nextDiskID uint32
 	zbufs      *ZBufsInfo
 	groups     *GroupsInfo
@@ -15,7 +14,7 @@ type ZBox struct {
 
 func NewZBox() *ZBox {
 	return &ZBox{
-		nextDiskID: 0,
+		nextDiskID: 1,
 		zbufs:      NewZBufsInfo(),
 		groups:     NewGroupsInfo(),
 		jobs:       NewJobsInfo(),
