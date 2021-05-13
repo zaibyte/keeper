@@ -281,6 +281,13 @@ const (
 	MethodDiskIDAllocate = iota
 )
 
+func (s *STM) allocateDiskID(_exp *stmpb.Expression) (statemachine.Result, error) {
+	defer func() {
+		s.NextDiskId++
+	}()
+	return statemachine.Result{Value: uint64(s.NextDiskId)}, nil
+}
+
 const (
 	MethodExtentGet = iota
 	MethodExtentPut
