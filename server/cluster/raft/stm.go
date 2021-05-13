@@ -205,6 +205,17 @@ func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 		}
 	}
 
+	for attr, r := range ret {
+		sort.Sort(groups(r.Groups))
+		c := int(cnt[attr])
+		n := c
+		if c > len(r.Groups) {
+			n = len(r.Groups)
+		}
+		gs := r.Groups[:n]
+		r.Groups = gs
+	}
+
 	return ret, nil
 }
 

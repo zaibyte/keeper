@@ -9,6 +9,7 @@ import (
 
 func TestGroupsSort(t *testing.T) {
 	gs := make([]*metapb.Group, 10)
+
 	for i := range gs {
 		gs[i] = &metapb.Group{Avail: uint64(i)}
 	}
