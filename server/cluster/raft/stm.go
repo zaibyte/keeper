@@ -143,10 +143,31 @@ func (s *STM) putGroup(exp *stmpb.Expression) (statemachine.Result, error) {
 	group := new(metapb.Group)
 	err := group.Unmarshal(exp.GetValue())
 	if err != nil {
-		return statemachine.Result{Value: cluster.StmRejected}, xerrors.WithMessage(orpc.ErrInternalServer,
+		return statemachine.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid group: %s", err.Error()))
 	}
 	s.Groups[id] = group
+
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *STM) putGroups(exp *stmpb.Expression) (statemachine.Result, error) {
+	if s.GetVersion() != exp.GetVersion() {
+		return statemachine.Result{Value: cluster.StmRejected}, nil
+	}
+	defer func() {
+		s.Version++
+	}()
+
+	gs := new(metapb.Groups)
+	err := gs.Unmarshal(exp.GetValue())
+	if err != nil {
+		return statemachine.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("invalid groups: %s", err.Error()))
+	}
+	for _, g := range gs.Groups {
+		s.Groups[g.GetId()] = proto.Clone(g).(*metapb.Group)
+	}
 
 	return statemachine.Result{Value: cluster.StmApplied}, nil
 }
