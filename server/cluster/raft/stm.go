@@ -20,16 +20,17 @@ type STM struct {
 func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 	return &STM{
 		&stmpb.STM{
-			ClusterId:      clusterID,
-			NodeId:         nodeID,
-			Version:        0,
-			Members:        make(map[uint64]string),
-			Zbufs:          make(map[uint32]*metapb.ZBuf),
-			Groups:         make(map[uint32]*metapb.Group),
-			Clones:         make(map[uint64]*metapb.CloneJob),
-			NextDiskId:     0,
-			NextGroupId:    0,
-			NextCloneJobId: 0,
+			ClusterId: clusterID,
+			NodeId:    nodeID,
+			Members:   make(map[uint64]string),
+			Zbufs:     make(map[uint32]*metapb.ZBuf),
+			Groups:    make(map[uint32]*metapb.Group),
+			Clones:    make(map[uint64]*metapb.CloneJob),
+			// All ids start from 1, for checking non-nil value easier.
+			Version:     1,
+			NextDiskId:  1,
+			NextGroupId: 1,
+			NextJobId:   1,
 		},
 	}
 }
