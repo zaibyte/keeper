@@ -130,6 +130,27 @@ func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
 	return ret, nil
 }
 
+func (s *STM) putGroup(exp *stmpb.Expression) (statemachine.Result, error) {
+	if s.GetVersion() != exp.GetVersion() {
+		return statemachine.Result{Value: cluster.StmRejected}, nil
+	}
+	defer func() {
+		s.Version++
+	}()
+
+	id := binary.LittleEndian.Uint32(exp.GetKey())
+
+	group := new(metapb.Group)
+	err := group.Unmarshal(exp.GetValue())
+	if err != nil {
+		return statemachine.Result{Value: cluster.StmRejected}, xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("invalid group: %s", err.Error()))
+	}
+	s.Groups[id] = group
+
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
 const (
 	MethodDiskRemove = iota
 )
