@@ -305,6 +305,33 @@ func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group, version uin
 	return err
 }
 
+func (c *Cluster) PutGroups(ctx context.Context, groups *metapb.Groups, version uint64) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	value, err := groups.Marshal()
+	if err != nil {
+		return err
+	}
+
+	exp := &stmpb.Expression{
+		Scope:   ScopeGroup,
+		Method:  MethodGroupsPut,
+		Value:   value,
+		Version: version,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose groups async.
+	return err
+}
+
 func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {

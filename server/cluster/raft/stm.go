@@ -59,6 +59,7 @@ const (
 const (
 	MethodGroupGet = iota
 	MethodGroupPut
+	MethodGroupsPut
 	MethodGroupWritable
 )
 
