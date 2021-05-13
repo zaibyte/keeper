@@ -113,6 +113,23 @@ const (
 	MethodGroupWritable
 )
 
+func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
+	var id uint32
+	if exp.GetKey() != nil {
+		id = binary.LittleEndian.Uint32(exp.GetKey())
+	}
+	if id != 0 {
+		ret := proto.Clone(s.Groups[id]).(*metapb.Group)
+		return ret, nil
+	}
+
+	ret := make([]*metapb.Group, 0, len(s.Zbufs))
+	for _, zb := range s.Groups {
+		ret = append(ret, proto.Clone(zb).(*metapb.Group))
+	}
+	return ret, nil
+}
+
 const (
 	MethodDiskRemove = iota
 )
