@@ -1,7 +1,15 @@
 package raft
 
 import (
+	"encoding/binary"
+	"fmt"
+	"github.com/gogo/protobuf/proto"
 	"io"
+
+	"g.tesamc.com/IT/keeper/server/cluster"
+
+	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/xerrors"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
@@ -56,11 +64,42 @@ const (
 	MethodMemberGet
 )
 
+func (s *STM) addMember(exp *stmpb.Expression) (statemachine.Result, error) {
+	nodeID := binary.LittleEndian.Uint64(exp.Key)
+	addr := string(exp.Value)
+
+	s.Members[nodeID] = addr
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *STM) getMember(exp *stmpb.Expression) (interface{}, error) {
+
+	ret := make(map[uint64]string)
+	for id, addr := range s.Members {
+		ret[id] = addr
+	}
+	return ret, nil
+}
+
 const (
 	MethodZbufGet = iota
 	MethodZbufPut
 	MethodZbufRemove
 )
+
+func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error){
+
+	var id uint32
+	if exp.GetKey() != nil {
+		id = binary.LittleEndian.Uint32(exp.GetKey())
+	}
+	if id != 0 {
+		ret := proto.Clone(s.Zbufs[id])
+		return ret, nil
+	}
+
+	ret := make(map[uint32]*)
+}
 
 const (
 	MethodGroupGet = iota
@@ -80,6 +119,14 @@ const (
 )
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
+
+	var ret statemachine.Result
+	exp := new(stmpb.Expression)
+	err := exp.Unmarshal(bytes)
+	if err != nil {
+		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
+	}
+
 	panic("implement me")
 }
 

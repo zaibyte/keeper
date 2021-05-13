@@ -1,7 +1,7 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 type isolationFilter struct {
@@ -14,7 +14,7 @@ type isolationFilter struct {
 // With isolationLevel = disk, if the d1 is down, we need to filter out d2 and d3
 // because these two disks already have one of the group's replicas on them.
 // We need to choose a disk on d1 or d4 to place the new replica to meet the isolationLevel explicitly and forcibly.
-func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
+func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
 
 	if len(levels) == 0 {
 		return &NopFilter{}
@@ -36,7 +36,7 @@ func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
 	return isolationFilter
 }
 
-func (f *isolationFilter) Target(disk *core.DiskInfo) bool {
+func (f *isolationFilter) Target(disk *metapb.Disk) bool {
 	// No isolation constraint to fit
 	if len(f.constraintSet) <= 0 {
 		return true
