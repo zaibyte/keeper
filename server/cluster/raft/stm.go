@@ -77,8 +77,8 @@ const (
 )
 
 func (s *STM) addMember(exp *stmpb.Expression) (statemachine.Result, error) {
-	nodeID := binary.LittleEndian.Uint64(exp.Key)
-	addr := string(exp.Value)
+	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
+	addr := string(exp.GetValue())
 
 	s.Members[nodeID] = addr
 	return statemachine.Result{Value: cluster.StmApplied}, nil
@@ -99,6 +99,21 @@ const (
 	MethodZbufRemove
 )
 
+func (s *STM) putZbuf(exp *stmpb.Expression) (statemachine.Result, error) {
+	id := binary.LittleEndian.Uint32(exp.GetKey())
+	zbuf := new(metapb.ZBuf)
+	err := zbuf.Unmarshal(exp.GetValue())
+	if err != nil {
+		return statemachine.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("invalid zbuf: %s", err.Error()))
+	}
+
+	// TODO handle missing disks, adding them to offline job.
+	s.Zbufs[id] = zbuf
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+// getZbuf provides abilities of getting single/all zbufs.
 func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
 
 	var id uint32
