@@ -3,8 +3,9 @@ package raft
 import (
 	"encoding/binary"
 	"fmt"
-	"github.com/gogo/protobuf/proto"
 	"io"
+
+	"github.com/gogo/protobuf/proto"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
 
@@ -87,18 +88,22 @@ const (
 	MethodZbufRemove
 )
 
-func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error){
+func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
 
 	var id uint32
 	if exp.GetKey() != nil {
 		id = binary.LittleEndian.Uint32(exp.GetKey())
 	}
 	if id != 0 {
-		ret := proto.Clone(s.Zbufs[id])
+		ret := proto.Clone(s.Zbufs[id]).(*metapb.ZBuf)
 		return ret, nil
 	}
 
-	ret := make(map[uint32]*)
+	ret := make([]*metapb.ZBuf, 0, len(s.Zbufs))
+	for _, zb := range s.Zbufs {
+		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
+	}
+	return ret, nil
 }
 
 const (
