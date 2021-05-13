@@ -274,7 +274,7 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	return v.(map[uint64]*metapb.Groups), nil
 }
 
-func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
+func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group, version uint64) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -289,10 +289,11 @@ func (c *Cluster) PutGroup(ctx context.Context, group *metapb.Group) error {
 	}
 
 	exp := &stmpb.Expression{
-		Scope:  ScopeGroup,
-		Method: MethodGroupPut,
-		Key:    key,
-		Value:  value,
+		Scope:   ScopeGroup,
+		Method:  MethodGroupPut,
+		Key:     key,
+		Value:   value,
+		Version: version,
 	}
 
 	cmd, err := exp.Marshal()
