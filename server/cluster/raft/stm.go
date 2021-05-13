@@ -108,8 +108,14 @@ func (s *STM) putZbuf(exp *stmpb.Expression) (statemachine.Result, error) {
 			fmt.Sprintf("invalid zbuf: %s", err.Error()))
 	}
 
-	// TODO handle missing disks, adding them to offline job.
 	s.Zbufs[id] = zbuf
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *STM) removeZbuf(exp *stmpb.Expression) (statemachine.Result, error) {
+	id := binary.LittleEndian.Uint32(exp.GetKey())
+
+	delete(s.Zbufs, id)
 	return statemachine.Result{Value: cluster.StmApplied}, nil
 }
 
