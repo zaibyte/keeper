@@ -40,11 +40,12 @@ const (
 	ScopeMember
 	ScopeZbuf
 	ScopeGroup
-	ScopeClone
+	ScopeGroupID
 	ScopeDisk
 	ScopeDiskID
-	ScopeGroupID
+	ScopeClone
 	ScopeCloneJobID
+	ScopeExtent
 )
 
 const (
@@ -67,6 +68,11 @@ const (
 
 const (
 	MethodDiskRemove = iota
+)
+
+const (
+	MethodExtentGet = iota
+	MethodExtentPut
 )
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

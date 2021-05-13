@@ -5,13 +5,11 @@ import (
 	"encoding/binary"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/orpc"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
-
+	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"github.com/lni/dragonboat/v3"
 	rconfig "github.com/lni/dragonboat/v3/config"
@@ -25,6 +23,35 @@ type Cluster struct {
 	cfg *xraft.Config
 	rc  rconfig.Config
 	nh  *dragonboat.NodeHost
+}
+
+func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
+
+	key := make([]byte, 12)
+	binary.LittleEndian.PutUint32(key[:4], instanceID)
+	binary.LittleEndian.PutUint32(key[4:8], diskID)
+	binary.LittleEndian.PutUint32(key[8:12], extID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeExtent,
+		Method: MethodExtentGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.Extent), nil
+}
+
+func (c *Cluster) AddExtent(ctx context.Context, exts []*metapb.Extent, version uint64) error {
+	panic("implement me")
 }
 
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
