@@ -30,21 +30,21 @@ func (l *iLogger) SetLevel(level logger.LogLevel) {
 }
 
 func (l *iLogger) Debugf(format string, args ...interface{}) {
-	xlog.Debugf(format, args)
+	xlog.Debugf(format, args...)
 }
 
 func (l *iLogger) Infof(format string, args ...interface{}) {
-	xlog.Infof(format, args)
+	xlog.Infof(format, args...)
 }
 
 func (l *iLogger) Warningf(format string, args ...interface{}) {
-	xlog.Warnf(format, args)
+	xlog.Warnf(format, args...)
 }
 
 func (l *iLogger) Errorf(format string, args ...interface{}) {
-	xlog.Errorf(format, args)
+	xlog.Errorf(format, args...)
 }
 
 func (l *iLogger) Panicf(format string, args ...interface{}) {
-	xlog.Panicf(format, args)
+	xlog.Panicf(format, args...)
 }
