@@ -81,8 +81,9 @@ type Extenter interface {
 	// 2. diskID, if non-zero, searching extents on this disk.
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
 	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
-	// AddExtent adds new extents into Cluster.
-	AddExtent(ctx context.Context, exts []*metapb.Extent, version uint64) error
+	// PutExtent puts new extents/new extents state into Cluster.
+	// If it's new extents, version must be non-zero.
+	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
 }
 
 // Disker provides methods to control disks.

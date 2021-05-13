@@ -73,6 +73,7 @@ const (
 const (
 	MethodExtentGet = iota
 	MethodExtentPut
+	MethodExtentAdd
 )
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

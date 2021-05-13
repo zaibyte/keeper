@@ -25,35 +25,6 @@ type Cluster struct {
 	nh  *dragonboat.NodeHost
 }
 
-func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
-
-	key := make([]byte, 12)
-	binary.LittleEndian.PutUint32(key[:4], instanceID)
-	binary.LittleEndian.PutUint32(key[4:8], diskID)
-	binary.LittleEndian.PutUint32(key[8:12], extID)
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeExtent,
-		Method: MethodExtentGet,
-		Key:    key,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	return v.([]*metapb.Extent), nil
-}
-
-func (c *Cluster) AddExtent(ctx context.Context, exts []*metapb.Extent, version uint64) error {
-	panic("implement me")
-}
-
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 
 	exp := &stmpb.Expression{
@@ -404,6 +375,62 @@ func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 		return 0, err
 	}
 	return uint32(ret.Value), err
+}
+
+func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
+
+	key := make([]byte, 12)
+	binary.LittleEndian.PutUint32(key[:4], instanceID)
+	binary.LittleEndian.PutUint32(key[4:8], diskID)
+	binary.LittleEndian.PutUint32(key[8:12], extID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeExtent,
+		Method: MethodExtentGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.Extent), nil
+}
+
+func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	value, err := exts.Marshal()
+	if err != nil {
+		return err
+	}
+
+	method := uint32(MethodExtentPut)
+	if version != 0 {
+		method = MethodExtentAdd
+	}
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeExtent,
+		Method: method,
+		Value:  value,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose extent async.
+	return err
 }
 
 var _rc cluster.Cluster = new(Cluster)
