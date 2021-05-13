@@ -12,6 +12,8 @@ import (
 
 // STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
 type STM struct {
+	// Protobuf has a hard limit of 2GB, enough for Keeper STM.
+	// Using protobuf helping to make snapshot easier :D
 	*stmpb.STM
 }
 

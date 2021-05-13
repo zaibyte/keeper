@@ -23,6 +23,7 @@ type Cluster interface {
 
 	ZBufer
 	Grouper
+	Extenter
 	Disker
 }
 
@@ -71,6 +72,17 @@ type Grouper interface {
 	PutGroup(ctx context.Context, group *metapb.Group, version uint64) error
 	// PutGroups adds/updates *metapb.Groups.
 	PutGroups(ctx context.Context, groups *metapb.Groups, version uint64) error
+}
+
+// Extenter provides methods to access Extent info in Cluster.
+type Extenter interface {
+	// GetExtent gets extents from Cluster, params' priority:
+	// 1. extID, if non-zero, searching extent by extID.
+	// 2. diskID, if non-zero, searching extents on this disk.
+	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
+	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
+	// AddExtent adds new extents into Cluster.
+	AddExtent(ctx context.Context, exts []*metapb.Extent, version uint64) error
 }
 
 // Disker provides methods to control disks.
