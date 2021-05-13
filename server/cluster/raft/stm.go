@@ -64,6 +64,14 @@ const (
 )
 
 const (
+	MethodVersionGet = iota
+)
+
+func (s *STM) getVersion(_exp *stmpb.Expression) (interface{}, error) {
+	return s.GetVersion(), nil
+}
+
+const (
 	MethodMemberAdd = iota
 	MethodMemberGet
 )
@@ -217,11 +225,6 @@ func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 	}
 
 	return ret, nil
-}
-
-// sortGroupsByAvail sorts gs by avail DESC.
-func sortGroupsByAvail(gs []*metapb.Group) {
-	sort.Sort(groups(gs))
 }
 
 type groups []*metapb.Group
