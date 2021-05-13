@@ -269,6 +269,18 @@ const (
 	MethodDiskRemove = iota
 )
 
+func (s *STM) removeDisk(exp *stmpb.Expression) (statemachine.Result, error) {
+	zbufID := binary.LittleEndian.Uint32(exp.GetKey()[:4])
+	diskID := binary.LittleEndian.Uint32(exp.GetKey()[4:8])
+
+	delete(s.Zbufs[zbufID].GetDisks(), diskID)
+	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+const (
+	MethodDiskIDAllocate = iota
+)
+
 const (
 	MethodExtentGet = iota
 	MethodExtentPut
