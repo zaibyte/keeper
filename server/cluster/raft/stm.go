@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"sort"
 
 	"g.tesamc.com/IT/keeper/server/config"
 
@@ -187,8 +188,6 @@ func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 		cnt[attr] = c
 	}
 
-	found := make(map[uint64]uint32)
-
 	ret := make(map[uint64]*metapb.Groups)
 	for i, c := range cnt {
 		ret[i] = new(metapb.Groups)
@@ -200,24 +199,35 @@ func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 			continue
 		}
 		attr := config.MakeGroupAttr(g.GetVersion(), uint32(g.GetPreferDisk()))
-		if c, ok := cnt[attr]; ok {
-			f, ok2 := found[attr]
-			if !ok2 {
-				ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
-				found[attr] = 1
-				continue
-			} else {
-				if f >= c {
-					continue
-				}
-				ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
-				found[attr] = f + 1
-				continue
-			}
+		if _, ok := cnt[attr]; ok {
+
+			ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
 		}
 	}
 
 	return ret, nil
+}
+
+// sortGroupsByAvail sorts gs by avail DESC.
+func sortGroupsByAvail(gs []*metapb.Group) {
+	sort.Sort(groups(gs))
+}
+
+type groups []*metapb.Group
+
+func (g groups) Len() int {
+	return len(g)
+}
+
+func (g groups) Less(i, j int) bool {
+	if g[i].Avail > g[j].Avail {
+		return true
+	}
+	return false
+}
+
+func (g groups) Swap(i, j int) {
+	g[i], g[j] = g[j], g[i]
 }
 
 const (
