@@ -25,7 +25,9 @@ func NewSTM(clusterID, nodeID uint64) statemachine.IStateMachine {
 			Members:   make(map[uint64]string),
 			Zbufs:     make(map[uint32]*metapb.ZBuf),
 			Groups:    make(map[uint32]*metapb.Group),
+			Extents:   make(map[uint32]*metapb.Extent),
 			Clones:    make(map[uint64]*metapb.CloneJob),
+			Offlines:  make(map[uint64]*metapb.OfflineJob),
 			// All ids start from 1, for checking non-nil value easier.
 			Version:     1,
 			NextDiskId:  1,
