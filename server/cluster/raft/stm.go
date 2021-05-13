@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 
+	"g.tesamc.com/IT/keeper/server/config"
+
 	"github.com/gogo/protobuf/proto"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -170,6 +172,52 @@ func (s *STM) putGroups(exp *stmpb.Expression) (statemachine.Result, error) {
 	}
 
 	return statemachine.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
+
+	cnt := make(map[uint64]uint32)
+
+	key := exp.GetKey()
+	i := len(key) / 12
+
+	for j := 0; j < i; j++ {
+		attr := binary.LittleEndian.Uint64(key[j*12 : j*12+8])
+		c := binary.LittleEndian.Uint32(key[i*12+8 : i*12+12])
+		cnt[attr] = c
+	}
+
+	found := make(map[uint64]uint32)
+
+	ret := make(map[uint64]*metapb.Groups)
+	for i, c := range cnt {
+		ret[i] = new(metapb.Groups)
+		ret[i].Groups = make([]*metapb.Group, 0, c)
+	}
+
+	for _, g := range s.Groups {
+		if g.GetState() != metapb.GroupState_Group_ReadWrite {
+			continue
+		}
+		attr := config.MakeGroupAttr(g.GetVersion(), uint32(g.GetPreferDisk()))
+		if c, ok := cnt[attr]; ok {
+			f, ok2 := found[attr]
+			if !ok2 {
+				ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
+				found[attr] = 1
+				continue
+			} else {
+				if f >= c {
+					continue
+				}
+				ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
+				found[attr] = f + 1
+				continue
+			}
+		}
+	}
+
+	return ret, nil
 }
 
 const (
