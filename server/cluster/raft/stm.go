@@ -294,6 +294,34 @@ const (
 	MethodExtentAdd
 )
 
+func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
+
+	key := exp.GetKey()
+	instanceID := binary.LittleEndian.Uint32(key[:4])
+	diskID := binary.LittleEndian.Uint32(key[4:8])
+	extID := binary.LittleEndian.Uint32(key[8:12])
+
+	if extID != 0 {
+		return []*metapb.Extent{proto.Clone(s.Extents[extID]).(*metapb.Extent)}, nil
+	}
+
+	var ret []*metapb.Extent
+	if diskID != 0 {
+		for _, ext := range s.Extents {
+			if ext.DiskId == diskID {
+				ret = append(ret, proto.Clone(s.Extents[extID]).(*metapb.Extent))
+			}
+		}
+		return ret, nil
+	}
+	for _, ext := range s.Extents {
+		if ext.InstanceId == instanceID {
+			ret = append(ret, proto.Clone(s.Extents[extID]).(*metapb.Extent))
+		}
+	}
+	return ret, nil
+}
+
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {
 
 	var ret statemachine.Result
