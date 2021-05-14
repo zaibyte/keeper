@@ -6,6 +6,8 @@ import (
 	"io"
 	"sort"
 
+	"github.com/templexxx/tsc"
+
 	"g.tesamc.com/IT/zaipkg/uid"
 
 	"g.tesamc.com/IT/keeper/server/core"
@@ -111,6 +113,7 @@ func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 	if ok {
 		core.UpdateZBuf(old, zbuf)
 	}
+	zbuf.LastHeartbeat = tsc.UnixNano()
 
 	s.Zbufs[id] = zbuf
 	return sm.Result{Value: cluster.StmApplied}, nil
