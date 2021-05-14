@@ -348,9 +348,15 @@ func (s *STM) doPutExtents(exts []*metapb.Extent) {
 		extID := ext.GetId()
 
 		if old, ok := s.Extents[extID]; ok {
-			core.UpdateExtentState(old, ext.State)
+			_, groupSealed, _ := core.UpdateExtentState(old, ext.State)
 			ext.State = old.GetState()
 			s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
+			if ext.Avail < s.Groups[uint32(uid.GetGroupID(extID))].GetAvail() {
+				s.Groups[uint32(uid.GetGroupID(extID))].Avail = ext.Avail
+			}
+			if groupSealed {
+				s.Groups[uint32(uid.GetGroupID(extID))].State = metapb.GroupState_Group_Sealed
+			}
 		} else {
 			continue // Just ignore non-existed extent.
 		}
