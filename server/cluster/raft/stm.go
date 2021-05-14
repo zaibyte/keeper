@@ -113,6 +113,7 @@ func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 	zbuf.LastHeartbeat = tsc.UnixNano()
 
 	s.Zbufs[id] = zbuf
+
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 

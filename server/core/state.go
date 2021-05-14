@@ -15,6 +15,10 @@ func UpdateZBufState(zbuf *metapb.ZBuf, newState metapb.ZBufState) (ok bool, old
 	case metapb.ZBufState_ZBuf_Tombstone:
 		return false, oldState
 	case metapb.ZBufState_ZBuf_Offline:
+		if newState == metapb.ZBufState_ZBuf_Tombstone {
+			zbuf.State = newState
+			return true, oldState
+		}
 		return false, oldState
 	default:
 
@@ -38,6 +42,10 @@ func UpdateDiskState(disk *metapb.Disk, newState metapb.DiskState) (ok bool, old
 	case metapb.DiskState_Disk_Broken:
 		return false, oldState
 	case metapb.DiskState_Disk_Offline:
+		if newState == metapb.DiskState_Disk_Tombstone {
+			disk.State = newState
+			return true, oldState
+		}
 		return false, oldState
 	default:
 
