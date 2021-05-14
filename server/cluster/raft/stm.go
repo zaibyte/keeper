@@ -180,6 +180,7 @@ func (s *STM) putGroup(exp *stmpb.Expression) (sm.Result, error) {
 		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid group: %s", err.Error()))
 	}
+
 	s.Groups[id] = group
 
 	return sm.Result{Value: cluster.StmApplied}, nil
@@ -362,7 +363,7 @@ func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <
 }
 
 func (s *STM) Close() error {
-	panic("implement me")
+	return nil
 }
 
 // TODO stm binary order encoding/decoding
