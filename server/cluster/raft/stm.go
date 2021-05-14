@@ -166,49 +166,6 @@ func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
 	return ret, nil
 }
 
-func (s *STM) putGroup(exp *stmpb.Expression) (sm.Result, error) {
-	if s.GetVersion() != exp.GetVersion() {
-		return sm.Result{Value: cluster.StmRejected}, nil
-	}
-	defer func() {
-		s.Version++
-	}()
-
-	id := binary.LittleEndian.Uint32(exp.GetKey())
-
-	group := new(metapb.Group)
-	err := group.Unmarshal(exp.GetValue())
-	if err != nil {
-		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid group: %s", err.Error()))
-	}
-
-	s.Groups[id] = group
-
-	return sm.Result{Value: cluster.StmApplied}, nil
-}
-
-func (s *STM) putGroups(exp *stmpb.Expression) (sm.Result, error) {
-	if s.GetVersion() != exp.GetVersion() {
-		return sm.Result{Value: cluster.StmRejected}, nil
-	}
-	defer func() {
-		s.Version++
-	}()
-
-	gs := new(metapb.Groups)
-	err := gs.Unmarshal(exp.GetValue())
-	if err != nil {
-		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid groups: %s", err.Error()))
-	}
-	for _, g := range gs.Groups {
-		s.Groups[g.GetId()] = proto.Clone(g).(*metapb.Group)
-	}
-
-	return sm.Result{Value: cluster.StmApplied}, nil
-}
-
 func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 
 	cnt := make(map[uint64]uint32)
