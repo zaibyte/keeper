@@ -68,10 +68,6 @@ type Grouper interface {
 	// Any return could be ignored if error is not nil.
 	// If cnt is nil, return all writable groups.
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
-	// PutGroup adds/updates *metapb.Group.
-	PutGroup(ctx context.Context, group *metapb.Group, version uint64) error
-	// PutGroups adds/updates *metapb.Groups.
-	PutGroups(ctx context.Context, groups *metapb.Groups, version uint64) error
 }
 
 // Extenter provides methods to access Extent info in Cluster.
