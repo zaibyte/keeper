@@ -88,8 +88,6 @@ func UpdateExtentState(extent *metapb.Extent, newState metapb.ExtentState) (ok, 
 		return false, groupSealed, oldState
 	case metapb.ExtentState_Extent_Ghost:
 		return false, groupSealed, oldState
-	case metapb.ExtentState_Extent_Orphan:
-		return false, groupSealed, oldState
 	default:
 
 	}

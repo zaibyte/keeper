@@ -337,26 +337,24 @@ func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
 			fmt.Sprintf("invalid extent: %s", err.Error()))
 	}
 
-	groupID := exts.Exts[0].Id // Extent waiting for adding should get its id inside STM.
-
-	n := len(exts.Exts)
-	done := 0
-	group := s.Groups[groupID]
-	for i := uint16(0); i <= 255; i++ { // There maybe temp extents in a group caused by clone jobs, but won't that much :D
-		if done >= n {
-			break
-		}
-
-		extID := uid.MakeExtID(uint16(groupID), i)
-		if has := group.Exts[extID]; has {
-			continue
-		}
-		s.Extents[extID] = exts.Exts[done]
-		group.Exts[extID] = true
-		done++
-	}
+	s.doPutExtents(exts.GetExts())
 
 	return sm.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *STM) doPutExtents(exts []*metapb.Extent) {
+
+	for _, ext := range exts {
+		extID := ext.GetId()
+
+		if old, ok := s.Extents[extID]; ok {
+			core.UpdateExtentState(old, ext.State)
+			ext.State = old.GetState()
+			s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
+		} else {
+			continue // Just ignore non-existed extent.
+		}
+	}
 }
 
 func (s *STM) addExtents(exp *stmpb.Expression) (sm.Result, error) {
@@ -399,7 +397,6 @@ func (s *STM) doAddExtents(exts []*metapb.Extent) {
 		s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
 		group.Exts[extID] = true
 	}
-
 }
 
 func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
