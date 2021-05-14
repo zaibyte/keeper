@@ -6,6 +6,8 @@ import (
 	"io"
 	"sort"
 
+	"g.tesamc.com/IT/zaipkg/uid"
+
 	"g.tesamc.com/IT/keeper/server/core"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -327,6 +329,10 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 }
 
 func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
+
+}
+
+func (s *STM) addExtent(exp *stmpb.Expression) (sm.Result, error) {
 	if s.GetVersion() != exp.GetVersion() {
 		return sm.Result{Value: cluster.StmRejected}, nil
 	}
@@ -334,22 +340,33 @@ func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
 		s.Version++
 	}()
 
-	id := binary.LittleEndian.Uint32(exp.GetKey())
-
-	group := new(metapb.Group)
-	err := group.Unmarshal(exp.GetValue())
+	exts := new(metapb.Extents)
+	err := exts.Unmarshal(exp.GetValue())
 	if err != nil {
 		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid group: %s", err.Error()))
+			fmt.Sprintf("invalid extent: %s", err.Error()))
 	}
 
-	s.Groups[id] = group
+	groupID := exts.Exts[0].Id // Extent waiting for adding should get its id inside STM.
+
+	n := len(exts.Exts)
+	done := 0
+	group := s.Groups[groupID]
+	for i := uint16(0); i <= 255; i++ { // There maybe temp extents in a group caused by clone jobs, but won't that much :D
+		if done >= n {
+			break
+		}
+
+		extID := uid.MakeExtID(uint16(groupID), i)
+		if has := group.Exts[extID]; has {
+			continue
+		}
+		s.Extents[extID] = exts.Exts[done]
+		group.Exts[extID] = true
+		done++
+	}
 
 	return sm.Result{Value: cluster.StmApplied}, nil
-}
-
-func (s *STM) addExtent(exp *stmpb.Expression) (sm.Result, error) {
-
 }
 
 func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
