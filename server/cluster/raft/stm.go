@@ -417,6 +417,19 @@ func (s *STM) doAddExtents(exts []*metapb.Extent) {
 
 func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
 
+	key := exp.GetKey()
+	ids := make([]uint32, len(key)/4)
+	for i := range ids {
+		ids[i] = binary.LittleEndian.Uint32(key[i*4 : i*4+4])
+	}
+
+	for _, id := range ids {
+		delete(s.Extents, id)
+		gid := uid.GetGroupID(id)
+		delete(s.Groups[uint32(gid)].Exts, id)
+	}
+
+	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
 func (s *STM) Update(bytes []byte) (sm.Result, error) {
