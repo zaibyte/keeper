@@ -144,8 +144,6 @@ func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
 
 const (
 	MethodGroupGet = iota
-	MethodGroupPut
-	MethodGroupsPut
 	MethodGroupWritable
 )
 
