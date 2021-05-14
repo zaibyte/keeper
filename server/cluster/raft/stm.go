@@ -292,6 +292,7 @@ const (
 	MethodExtentGet = iota
 	MethodExtentPut
 	MethodExtentAdd
+	MethodExtentRemove
 )
 
 func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
@@ -320,6 +321,18 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 		}
 	}
 	return ret, nil
+}
+
+func (s *STM) putExtent(exp *stmpb.Expression) (statemachine.Result, error) {
+
+}
+
+func (s *STM) addExtent(exp *stmpb.Expression) (statemachine.Result, error) {
+
+}
+
+func (s *STM) removeExtent(exp *stmpb.Expression) (statemachine.Result, error) {
+
 }
 
 func (s *STM) Update(bytes []byte) (statemachine.Result, error) {

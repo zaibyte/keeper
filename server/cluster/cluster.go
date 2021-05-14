@@ -82,7 +82,8 @@ type Extenter interface {
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
 	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
 	// PutExtent puts new extents/new extents state into Cluster.
-	// If it's new extents, version must be non-zero.
+	// If it's new extents, version must be non-zero and the extente_id must be its group_id
+	// (the final extent_id will be chosen inside the STM).
 	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
 }
 
