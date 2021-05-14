@@ -6,6 +6,8 @@ import (
 	"io"
 	"sort"
 
+	"g.tesamc.com/IT/keeper/server/core"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
@@ -101,6 +103,11 @@ func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 	if err != nil {
 		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid zbuf: %s", err.Error()))
+	}
+
+	old, ok := s.Zbufs[id]
+	if ok {
+		core.UpdateZBuf(old, zbuf)
 	}
 
 	s.Zbufs[id] = zbuf
