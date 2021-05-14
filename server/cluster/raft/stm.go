@@ -6,21 +6,18 @@ import (
 	"io"
 	"sort"
 
-	"github.com/templexxx/tsc"
-
-	"g.tesamc.com/IT/zaipkg/uid"
-
-	"g.tesamc.com/IT/keeper/server/core"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"github.com/gogo/protobuf/proto"
 	sm "github.com/lni/dragonboat/v3/statemachine"
+	"github.com/templexxx/tsc"
 )
 
 // STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
