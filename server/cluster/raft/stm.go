@@ -328,11 +328,12 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 	return ret, nil
 }
 
+// putExtent updates existed extent.
 func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
 
 }
 
-func (s *STM) addExtent(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) addExtents(exp *stmpb.Expression) (sm.Result, error) {
 	if s.GetVersion() != exp.GetVersion() {
 		return sm.Result{Value: cluster.StmRejected}, nil
 	}
