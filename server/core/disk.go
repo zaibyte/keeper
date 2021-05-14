@@ -104,3 +104,30 @@ func (d *DiskInfo) SpaceScore(highSpaceRatio, lowSpaceRatio float64, delta int64
 
 	return score / math.Max(d.GetWeight(), minWeight)
 }
+
+func UpdateDiskState(disk *metapb.Disk, newState metapb.DiskState) (ok bool, oldState metapb.DiskState) {
+	oldState = disk.GetState()
+
+	if oldState == newState {
+		return true, oldState
+	}
+
+	switch oldState {
+	case metapb.DiskState_Disk_Tombstone:
+		return false, oldState
+	case metapb.DiskState_Disk_Broken:
+		return false, oldState
+	case metapb.DiskState_Disk_Offline:
+		if newState == metapb.DiskState_Disk_Tombstone {
+			disk.State = newState
+			return true, oldState
+		}
+		return false, oldState
+	default:
+
+	}
+
+	disk.State = newState
+
+	return true, oldState
+}
