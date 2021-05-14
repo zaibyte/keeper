@@ -419,9 +419,10 @@ func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version u
 	}
 
 	exp := &stmpb.Expression{
-		Scope:  ScopeExtent,
-		Method: method,
-		Value:  value,
+		Scope:   ScopeExtent,
+		Method:  method,
+		Value:   value,
+		Version: version,
 	}
 
 	cmd, err := exp.Marshal()

@@ -327,7 +327,25 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 }
 
 func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
+	if s.GetVersion() != exp.GetVersion() {
+		return sm.Result{Value: cluster.StmRejected}, nil
+	}
+	defer func() {
+		s.Version++
+	}()
 
+	id := binary.LittleEndian.Uint32(exp.GetKey())
+
+	group := new(metapb.Group)
+	err := group.Unmarshal(exp.GetValue())
+	if err != nil {
+		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("invalid group: %s", err.Error()))
+	}
+
+	s.Groups[id] = group
+
+	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
 func (s *STM) addExtent(exp *stmpb.Expression) (sm.Result, error) {
