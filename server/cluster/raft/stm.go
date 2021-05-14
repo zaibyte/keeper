@@ -361,6 +361,7 @@ func (s *STM) doPutExtents(exts []*metapb.Extent) {
 		if old, ok := s.Extents[extID]; ok {
 			_, groupSealed, _ := core.UpdateExtentState(old, ext.State)
 			ext.State = old.GetState()
+			ext.PreferDisk = old.GetPreferDisk() // There maybe no preferDisk from heartbeat.
 			s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
 			if ext.Avail < s.Groups[uint32(uid.GetGroupID(extID))].GetAvail() {
 				s.Groups[uint32(uid.GetGroupID(extID))].Avail = ext.Avail
