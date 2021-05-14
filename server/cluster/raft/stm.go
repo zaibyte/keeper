@@ -381,7 +381,17 @@ func (s *STM) doAddExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
 		groupID := ext.GetId() // Extent waiting for adding should get its id inside STM.
-		group := s.Groups[groupID]
+		group, ok := s.Groups[groupID]
+		if !ok {
+			group = &metapb.Group{
+				Version:    ext.GetVersion(),
+				Id:         groupID,
+				Exts:       make(map[uint32]bool),
+				State:      metapb.GroupState_Group_ReadWrite,
+				PreferDisk: ext.GetPreferDisk(),
+				Avail:      ext.GetAvail(),
+			}
+		}
 
 		var extID uint32
 		for i := uint16(0); i <= 255; i++ { // There maybe temp extents in a group caused by clone jobs(the dst keep being broken), but won't that many :D

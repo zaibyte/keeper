@@ -86,6 +86,7 @@ type Extenter interface {
 	// If it's new extents, version must be non-zero and the extente_id must be its group_id
 	// (the final extent_id will be chosen inside the STM).
 	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
+	RemoveExtent(ctx context.Context, exts *metapb.Extents) error
 }
 
 // Disker provides methods to control disks.
