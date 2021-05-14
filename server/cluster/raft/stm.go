@@ -313,18 +313,29 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 
 	var ret []*metapb.Extent
 	if diskID != 0 {
+		ret = make([]*metapb.Extent, 0, 64) // 256 is big enough for a disk.
 		for _, ext := range s.Extents {
 			if ext.DiskId == diskID {
-				ret = append(ret, proto.Clone(s.Extents[extID]).(*metapb.Extent))
+				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
 			}
 		}
 		return ret, nil
 	}
-	for _, ext := range s.Extents {
-		if ext.InstanceId == instanceID {
-			ret = append(ret, proto.Clone(s.Extents[extID]).(*metapb.Extent))
+	if instanceID != 0 {
+		ret = make([]*metapb.Extent, 0, 256) // 256 is big enough for a zbuf server.
+		for _, ext := range s.Extents {
+			if ext.InstanceId == instanceID {
+				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+			}
 		}
+		return ret, nil
 	}
+
+	ret = make([]*metapb.Extent, 0, 2048) // 2048 is a good start for all extents.
+	for _, ext := range s.Extents {
+		ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+	}
+
 	return ret, nil
 }
 

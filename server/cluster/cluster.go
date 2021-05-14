@@ -80,6 +80,7 @@ type Extenter interface {
 	// 1. extID, if non-zero, searching extent by extID.
 	// 2. diskID, if non-zero, searching extents on this disk.
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
+	// 4. If extID, diskID, instanceID are all zero, return all extents.
 	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
 	// PutExtent puts new extents/new extents state into Cluster.
 	// exts could be in different groups.
