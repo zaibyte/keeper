@@ -20,10 +20,12 @@ type ReplicaStrategy struct {
 
 func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *ReplicaStrategy {
 
-	return &ReplicaStrategy{disks: disks,
+	return &ReplicaStrategy{
+		disks:           disks,
 		highSpaceRatio:  highSpaceRatio,
 		lowSpaceRatio:   lowSpaceRatio,
-		isolationLevels: isolationLevels}
+		isolationLevels: isolationLevels,
+	}
 }
 
 // SelectDiskToAdd returns the disk to add a replica(extent_ to a group.
