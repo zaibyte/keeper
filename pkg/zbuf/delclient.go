@@ -50,7 +50,9 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 
 	exts := group.GetExts()
 	if exts == nil {
-		return xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group: %d has no extent", groupID))
+		err = xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group: %d has no extent", groupID))
+		xlog.WarnID(reqid, err.Error())
+		return nil // Group maybe removed caused by collapse.
 	}
 
 	for _, ext := range exts {
