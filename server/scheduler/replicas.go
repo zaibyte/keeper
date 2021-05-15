@@ -1,8 +1,8 @@
-package schedule
+package scheduler
 
 import (
 	"g.tesamc.com/IT/keeper/server/core"
-	"g.tesamc.com/IT/keeper/server/schedule/filter"
+	"g.tesamc.com/IT/keeper/server/scheduler/filter"
 )
 
 type ReplicaLocation struct {
@@ -13,7 +13,6 @@ type ReplicaLocation struct {
 // ReplicaStrategy collects some utilities to manipulate group peers.
 type ReplicaStrategy struct {
 	disks           []*core.DiskInfo
-	diskIDs         map[uint32]struct{}
 	highSpaceRatio  float64
 	lowSpaceRatio   float64
 	isolationLevels []string
@@ -21,18 +20,13 @@ type ReplicaStrategy struct {
 
 func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *ReplicaStrategy {
 
-	diskIDs := make(map[uint32]struct{}, len(disks))
-	for _, disk := range disks {
-		diskIDs[disk.GetId()] = struct{}{}
-	}
-
-	return &ReplicaStrategy{disks: disks, diskIDs: diskIDs,
+	return &ReplicaStrategy{disks: disks,
 		highSpaceRatio:  highSpaceRatio,
 		lowSpaceRatio:   lowSpaceRatio,
 		isolationLevels: isolationLevels}
 }
 
-// SelectDiskToAdd returns the disk to add a replica to a group.
+// SelectDiskToAdd returns the disk to add a replica(extent_ to a group.
 // `coLocationDisks` are the disks used to compare location with target disk.
 // `filters` is used to set up filters based on the context that calling this method.
 // TODO add filters supports
@@ -41,10 +35,9 @@ func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio f
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *ReplicaStrategy) SelectDiskToAdd(coLocationDisks []*core.DiskInfo, filters ...filter.Filter) *core.DiskInfo {
+func (r *ReplicaStrategy) SelectDiskToAdd(coLocationDisks []*core.DiskInfo, _filters ...filter.Filter) *core.DiskInfo {
 
 	fs := []filter.Filter{
-		filter.NewExcludedFilter(r.diskIDs),
 		filter.NewDiskThresholdFilter(r.lowSpaceRatio),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},

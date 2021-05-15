@@ -16,7 +16,7 @@ import (
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/cluster/raft"
 	"g.tesamc.com/IT/keeper/server/config"
-	"g.tesamc.com/IT/keeper/server/schedule/hbstream"
+	"g.tesamc.com/IT/keeper/server/scheduler/hbstream"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 
