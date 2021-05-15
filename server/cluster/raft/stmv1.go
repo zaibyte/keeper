@@ -368,7 +368,7 @@ func (s *STMV1) doAddExtents(exts []*metapb.Extent) {
 		}
 
 		var extID uint32
-		for i := uint16(0); i <= 255; i++ { // There maybe temp extents in a group caused by clone jobs(the dst keep being broken), but won't that many :D
+		for i := uint16(0); i <= 32768; i++ { // There maybe temp extents in a group caused by clone jobs(the dst keep being broken), but won't that many :D
 
 			extID = uid.MakeExtID(uint16(groupID), i)
 			if has := group.Exts[extID]; has {
