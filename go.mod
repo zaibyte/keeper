@@ -7,12 +7,11 @@ require (
 	g.tesamc.com/IT/zproto v0.0.0-20210114071438-1018be4c55d3
 	github.com/VictoriaMetrics/metrics v1.12.3
 	github.com/cockroachdb/errors v1.8.1 // indirect
-	github.com/golang/protobuf v1.4.3 // indirect
-	github.com/grpc-ecosystem/go-grpc-middleware v1.3.0
+	github.com/gogo/protobuf v1.3.2
 	github.com/julienschmidt/httprouter v1.2.0
 	github.com/kr/pretty v0.2.1 // indirect
 	github.com/kr/text v0.2.0 // indirect
-	github.com/lni/dragonboat/v3 v3.3.3
+	github.com/lni/dragonboat/v3 v3.3.4
 	github.com/pingcap/errors v0.11.4
 	github.com/soheilhy/cmux v0.1.5
 	github.com/stretchr/testify v1.6.1
@@ -21,7 +20,6 @@ require (
 	golang.org/x/exp v0.0.0-20201210212021-a20c86df00b4 // indirect
 	google.golang.org/grpc v1.29.1
 	google.golang.org/protobuf v1.25.0 // indirect
-	github.com/gogo/protobuf v1.3.2
 )
 
 // TODO GitLAB proxy issues
