@@ -193,9 +193,9 @@ func (s *STMV1) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 	}
 
 	ret := make(map[uint64]*metapb.Groups)
-	for i, c := range cnt {
-		ret[i] = new(metapb.Groups)
-		ret[i].Groups = make([]*metapb.Group, 0, c)
+	for k, c := range cnt {
+		ret[k] = new(metapb.Groups)
+		ret[k].Groups = make([]*metapb.Group, 0, c)
 	}
 
 	for _, g := range s.Groups {
