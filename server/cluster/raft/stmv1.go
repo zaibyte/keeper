@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"sort"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -39,10 +40,9 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 			Clones:    make(map[uint64]*metapb.CloneJob),
 			Offlines:  make(map[uint64]*metapb.OfflineJob),
 			// All ids start from 1, for checking non-nil value easier.
-			Version:     1,
-			NextDiskId:  1,
-			NextGroupId: 1,
-			NextJobId:   1,
+			Version:    1,
+			NextDiskId: 1,
+			NextJobId:  1,
 		},
 	}
 }
@@ -163,6 +163,20 @@ func (s *STMV1) getGroup(exp *stmpb.Expression) (interface{}, error) {
 		ret = append(ret, proto.Clone(zb).(*metapb.Group))
 	}
 	return ret, nil
+}
+
+// genNextGroupID generates next avail group id.
+func (s *STMV1) genNextGroupID() (uint32, error) {
+
+	var id uint32
+	for i := 1; i < math.MaxUint16; i++ {
+		if _, ok := s.Groups[uint32(i)]; ok {
+			continue
+		}
+		id = uint32(i)
+		return id, nil
+	}
+	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
 }
 
 func (s *STMV1) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
