@@ -1,4 +1,6 @@
-package hbstream
+// Package hbext provides methods of heartbeat stream for extent.
+
+package hbext
 
 import (
 	"context"

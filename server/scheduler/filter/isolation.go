@@ -20,7 +20,7 @@ func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
 		return &NopFilter{}
 	}
 
-	isolationFilter := &isolationFilter{
+	f := &isolationFilter{
 		isolationLabels: levels,
 		constraintSet:   make([][]uint32, 0),
 	}
@@ -31,9 +31,9 @@ func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
 		for _, l := range levels {
 			constraintList = append(constraintList, disk.GetIsolationValue(l))
 		}
-		isolationFilter.constraintSet = append(isolationFilter.constraintSet, constraintList)
+		f.constraintSet = append(f.constraintSet, constraintList)
 	}
-	return isolationFilter
+	return f
 }
 
 func (f *isolationFilter) Target(disk *core.DiskInfo) bool {

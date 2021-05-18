@@ -1,3 +1,3 @@
-package hbstream
+package hbext
 
 // TODO test async sendMsg
