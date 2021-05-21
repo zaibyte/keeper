@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"g.tesamc.com/IT/zaipkg/typeutil"
+
 	"g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -17,6 +19,10 @@ type BufferConfig struct {
 	// key is group_attr_str, value is min writable.
 	MinWritable map[string]uint32 `toml:"min_writable"`
 	PutPolicies PutPolicies       `toml:"put_policies"`
+
+	// If disk's left space is small than it, no new extent will be created on it.
+	// TODO supports various extent config, in present, it's just ext.v1's default size.
+	MinDiskSpace typeutil.ByteSize `toml:"min_disk_space"`
 
 	//
 	//      high space stage         transition stage           low space stage
@@ -34,6 +40,7 @@ type BufferConfig struct {
 
 const (
 	defaultMinWritable    = 24
+	defaultMinDiskSpace   = (256 + 1) * 1024 * 1024 * 1024 // 256GiB + 1GiB
 	defaultLowSpaceRatio  = 0.8
 	defaultHighSpaceRatio = 0.7
 )
@@ -63,6 +70,8 @@ func (c *BufferConfig) adjust() {
 			c.MinWritable[attr] = defaultMinWritable
 		}
 	}
+
+	config.Adjust(&c.MinDiskSpace, defaultMinDiskSpace)
 
 	config.Adjust(&c.HighSpaceRatio, defaultHighSpaceRatio)
 	config.Adjust(&c.LowSpaceRatio, defaultLowSpaceRatio)
