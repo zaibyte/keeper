@@ -1,16 +1,19 @@
 package filter
 
-import "g.tesamc.com/IT/keeper/server/core"
+import (
+	"g.tesamc.com/IT/zaipkg/vdisk"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+)
 
 type diskThresholdFilter struct {
-	lowSpaceRatio float64
+	minSpace uint64
 }
 
 // NewDiskThresholdFilter creates a Filter that filters all disks that are almost full.
-func NewDiskThresholdFilter(lowSpaceRatio float64) Filter {
-	return &diskThresholdFilter{lowSpaceRatio: lowSpaceRatio}
+func NewDiskThresholdFilter(min uint64) Filter {
+	return &diskThresholdFilter{minSpace: min}
 }
 
-func (f *diskThresholdFilter) Target(disk *core.DiskInfo) bool {
-	return !disk.IsLowSpace(f.lowSpaceRatio)
+func (f *diskThresholdFilter) Target(disk *metapb.Disk) bool {
+	return !(*vdisk.SyncMeta)(disk).IsAvailForExt(f.minSpace)
 }

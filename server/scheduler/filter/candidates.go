@@ -4,17 +4,17 @@ import (
 	"math/rand"
 	"sort"
 
-	"g.tesamc.com/IT/keeper/server/core"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 // DiskCandidates wraps store list and provide utilities to select source or
 // target disk to schedule.
 type DiskCandidates struct {
-	Disks []*core.DiskInfo
+	Disks []*metapb.Disk
 }
 
 // NewCandidates creates DiskCandidates with disk list.
-func NewCandidates(disks []*core.DiskInfo) *DiskCandidates {
+func NewCandidates(disks []*metapb.Disk) *DiskCandidates {
 	return &DiskCandidates{Disks: disks}
 }
 
@@ -57,7 +57,7 @@ func (c *DiskCandidates) Top(less DiskComparer) *DiskCandidates {
 }
 
 // PickFirst returns the first disk in candidate list.
-func (c *DiskCandidates) PickFirst() *core.DiskInfo {
+func (c *DiskCandidates) PickFirst() *metapb.Disk {
 	if len(c.Disks) == 0 {
 		return nil
 	}
@@ -65,7 +65,7 @@ func (c *DiskCandidates) PickFirst() *core.DiskInfo {
 }
 
 // RandomPick returns a random disk from the list.
-func (c *DiskCandidates) RandomPick() *core.DiskInfo {
+func (c *DiskCandidates) RandomPick() *metapb.Disk {
 	if len(c.Disks) == 0 {
 		return nil
 	}

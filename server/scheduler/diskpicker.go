@@ -1,37 +1,34 @@
 package scheduler
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/keeper/server/scheduler/filter"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
-type ReplicaLocation struct {
-	InstanceID uint32
-	DiskID     uint32
-}
-
-// ReplicaStrategy collects some utilities to manipulate group peers.
-type ReplicaStrategy struct {
-	disks           []*core.DiskInfo
+// DiskPicker provides methods to pick disk for new extent.
+type DiskPicker struct {
+	disks           []*metapb.Disk
 	zbufs           []*metapb.ZBuf
+	minDiskSpace    uint64
 	highSpaceRatio  float64
 	lowSpaceRatio   float64
 	isolationLevels []string
 }
 
-func NewReplicasStrategy(disks []*core.DiskInfo, zbufs []*metapb.ZBuf, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *ReplicaStrategy {
+// NewDiskPicker creates a new DiskPicker.
+func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *DiskPicker {
 
-	return &ReplicaStrategy{
+	return &DiskPicker{
 		disks:           disks,
 		zbufs:           zbufs,
+		minDiskSpace:    minDiskSpace,
 		highSpaceRatio:  highSpaceRatio,
 		lowSpaceRatio:   lowSpaceRatio,
 		isolationLevels: isolationLevels,
 	}
 }
 
-// SelectDiskToAdd returns the disk to add a replica(extent_ to a group.
+// PickOne returns the disk to add an extent.
 // `coLocationDisks` are the disks used to compare location with target disk.
 // `filters` is used to set up filters based on the context that calling this method.
 //
@@ -39,12 +36,10 @@ func NewReplicasStrategy(disks []*core.DiskInfo, zbufs []*metapb.ZBuf, lowSpaceR
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-//
-// We could put disk type
-func (r *ReplicaStrategy) SelectDiskToAdd(extVersion uint32, coLocationDisks []*core.DiskInfo, extraFilters ...filter.Filter) *core.DiskInfo {
+func (r *DiskPicker) PickOne(extVersion uint32, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
 
 	fs := []filter.Filter{
-		filter.NewDiskThresholdFilter(r.lowSpaceRatio),
+		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
 		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
@@ -56,6 +51,6 @@ func (r *ReplicaStrategy) SelectDiskToAdd(extVersion uint32, coLocationDisks []*
 
 	return filter.NewCandidates(r.disks).
 		FilterTarget(fs...).
-		Sort(filter.DiskScoreComparer(r.highSpaceRatio, r.lowSpaceRatio)). // less region score is better
+		Sort(filter.DiskScoreComparer(r.highSpaceRatio, r.lowSpaceRatio)). // less score is better
 		PickFirst()
 }

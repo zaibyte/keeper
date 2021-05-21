@@ -1,7 +1,6 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -13,7 +12,7 @@ type DiskTypeFilter struct {
 
 // Target returns true when the disk can be selected as the schedule
 // target.
-func (f *DiskTypeFilter) Target(disk *core.DiskInfo) bool {
+func (f *DiskTypeFilter) Target(disk *metapb.Disk) bool {
 	if disk.GetType() != f.Exp {
 		return false
 	}

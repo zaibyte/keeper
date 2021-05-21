@@ -1,7 +1,8 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
+	"g.tesamc.com/IT/zaipkg/vdisk"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 type isolationFilter struct {
@@ -14,7 +15,7 @@ type isolationFilter struct {
 // With isolationLevel = disk, if the d1 is down, we need to filter out d2 and d3
 // because these two disks already have one of the group's replicas on them.
 // We need to choose a disk on d1 or d4 to place the new replica to meet the isolationLevel explicitly and forcibly.
-func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
+func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
 
 	if len(levels) == 0 {
 		return &NopFilter{}
@@ -29,14 +30,14 @@ func NewIsolationFilter(levels []string, disks []*core.DiskInfo) Filter {
 	for _, disk := range disks {
 		constraintList := make([]uint32, 0)
 		for _, l := range levels {
-			constraintList = append(constraintList, disk.GetIsolationValue(l))
+			constraintList = append(constraintList, (*vdisk.SyncMeta)(disk).GetIsolationValue(l))
 		}
 		f.constraintSet = append(f.constraintSet, constraintList)
 	}
 	return f
 }
 
-func (f *isolationFilter) Target(disk *core.DiskInfo) bool {
+func (f *isolationFilter) Target(disk *metapb.Disk) bool {
 	// No isolation constraint to fit
 	if len(f.constraintSet) <= 0 {
 		return true
@@ -45,7 +46,7 @@ func (f *isolationFilter) Target(disk *core.DiskInfo) bool {
 		match := true
 		for idx, constraint := range constrainList {
 			// Check every constraint in constrainList
-			match = disk.GetIsolationValue(f.isolationLabels[idx]) == constraint && match
+			match = (*vdisk.SyncMeta)(disk).GetIsolationValue(f.isolationLabels[idx]) == constraint && match
 		}
 		if len(constrainList) > 0 && match {
 			return false

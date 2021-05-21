@@ -1,6 +1,8 @@
 package filter
 
-import "g.tesamc.com/IT/keeper/server/core"
+import (
+	"g.tesamc.com/IT/zproto/pkg/metapb"
+)
 
 type excludedFilter struct {
 	targets map[uint32]struct{}
@@ -13,7 +15,7 @@ func NewExcludedFilter(targets map[uint32]struct{}) Filter {
 	}
 }
 
-func (f *excludedFilter) Target(disk *core.DiskInfo) bool {
+func (f *excludedFilter) Target(disk *metapb.Disk) bool {
 	_, ok := f.targets[disk.GetId()]
 	return !ok
 }

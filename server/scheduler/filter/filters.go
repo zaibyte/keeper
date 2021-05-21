@@ -1,19 +1,19 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/slice"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 // Filter is an interface to filter source and target disk.
 type Filter interface {
-	// Return true if the disk can be used as a target disk.
-	Target(disk *core.DiskInfo) bool
+	// Target return true if the disk can be used as a target disk.
+	Target(disk *metapb.Disk) bool
 }
 
 // SelectTargetDisks selects disks that be selected as target disk from the list.
-func SelectTargetDisks(disks []*core.DiskInfo, filters []Filter) []*core.DiskInfo {
-	return filterDisksBy(disks, func(s *core.DiskInfo) bool {
+func SelectTargetDisks(disks []*metapb.Disk, filters []Filter) []*metapb.Disk {
+	return filterDisksBy(disks, func(s *metapb.Disk) bool {
 		return slice.AllOf(filters, func(i int) bool {
 			if !filters[i].Target(s) {
 				return false
@@ -23,7 +23,7 @@ func SelectTargetDisks(disks []*core.DiskInfo, filters []Filter) []*core.DiskInf
 	})
 }
 
-func filterDisksBy(disks []*core.DiskInfo, keepPred func(*core.DiskInfo) bool) (selected []*core.DiskInfo) {
+func filterDisksBy(disks []*metapb.Disk, keepPred func(*metapb.Disk) bool) (selected []*metapb.Disk) {
 	for _, s := range disks {
 		if keepPred(s) {
 			selected = append(selected, s)
@@ -33,7 +33,7 @@ func filterDisksBy(disks []*core.DiskInfo, keepPred func(*core.DiskInfo) bool) (
 }
 
 // Target checks if disk can pass all Filters as target disk.
-func Target(disk *core.DiskInfo, filters []Filter) bool {
+func Target(disk *metapb.Disk, filters []Filter) bool {
 	for _, filter := range filters {
 		if !filter.Target(disk) {
 			return false
@@ -45,6 +45,6 @@ func Target(disk *core.DiskInfo, filters []Filter) bool {
 type NopFilter struct {
 }
 
-func (n *NopFilter) Target(disk *core.DiskInfo) bool {
+func (n *NopFilter) Target(disk *metapb.Disk) bool {
 	return true
 }

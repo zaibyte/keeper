@@ -1,7 +1,6 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -14,7 +13,7 @@ type ExtVersionFilter struct {
 
 // Target returns true when the disk can be selected as the schedule
 // target.
-func (f *ExtVersionFilter) Target(disk *core.DiskInfo) bool {
+func (f *ExtVersionFilter) Target(disk *metapb.Disk) bool {
 
 	for _, zbuf := range f.ZBufs { // ZBuf won't be many in a Box, using slice is quite fast.
 		if zbuf.GetId() == disk.GetInstanceId() {
