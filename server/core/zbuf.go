@@ -1,6 +1,7 @@
 package core
 
 import (
+	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"github.com/gogo/protobuf/proto"
@@ -26,7 +27,7 @@ func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 			continue
 		}
 
-		UpdateDiskState(disk, ndisk.GetState())
+		(*vdisk.SyncMeta)(disk).SetState(ndisk.GetState())
 		ndisk.State = disk.GetState()
 	}
 
