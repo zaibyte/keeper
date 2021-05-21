@@ -41,8 +41,9 @@ type Client struct {
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
 	delRing *randring.U64Ring
 
-	zbufs          sync.Map // instance_id: *metapb.ZBuf
-	writableGroups sync.Map // group_attr: *metapb.Groups
+	zbufs           sync.Map // instance_id: *metapb.ZBuf
+	defaultDiskAttr uint64
+	writableGroups  sync.Map // group_attr: *metapb.Groups
 
 	groups sync.Map // group_id: *metapb.Group
 
@@ -207,6 +208,8 @@ func (c *Client) updateWritableGroups(ctx context.Context) {
 	for a, g := range resp.Groups {
 		c.writableGroups.Store(a, g)
 	}
+
+	atomic.StoreUint64(&c.defaultDiskAttr, resp.GetDefaultAttr())
 }
 
 func (c *Client) updateZBuf(ctx context.Context) {
@@ -433,19 +436,18 @@ func (c *Client) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*me
 	pp := *ppp
 	a := pp.GetGroupAttr(objectSize)
 
-	v, ok := c.writableGroups.Load(a)
+	return c.tryGetWritableGroup(a)
+}
+
+func (c *Client) tryGetWritableGroup(attr uint64) ([]*metapb.Group, error) {
+
+	v, ok := c.writableGroups.Load(attr)
 	if !ok {
-		c.updateWritableGroups(ctx)
-
-		v2, ok2 := c.writableGroups.Load(a)
-		if !ok2 {
-			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for attr: %s", config.GroupAttrToStr(a)))
+		v, ok = c.writableGroups.Load(atomic.LoadUint64(&c.defaultDiskAttr))
+		if !ok {
+			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for attr: %s", config.GroupAttrToStr(attr)))
 		}
-
-		return pick2Group(v2.(*metapb.Groups)), nil
-
 	}
-
 	return pick2Group(v.(*metapb.Groups)), nil
 }
 
