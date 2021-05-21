@@ -36,9 +36,10 @@ func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *DiskPicker) PickOne(extVersion uint32, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
+func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
 
 	fs := []filter.Filter{
+		&filter.DiskTypeFilter{Exp: diskType},
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
