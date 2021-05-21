@@ -3,6 +3,7 @@ package scheduler
 import (
 	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/keeper/server/scheduler/filter"
+	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 type ReplicaLocation struct {
@@ -13,15 +14,17 @@ type ReplicaLocation struct {
 // ReplicaStrategy collects some utilities to manipulate group peers.
 type ReplicaStrategy struct {
 	disks           []*core.DiskInfo
+	zbufs           []*metapb.ZBuf
 	highSpaceRatio  float64
 	lowSpaceRatio   float64
 	isolationLevels []string
 }
 
-func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *ReplicaStrategy {
+func NewReplicasStrategy(disks []*core.DiskInfo, zbufs []*metapb.ZBuf, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *ReplicaStrategy {
 
 	return &ReplicaStrategy{
 		disks:           disks,
+		zbufs:           zbufs,
 		highSpaceRatio:  highSpaceRatio,
 		lowSpaceRatio:   lowSpaceRatio,
 		isolationLevels: isolationLevels,
@@ -36,16 +39,19 @@ func NewReplicasStrategy(disks []*core.DiskInfo, lowSpaceRatio, highSpaceRatio f
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *ReplicaStrategy) SelectDiskToAdd(coLocationDisks []*core.DiskInfo, filters ...filter.Filter) *core.DiskInfo {
+//
+// We could put disk type
+func (r *ReplicaStrategy) SelectDiskToAdd(extVersion uint32, coLocationDisks []*core.DiskInfo, extraFilters ...filter.Filter) *core.DiskInfo {
 
 	fs := []filter.Filter{
 		filter.NewDiskThresholdFilter(r.lowSpaceRatio),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
+		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 
-	if len(filters) > 0 {
-		fs = append(fs, filters...)
+	if len(extraFilters) > 0 {
+		fs = append(fs, extraFilters...)
 	}
 
 	return filter.NewCandidates(r.disks).
