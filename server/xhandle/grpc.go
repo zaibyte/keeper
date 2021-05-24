@@ -1,4 +1,4 @@
-package server
+package xhandle
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/keeper/server"
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
@@ -21,7 +22,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (s *Server) GetInfo(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.ResponseHeader, error) {
+func (s *server.Server) GetInfo(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.ResponseHeader, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -39,7 +40,7 @@ func (s *Server) GetInfo(_ctx context.Context, request *keeperpb.RequestHeader) 
 	}, nil
 }
 
-func (s *Server) GetLeader(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetLeaderResponse, error) {
+func (s *server.Server) GetLeader(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetLeaderResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -62,7 +63,7 @@ func (s *Server) GetLeader(_ctx context.Context, request *keeperpb.RequestHeader
 	}, nil
 }
 
-func (s *Server) GetMembers(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetMemberResponse, error) {
+func (s *server.Server) GetMembers(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetMemberResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -91,7 +92,7 @@ func (s *Server) GetMembers(ctx context.Context, request *keeperpb.RequestHeader
 	}, nil
 }
 
-func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.GetZBufResponse, error) {
+func (s *server.Server) GetZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.GetZBufResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -112,7 +113,7 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*k
 	}, nil
 }
 
-func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetAllZbufResponse, error) {
+func (s *server.Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetAllZbufResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -133,7 +134,7 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeade
 	}, nil
 }
 
-func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
+func (s *server.Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -157,7 +158,7 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 	return &keeperpb.ZBufHeartbeatResponse{}, nil
 }
 
-func (s *Server) RemoveZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.ResponseHeader, error) {
+func (s *server.Server) RemoveZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.ResponseHeader, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -177,7 +178,7 @@ func (s *Server) RemoveZBuf(ctx context.Context, request *keeperpb.ZbufRequest) 
 	}, nil
 }
 
-func (s *Server) AllocateDiskID(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.AllocateDiskIDResponse, error) {
+func (s *server.Server) AllocateDiskID(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.AllocateDiskIDResponse, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -193,7 +194,7 @@ func (s *Server) AllocateDiskID(ctx context.Context, header *keeperpb.RequestHea
 	return &keeperpb.AllocateDiskIDResponse{Header: s.header(), DiskId: id}, nil
 }
 
-func (s *Server) RemoveDisk(ctx context.Context, request *keeperpb.DiskRequest) (*keeperpb.ResponseHeader, error) {
+func (s *server.Server) RemoveDisk(ctx context.Context, request *keeperpb.DiskRequest) (*keeperpb.ResponseHeader, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -254,7 +255,7 @@ func (s *heartbeatServer) Send(m *keeperpb.ExtentHeartbeatResponse) error {
 	}
 }
 
-func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) error {
+func (s *server.Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) error {
 
 	server := &heartbeatServer{stream: stream}
 	c := s.cluster
@@ -292,7 +293,7 @@ func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) e
 	}
 }
 
-func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
+func (s *server.Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
 
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
@@ -313,7 +314,7 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 	}, nil
 }
 
-func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetGroupsResponse, error) {
+func (s *server.Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetGroupsResponse, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -333,7 +334,7 @@ func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHead
 	}, nil
 }
 
-func (s *Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWritableGroupRequest) (*keeperpb.GetWritableGroupResponse, error) {
+func (s *server.Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWritableGroupRequest) (*keeperpb.GetWritableGroupResponse, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -353,7 +354,7 @@ func (s *Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWri
 	}, nil
 }
 
-func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
+func (s *server.Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -367,7 +368,7 @@ func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRe
 	return s.header(), nil
 }
 
-func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetPutPolicyResponse, error) {
+func (s *server.Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetPutPolicyResponse, error) {
 	if s.IsClosed() {
 		return nil, orpc.ErrServiceClosed
 	}
@@ -397,7 +398,7 @@ func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHea
 	}, nil
 }
 
-func (s *Server) header() *keeperpb.ResponseHeader {
+func (s *server.Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
 		BoxId:     uint64(s.cfg.App.BoxID),
 		ClusterId: s.cluster.GetClusterID(),
@@ -406,7 +407,7 @@ func (s *Server) header() *keeperpb.ResponseHeader {
 
 // validReqWithClusterID checks if Server is running and boxID & clusterID are matched.
 // TODO: Call it in gRPC interceptor.
-func (s *Server) validReqWithClusterID(header *keeperpb.RequestHeader) error {
+func (s *server.Server) validReqWithClusterID(header *keeperpb.RequestHeader) error {
 	err := s.validateRequest(header)
 	if err != nil {
 		return err
@@ -420,7 +421,7 @@ func (s *Server) validReqWithClusterID(header *keeperpb.RequestHeader) error {
 // validReqWithClusterID checks if Server is running and boxID is matched.
 // Sometimes Client doesn't have the cluster id.
 // TODO: Call it in gRPC interceptor.
-func (s *Server) validateRequest(header *keeperpb.RequestHeader) error {
+func (s *server.Server) validateRequest(header *keeperpb.RequestHeader) error {
 	if s.IsClosed() {
 		return status.Errorf(codes.Unknown, "server not started")
 	}
@@ -431,14 +432,14 @@ func (s *Server) validateRequest(header *keeperpb.RequestHeader) error {
 	return nil
 }
 
-func (s *Server) errorHeader(err *keeperpb.Error) *keeperpb.ResponseHeader {
+func (s *server.Server) errorHeader(err *keeperpb.Error) *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
 		ClusterId: s.cluster.GetClusterID(),
 		Error:     err,
 	}
 }
 
-func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
+func (s *server.Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 	return s.errorHeader(&keeperpb.Error{
 		Code: uint32(orpc.ErrNotBootstrapped),
 		Msg:  "cluster is not bootstrapped",
@@ -468,7 +469,7 @@ const (
 )
 
 // registerGRPC creates *grpc.Server and register keeper server to grpc.
-func registerGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
+func registerGRPC(s *server.Server, gopts ...grpc.ServerOption) *grpc.Server {
 	var opts []grpc.ServerOption
 
 	opts = append(opts, grpc.MaxRecvMsgSize(maxRequestBytes+grpcOverheadBytes))

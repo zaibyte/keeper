@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"sync/atomic"
 
+	"g.tesamc.com/IT/keeper/server/xhandle"
+	"g.tesamc.com/IT/keeper/server/xheartbeat"
+
 	"github.com/VictoriaMetrics/metrics"
 	"github.com/julienschmidt/httprouter"
 
@@ -37,10 +40,10 @@ type Server struct {
 	delQ DelQueue
 
 	// For async extent heartbeat.
-	hbStreams *HeartbeatStreams
+	hbStreams *xheartbeat.HeartbeatStreams
 }
 
-func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
+func Create(ctx context.Context, cfg *config.Config, builders ...xhandle.HandlerBuilder) (s *Server, err error) {
 
 	err = cfg.Adjust()
 	if err != nil {
@@ -61,7 +64,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	})
 
 	if len(builders) != 0 {
-		err = registerHandler(ctx, s, builders...)
+		err = xhandle.registerHandler(ctx, s, builders...)
 		if err != nil {
 			return nil, err
 		}
@@ -69,7 +72,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 
 	grpclog.SetLoggerV2(xlog.GetGRPCLoggerV2()) // Using my own log.
 
-	gs := registerGRPC(s)
+	gs := xhandle.registerGRPC(s)
 	s.grpcSvr = gs
 
 	c, err := raft.NewRaftCluster(&cfg.Raft)
