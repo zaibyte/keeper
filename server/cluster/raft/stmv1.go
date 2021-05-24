@@ -7,11 +7,13 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/zaipkg/vdisk"
+	"g.tesamc.com/IT/zaipkg/zbufutil"
+
 	"g.tesamc.com/IT/zaipkg/extutil"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xerrors"
@@ -110,13 +112,44 @@ func (s *STMV1) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 
 	old, ok := s.Zbufs[id]
 	if ok {
-		core.UpdateZBuf(old, zbuf)
+		UpdateZBuf(old, zbuf)
 	}
 	zbuf.LastHeartbeat = tsc.UnixNano()
 
 	s.Zbufs[id] = zbuf
 
 	return sm.Result{Value: cluster.StmApplied}, nil
+}
+
+// UpdateZBuf updates old zbuf state & its disks' states by new one.
+// Call it before changing zbuf in statemachine, avoiding polluting zbuf meta,
+// because the inconsistency may happen between zbuf server & keeper's stm.
+// The final states will be updated in both of old & new one.
+//
+// UpdateZbuf will only updates the elements which new one has.
+// If doesn't have, elements in old one will be copied into new one.
+func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
+
+	(*zbufutil.SyncMeta)(old).SetState(newZ.GetState())
+	newZ.State = old.GetState()
+
+	for id, disk := range old.GetDisks() {
+		ndisk, ok := newZ.GetDisks()[id]
+		// Remain "disappeared" disk until we send to remove order to STM.
+		// It may caused by file system silent data corruption, we could find it by I/O soon or later.
+		if !ok {
+			newZ.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
+			continue
+		}
+
+		(*vdisk.SyncMeta)(disk).SetState(ndisk.GetState())
+		ndisk.State = disk.GetState()
+	}
+
+	// Other elements must be existed in new one.
+	if newZ.GetSupportedVersions() == nil {
+		copy(newZ.SupportedVersions, old.SupportedVersions)
+	}
 }
 
 func (s *STMV1) removeZbuf(exp *stmpb.Expression) (sm.Result, error) {
