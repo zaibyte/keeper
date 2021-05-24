@@ -7,6 +7,8 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/zaipkg/extutil"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/keeper/server/core"
@@ -329,7 +331,7 @@ func (s *STMV1) doPutExtents(exts []*metapb.Extent) {
 		extID := ext.GetId()
 
 		if old, ok := s.Extents[extID]; ok {
-			_, groupSealed, _ := core.UpdateExtentState(old, ext.State)
+			_, groupSealed, _ := (*extutil.SyncExt)(old).SetState(ext.State)
 			ext.State = old.GetState()
 			ext.PreferDisk = old.GetPreferDisk() // There maybe no preferDisk from heartbeat.
 			s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
