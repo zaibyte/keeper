@@ -49,5 +49,5 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 	return filter.NewCandidates(r.disks).
 		FilterTarget(fs...).
 		Sort(filter.DiskScoreComparer()).
-		PickLast()
+		PickLast() // Score higher, the better.
 }
