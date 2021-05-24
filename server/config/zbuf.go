@@ -23,26 +23,11 @@ type BufferConfig struct {
 	// If disk's left space is small than it, no new extent will be created on it.
 	// TODO supports various extent config, in present, it's just ext.v1's default size.
 	MinDiskSpace typeutil.ByteSize `toml:"min_disk_space"`
-
-	//
-	//      high space stage         transition stage           low space stage
-	//   |--------------------|-----------------------------|-------------------------|
-	//   ^                    ^                             ^                         ^
-	//   0       HighSpaceRatio * capacity       LowSpaceRatio * capacity          capacity
-	//
-	// LowSpaceRatio is the lowest usage ratio of disk which regraded as low space.
-	// When in low space, disk space score increases to very large and varies inversely with available size.
-	LowSpaceRatio float64 `toml:"low-space-ratio"`
-	// HighSpaceRatio is the highest usage ratio of disk which regraded as high space.
-	// High space means there is a lot of spare capacity, and disk space score varies directly with used size.
-	HighSpaceRatio float64 `toml:"high-space-ratio"`
 }
 
 const (
-	defaultMinWritable    = 24
-	defaultMinDiskSpace   = (256 + 1) * 1024 * 1024 * 1024 // 256GiB + 1GiB
-	defaultLowSpaceRatio  = 0.8
-	defaultHighSpaceRatio = 0.7
+	defaultMinWritable  = 24
+	defaultMinDiskSpace = (256 + 1) * 1024 * 1024 * 1024 // 256GiB + 1GiB
 )
 
 // TODO add more checking
@@ -72,9 +57,6 @@ func (c *BufferConfig) adjust() {
 	}
 
 	config.Adjust(&c.MinDiskSpace, defaultMinDiskSpace)
-
-	config.Adjust(&c.HighSpaceRatio, defaultHighSpaceRatio)
-	config.Adjust(&c.LowSpaceRatio, defaultLowSpaceRatio)
 }
 
 // Zai has three different isolation levels.
