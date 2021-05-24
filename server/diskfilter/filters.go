@@ -1,4 +1,4 @@
-package filter
+package diskfilter
 
 import (
 	"g.tesamc.com/IT/zaipkg/slice"

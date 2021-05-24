@@ -1,6 +1,6 @@
 // Package hbext provides methods of heartbeat stream for extent.
 
-package hbext
+package server
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
-	"g.tesamc.com/IT/keeper/server/core"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 )

@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	hbstream2 "g.tesamc.com/IT/keeper/server/scheduler/heartbeat/hbext"
-
 	"github.com/VictoriaMetrics/metrics"
 	"github.com/julienschmidt/httprouter"
 
@@ -39,7 +37,7 @@ type Server struct {
 	delQ DelQueue
 
 	// For async extent heartbeat.
-	hbStreams *hbstream2.HeartbeatStreams
+	hbStreams *HeartbeatStreams
 }
 
 func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
