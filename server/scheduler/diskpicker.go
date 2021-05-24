@@ -10,20 +10,16 @@ type DiskPicker struct {
 	disks           []*metapb.Disk
 	zbufs           []*metapb.ZBuf
 	minDiskSpace    uint64
-	highSpaceRatio  float64
-	lowSpaceRatio   float64
 	isolationLevels []string
 }
 
 // NewDiskPicker creates a new DiskPicker.
-func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, lowSpaceRatio, highSpaceRatio float64, isolationLevels []string) *DiskPicker {
+func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
 	return &DiskPicker{
 		disks:           disks,
 		zbufs:           zbufs,
 		minDiskSpace:    minDiskSpace,
-		highSpaceRatio:  highSpaceRatio,
-		lowSpaceRatio:   lowSpaceRatio,
 		isolationLevels: isolationLevels,
 	}
 }
@@ -52,6 +48,6 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 
 	return filter.NewCandidates(r.disks).
 		FilterTarget(fs...).
-		Sort(filter.DiskScoreComparer(r.highSpaceRatio, r.lowSpaceRatio)). // less score is better
-		PickFirst()
+		Sort(filter.DiskScoreComparer()).
+		PickLast()
 }

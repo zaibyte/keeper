@@ -64,6 +64,13 @@ func (c *DiskCandidates) PickFirst() *metapb.Disk {
 	return c.Disks[0]
 }
 
+func (c *DiskCandidates) PickLast() *metapb.Disk {
+	if len(c.Disks) == 0 {
+		return nil
+	}
+	return c.Disks[len(c.Disks)-1]
+}
+
 // RandomPick returns a random disk from the list.
 func (c *DiskCandidates) RandomPick() *metapb.Disk {
 	if len(c.Disks) == 0 {
