@@ -30,3 +30,9 @@ It's built upon logical concept: extent.
 Keeping reporting extents' states, avail capacities, clone jobs processes etc.
 
 We want to know the timely information of extents, the stream GRPC model is being used.
+
+## Thanks
+
+[TiKV/PD](https://github.com/tikv/pd) has shown their practice on heartbeat.
+
+What we should do is similar with theirs. It's not a bad idea that copying & pasting their logic. 

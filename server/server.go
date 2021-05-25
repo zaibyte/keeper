@@ -40,7 +40,7 @@ type Server struct {
 	delQ DelQueue
 
 	// For async extent heartbeat.
-	hbStreams *xheartbeat.HeartbeatStreams
+	hbStreams *xheartbeat.ExtStream
 }
 
 func Create(ctx context.Context, cfg *config.Config, builders ...xhandle.HandlerBuilder) (s *Server, err error) {
