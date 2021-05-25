@@ -22,9 +22,7 @@ type Cluster interface {
 	CMember
 
 	ZBufer
-	Grouper
 	Extenter
-	Disker
 }
 
 // CMember provides methods to access cluster members.
@@ -42,7 +40,7 @@ type CMember interface {
 	AddMember(ctx context.Context, nodeID uint64, addr string) error
 }
 
-// ZBufer provides methods to access ZBuf info in Cluster.
+// ZBufer provides methods to access ZBuf (include Disks which belong to a certain ZBuf) info in Cluster.
 type ZBufer interface {
 	// GetAllZBufs gets all *metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
@@ -54,6 +52,8 @@ type ZBufer interface {
 	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
 	// RemoveZBuf removes ZBuf instance.
 	RemoveZBuf(ctx context.Context, id uint32) error
+
+	Disker
 }
 
 // Grouper provides methods to access Group info in Cluster.
@@ -70,7 +70,7 @@ type Grouper interface {
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
 }
 
-// Extenter provides methods to access Extent info in Cluster.
+// Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
 type Extenter interface {
 	// GetExtent gets extents from Cluster, params' priority:
 	// 1. extID, if non-zero, searching extent by extID.
@@ -84,6 +84,10 @@ type Extenter interface {
 	// (the final extent_id will be chosen inside the STM).
 	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
 	RemoveExtent(ctx context.Context, exts *metapb.Extents) error
+	// // GetExtentLocation gets location of an extent.
+	// GetExtentLocation(ctx context.Context, extID uint32) (instanceID, diskID uint32, addrs []string, err error)
+
+	Grouper
 }
 
 // Disker provides methods to control disks.
