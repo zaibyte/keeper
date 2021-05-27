@@ -50,10 +50,18 @@ type ZBufer interface {
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
-	// RemoveZBuf removes ZBuf instance.
+	OfflineZBuf(ctx context.Context, id uint32) error
+	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id uint32) error
 
 	Disker
+}
+
+// Disker provides methods to control disks.
+type Disker interface {
+	OfflineDisk(ctx context.Context, diskID uint32) error
+	RemoveDisk(ctx context.Context, diskID uint32) error
+	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
 
 // Grouper provides methods to access Group info in Cluster.
@@ -88,10 +96,4 @@ type Extenter interface {
 	// GetExtentLocation(ctx context.Context, extID uint32) (instanceID, diskID uint32, addrs []string, err error)
 
 	Grouper
-}
-
-// Disker provides methods to control disks.
-type Disker interface {
-	RemoveDisk(ctx context.Context, instanceID, diskID uint32) error
-	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
