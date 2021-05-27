@@ -76,6 +76,11 @@ type Grouper interface {
 	// Any return could be ignored if error is not nil.
 	// If cnt is nil, return all writable groups.
 	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
+
+	// ListCollapse lists collapse groups.
+	ListCollapse(ctx context.Context) ([]uint32, error)
+	// RemoveCollapse removes collapse group by its id after manual fixing.
+	RemoveCollapse(ctx context.Context, id uint32) error
 }
 
 // Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
