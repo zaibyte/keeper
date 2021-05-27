@@ -23,6 +23,8 @@ type Cluster interface {
 
 	ZBufer
 	Extenter
+
+	Jober
 }
 
 // CMember provides methods to access cluster members.
@@ -50,7 +52,7 @@ type ZBufer interface {
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
-	OfflineZBuf(ctx context.Context, id uint32) error
+	OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id uint32) error
 
@@ -59,7 +61,7 @@ type ZBufer interface {
 
 // Disker provides methods to control disks.
 type Disker interface {
-	OfflineDisk(ctx context.Context, diskID uint32) error
+	OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error
 	RemoveDisk(ctx context.Context, diskID uint32) error
 	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
@@ -101,4 +103,10 @@ type Extenter interface {
 	// GetExtentLocation(ctx context.Context, extID uint32) (instanceID, diskID uint32, addrs []string, err error)
 
 	Grouper
+}
+
+type Jober interface {
+	// ListOffline lists offline jobs.
+	ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
+	// TODO I think offline job is enough for tracing.
 }
