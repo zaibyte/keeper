@@ -3,14 +3,18 @@ package cluster
 import (
 	"context"
 
+	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 // These codes are propose statemachine result value.
 const (
-	StmApplied        = 0
-	StmRejected       = 1 // STM rejects committed request because the version is not matched.
-	StmMethodNotFound = 2 // No such operation supported in state machine.
+	StmApplied  = 0
+	StmRejected = 1 // STM rejects committed request because the version is not matched.
+)
+
+var (
+	StmNotImplemented = uint64(orpc.ErrNotImplemented) // No such operation supported in state machine.
 )
 
 type Cluster interface {
@@ -27,7 +31,7 @@ type Cluster interface {
 	//	there is no chance that different keeper handles the same role's heartbeat at the same time when the interval of
 	//	each heartbeat is long enough. What's more, some status could not be changed back (e.g. broken disk could not be set
 	// 	to be healthy no matter what happened), no harmful changing will be made by heartbeat.
-	// 3. TODO checking all methods of cluster.
+	// 3. TODO checking all methods' behavior in STM.
 	GetVersion(ctx context.Context) (uint64, error)
 
 	CMember
