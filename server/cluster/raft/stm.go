@@ -60,12 +60,10 @@ const (
 	ScopeKeeper
 	ScopeZbuf
 	ScopeGroup
-	ScopeGroupID
 	ScopeDisk
 	ScopeDiskID
-	ScopeClone
-	ScopeCloneJobID
 	ScopeExtent
+	ScopeOffline
 )
 
 const (
@@ -317,7 +315,6 @@ const (
 	MethodExtentGet = iota
 	MethodExtentPut
 	MethodExtentAdd
-	MethodExtentRemove
 )
 
 func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
@@ -463,6 +460,10 @@ func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
 
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
+
+const (
+	MethodOfflineGet = iota
+)
 
 func (s *STM) Update(bytes []byte) (sm.Result, error) {
 

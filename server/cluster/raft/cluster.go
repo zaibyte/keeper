@@ -431,10 +431,6 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	return v.(*metapb.Group), nil
 }
 
-func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	panic("implement me")
-}
-
 func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
 
 	key := make([]byte, 12)
@@ -560,4 +556,22 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
+}
+
+func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	exp := &stmpb.Expression{
+		Scope:  ScopeOffline,
+		Method: MethodOfflineGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.OfflineJob), nil
 }
