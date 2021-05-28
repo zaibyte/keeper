@@ -333,6 +333,28 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
 	return err
 }
 
+func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return 0, err
+	}
+
+	exp := &stmpb.Expression{
+		Scope: ScopeDiskID,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return 0, err
+	}
+
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return 0, err
+	}
+	return uint32(ret.Value), err
+}
+
 func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
 	panic("implement me")
 }
@@ -415,28 +437,6 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	}
 
 	return v.(map[uint64]*metapb.Groups), nil
-}
-
-func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return 0, err
-	}
-
-	exp := &stmpb.Expression{
-		Scope: ScopeDiskID,
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return 0, err
-	}
-
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return 0, err
-	}
-	return uint32(ret.Value), err
 }
 
 func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
