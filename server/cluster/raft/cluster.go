@@ -355,22 +355,6 @@ func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 	return uint32(ret.Value), err
 }
 
-func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
-	panic("implement me")
-}
-
-func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
-	panic("implement me")
-}
-
-func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
-	panic("implement me")
-}
-
-func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	panic("implement me")
-}
-
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	exp := &stmpb.Expression{
 		Scope:  ScopeGroup,
@@ -412,6 +396,14 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	return v.(*metapb.Group), nil
 }
 
+func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
+	panic("implement me")
+}
+
+func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	panic("implement me")
+}
+
 func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
 	key := make([]byte, len(cnt)*(8+4))
 	i := 0
@@ -437,6 +429,49 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	}
 
 	return v.(map[uint64]*metapb.Groups), nil
+}
+
+func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Method: MethodGroupCollapse,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]uint32), nil
+}
+
+func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, id)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeGroup,
+		Action: MethodGroupCollapseRemove,
+		Key:    key,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
 }
 
 func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {

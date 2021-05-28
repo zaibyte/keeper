@@ -193,6 +193,8 @@ func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
 const (
 	MethodGroupGet = iota
 	MethodGroupWritable
+	MethodGroupCollapse
+	MethodGroupCollapseRemove
 )
 
 func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
