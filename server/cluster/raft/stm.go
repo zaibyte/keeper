@@ -109,6 +109,7 @@ func (s *STM) removeKeeper(exp *stmpb.Expression) (sm.Result, error) {
 const (
 	MethodZbufGet = iota
 	MethodZbufPut
+	MethodZbufOffline
 	MethodZbufRemove
 )
 

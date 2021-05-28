@@ -157,54 +157,6 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
 }
 
-func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error {
-	panic("implement me")
-}
-
-func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error {
-	panic("implement me")
-}
-
-func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key[:4], diskID)
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeDisk,
-		Method: MethodDiskRemove,
-		Key:    key,
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
-}
-
-func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
-	panic("implement me")
-}
-
-func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
-	panic("implement me")
-}
-
-func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
-	panic("implement me")
-}
-
-func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	panic("implement me")
-}
-
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 
 	exp := &stmpb.Expression{
@@ -277,6 +229,34 @@ func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) 
 	return v.(*metapb.ZBuf), nil
 }
 
+func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, id)
+
+	val := make([]byte, 4)
+	binary.LittleEndian.PutUint32(val, uint32(reason))
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeZbuf,
+		Method: MethodZbufOffline,
+		Key:    key,
+		Value:  val,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
+}
+
 func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
@@ -299,6 +279,50 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 
 	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
 	return err
+}
+
+func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error {
+	panic("implement me")
+}
+
+func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key[:4], diskID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeDisk,
+		Method: MethodDiskRemove,
+		Key:    key,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
+}
+
+func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
+	panic("implement me")
+}
+
+func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
+	panic("implement me")
+}
+
+func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
+	panic("implement me")
+}
+
+func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	panic("implement me")
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
