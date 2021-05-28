@@ -42,6 +42,89 @@ func (c *Cluster) Stop() {
 	c.nh.Stop()
 }
 
+func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
+
+	exp := &stmpb.Expression{
+		Scope: ScopeVersion,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return 0, err
+	}
+	return v.(uint64), nil
+}
+
+func (c *Cluster) GetClusterID() uint64 {
+	return c.ClusterID
+}
+
+func (c *Cluster) GetLeaderID() (uint64, bool, error) {
+
+	return c.nh.GetLeaderID(c.ClusterID)
+}
+
+func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeKeeper,
+		Method: MethodKeeperGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	kpMem := v.(map[uint64]string)
+
+	m, err := c.nh.SyncGetClusterMembership(ctx, c.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	ret := m.Nodes
+	if len(m.Removed) != 0 {
+		for id := range m.Removed {
+			delete(ret, id)
+		}
+	}
+
+	for id := range ret {
+		ret[id] = kpMem[id] // Using keeper member's address replacing raft member address.
+	}
+
+	return ret, nil
+}
+
+func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, nodeID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeKeeper,
+		Method: MethodKeeperAdd,
+		Key:    key,
+		Value:  []byte(addr),
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
 func (c *Cluster) AddNode(ctx context.Context, nodeID uint64, addr string) error {
 
 	return c.nh.SyncRequestAddNode(ctx, c.ClusterID, nodeID, addr, 0)
@@ -120,89 +203,6 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 
 func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
 	panic("implement me")
-}
-
-func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
-
-	exp := &stmpb.Expression{
-		Scope: ScopeVersion,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
-	if err != nil {
-		return 0, err
-	}
-	return v.(uint64), nil
-}
-
-func (c *Cluster) GetClusterID() uint64 {
-	return c.ClusterID
-}
-
-func (c *Cluster) GetLeaderID() (uint64, bool, error) {
-
-	return c.nh.GetLeaderID(c.ClusterID)
-}
-
-func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint64(key, nodeID)
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeKeeper,
-		Method: MethodKeeperAdd,
-		Key:    key,
-		Value:  []byte(addr),
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
-	return err
-}
-
-func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeKeeper,
-		Method: MethodKeeperGet,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	kpMem := v.(map[uint64]string)
-
-	m, err := c.nh.SyncGetClusterMembership(ctx, c.ClusterID)
-	if err != nil {
-		return nil, err
-	}
-	ret := m.Nodes
-	if len(m.Removed) != 0 {
-		for id := range m.Removed {
-			delete(ret, id)
-		}
-	}
-
-	for id := range ret {
-		ret[id] = kpMem[id] // Using keeper member's address replacing raft member address.
-	}
-
-	return ret, nil
 }
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {

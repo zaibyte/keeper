@@ -17,7 +17,16 @@ type Cluster interface {
 	Stop()
 
 	// GetVersion gets version of STM inside Cluster.
-	//
+	// Used for comparing STM version when the requests maybe conflict with other requests.
+	// We could regard the version is a optimistic lock.
+	// It seems that the lock impacts too much, but I think it's okay, because the conflict is rare for Keeper:
+	// 1. All keeper server won't keep cache of STM which means all data are read through raft read process.
+	//	The only chance of inconsistency happens is between the gap of reading and using.
+	// 2. Most of modifications are made by heartbeat. Each heartbeat will only be invoked by one role (extent, zbuf ...),
+	//	there is no chance that different keeper handles the same role's heartbeat at the same time when the interval of
+	//	each heartbeat is long enough. What's more, some status could not be changed back (e.g. broken disk could not be set
+	// 	to be healthy no matter what happened), no harmful changing will be made by heartbeat.
+	// 3. TODO checking all methods of cluster.
 	GetVersion(ctx context.Context) (uint64, error)
 
 	CMember
