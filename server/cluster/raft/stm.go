@@ -7,16 +7,14 @@ import (
 	"math"
 	"sort"
 
-	"g.tesamc.com/IT/zaipkg/vdisk"
-	"g.tesamc.com/IT/zaipkg/zbufutil"
-
-	"g.tesamc.com/IT/zaipkg/extutil"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
+	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zaipkg/xerrors"
+	"g.tesamc.com/IT/zaipkg/zbufutil"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
@@ -70,42 +68,30 @@ func (s *STM) Update(bytes []byte) (sm.Result, error) {
 		switch method {
 		case MethodKeeperAdd:
 		case MethodKeeperRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	case ScopeZbuf:
 		switch method {
 		case MethodZbufPut:
 		case MethodZbufOffline:
 		case MethodZbufRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	case ScopeGroup:
 		switch method {
 		case MethodGroupCollapseRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	case ScopeDisk:
 		switch method {
 		case MethodDiskRemove:
 		case MethodDiskOffline:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	case ScopeDiskID:
 		switch method {
 		case MethodDiskIDAllocate:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	case ScopeExtent:
 		switch method {
 		case MethodExtentPut:
 		case MethodExtentAdd:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
 		}
 	}
 
@@ -119,51 +105,35 @@ func (s *STM) Lookup(i interface{}) (interface{}, error) {
 	method := exp.GetMethod()
 
 	switch scope {
-	case
+	case ScopeVersion:
+		switch method {
+		case MethodVersionGet:
+		}
 	case ScopeKeeper:
 		switch method {
-		case MethodKeeperAdd:
-		case MethodKeeperRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
+		case MethodKeeperGet:
 		}
 	case ScopeZbuf:
 		switch method {
-		case MethodZbufPut:
-		case MethodZbufOffline:
-		case MethodZbufRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
+		case MethodZbufGet:
 		}
 	case ScopeGroup:
 		switch method {
-		case MethodGroupCollapseRemove:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
-		}
-	case ScopeDisk:
-		switch method {
-		case MethodDiskRemove:
-		case MethodDiskOffline:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
-		}
-	case ScopeDiskID:
-		switch method {
-		case MethodDiskIDAllocate:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
+		case MethodGroupGet:
+		case MethodGroupWritable:
+		case MethodGroupCollapse:
 		}
 	case ScopeExtent:
 		switch method {
-		case MethodExtentPut:
-		case MethodExtentAdd:
-		default:
-			return sm.Result{Value: cluster.StmNotImplemented}, nil
+		case MethodExtentGet:
+		}
+	case ScopeOffline:
+		switch method {
+		case MethodOfflineGet:
 		}
 	}
 
-	return sm.Result{Value: cluster.StmNotImplemented}, nil
+	return nil, nil
 }
 
 func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
