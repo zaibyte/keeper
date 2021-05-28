@@ -289,6 +289,7 @@ func (g groups) Swap(i, j int) {
 
 const (
 	MethodDiskRemove = iota
+	MethodDiskOffline
 )
 
 func (s *STM) removeDisk(exp *stmpb.Expression) (sm.Result, error) {

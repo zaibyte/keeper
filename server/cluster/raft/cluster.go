@@ -282,7 +282,31 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 }
 
 func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error {
-	panic("implement me")
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, diskID)
+
+	val := make([]byte, 4)
+	binary.LittleEndian.PutUint32(val, uint32(reason))
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeDisk,
+		Method: MethodDiskOffline,
+		Key:    key,
+		Value:  val,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
 }
 
 func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
