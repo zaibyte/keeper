@@ -42,7 +42,6 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 			Keepers:  make(map[uint64]string),
 			Zbufs:    make(map[uint32]*metapb.ZBuf),
 			Groups:   make(map[uint32]*metapb.Group),
-			Extents:  make(map[uint32]*metapb.Extent),
 			Clones:   make(map[uint64]uint32),
 			Offlines: make(map[uint64]*metapb.OfflineJob),
 
@@ -52,6 +51,81 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 			NextJobId:  1,
 		},
 	}
+}
+
+func (s *STM) Update(bytes []byte) (sm.Result, error) {
+
+	var ret sm.Result
+	exp := new(stmpb.Expression)
+	err := exp.Unmarshal(bytes)
+	if err != nil {
+		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
+	}
+
+	scope := exp.GetScope()
+	method := exp.GetMethod()
+
+	switch scope {
+	case ScopeKeeper:
+		switch method {
+		case MethodKeeperAdd:
+		case MethodKeeperRemove:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	case ScopeZbuf:
+		switch method {
+		case MethodZbufPut:
+		case MethodZbufOffline:
+		case MethodZbufRemove:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	case ScopeGroup:
+		switch method {
+		case MethodGroupCollapseRemove:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	case ScopeDisk:
+		switch method {
+		case MethodDiskRemove:
+		case MethodDiskOffline:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	case ScopeDiskID:
+		switch method {
+		case MethodDiskIDAllocate:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	case ScopeExtent:
+		switch method {
+		case MethodExtentPut:
+		case MethodExtentAdd:
+		default:
+			return sm.Result{Value: cluster.StmMethodNotFound}, nil
+		}
+	}
+
+	return sm.Result{Value: cluster.StmMethodNotFound}, nil
+}
+
+func (s *STM) Lookup(i interface{}) (interface{}, error) {
+	panic("implement me")
+}
+
+func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
+	panic("implement me")
+}
+
+func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
+	panic("implement me")
+}
+
+func (s *STM) Close() error {
+	return nil
 }
 
 // Scopes in stmpb.Expression.
@@ -421,7 +495,7 @@ func (s *STM) doAddExtents(exts []*metapb.Extent) {
 			group = &metapb.Group{
 				Version:    ext.GetVersion(),
 				Id:         groupID,
-				Exts:       make(map[uint32]bool),
+				Exts:       make(map[uint32]*metapb.Extent),
 				State:      metapb.GroupState_Group_ReadWrite,
 				PreferDisk: ext.GetPreferDisk(),
 				Avail:      ext.GetAvail(),
@@ -464,33 +538,5 @@ func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
 const (
 	MethodOfflineGet = iota
 )
-
-func (s *STM) Update(bytes []byte) (sm.Result, error) {
-
-	var ret sm.Result
-	exp := new(stmpb.Expression)
-	err := exp.Unmarshal(bytes)
-	if err != nil {
-		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
-	}
-
-	panic("implement me")
-}
-
-func (s *STM) Lookup(i interface{}) (interface{}, error) {
-	panic("implement me")
-}
-
-func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
-	panic("implement me")
-}
-
-func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
-	panic("implement me")
-}
-
-func (s *STM) Close() error {
-	return nil
-}
 
 // TODO stm binary order encoding/decoding
