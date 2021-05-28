@@ -82,6 +82,23 @@ type Disker interface {
 	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
 
+// Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
+type Extenter interface {
+	// GetExtent gets extents from Cluster, params' priority:
+	// 1. extID, if non-zero, searching extent by extID.
+	// 2. diskID, if non-zero, searching extents on this disk.
+	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
+	// 4. If extID, diskID, instanceID are all zero, return all extents.
+	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
+	// PutExtent puts new extents/new extents state into Cluster.
+	// exts could be in different groups.
+	// If it's new extents, version must be non-zero and the extente_id must be its group_id
+	// (the final extent_id will be chosen inside the STM).
+	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
+
+	Grouper
+}
+
 // Grouper provides methods to access Group info in Cluster.
 type Grouper interface {
 	// GetAllGroups gets all *metapb.Group in this box.
@@ -100,26 +117,6 @@ type Grouper interface {
 	ListCollapse(ctx context.Context) ([]uint32, error)
 	// RemoveCollapse removes collapse group by its id after manual fixing.
 	RemoveCollapse(ctx context.Context, id uint32) error
-}
-
-// Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
-type Extenter interface {
-	// GetExtent gets extents from Cluster, params' priority:
-	// 1. extID, if non-zero, searching extent by extID.
-	// 2. diskID, if non-zero, searching extents on this disk.
-	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
-	// 4. If extID, diskID, instanceID are all zero, return all extents.
-	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
-	// PutExtent puts new extents/new extents state into Cluster.
-	// exts could be in different groups.
-	// If it's new extents, version must be non-zero and the extente_id must be its group_id
-	// (the final extent_id will be chosen inside the STM).
-	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
-	RemoveExtent(ctx context.Context, exts *metapb.Extents) error
-	// // GetExtentLocation gets location of an extent.
-	// GetExtentLocation(ctx context.Context, extID uint32) (instanceID, diskID uint32, addrs []string, err error)
-
-	Grouper
 }
 
 type Jober interface {

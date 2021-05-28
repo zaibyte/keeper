@@ -27,6 +27,41 @@ type Cluster struct {
 
 var _ cluster.Cluster = new(Cluster) // Cluster should implement cluster.Cluster
 
+// NewRaftCluster creates a RaftCluster instance.
+func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
+
+	setLogger()
+
+	// raft config.
+	rc := rconfig.Config{
+		NodeID:                 cfg.RaftNode.NodeID,
+		ClusterID:              cfg.RaftNode.ClusterID,
+		CheckQuorum:            cfg.RaftNode.CheckQuorum,
+		ElectionRTT:            cfg.RaftNode.ElectionRTT,
+		HeartbeatRTT:           cfg.RaftNode.HeartbeatRTT,
+		SnapshotEntries:        cfg.RaftNode.SnapshotEntries,
+		CompactionOverhead:     cfg.RaftNode.CompactionOverhead,
+		MaxInMemLogSize:        cfg.RaftNode.MaxInMemLogSize,
+		DisableAutoCompactions: cfg.RaftNode.DisableAutoCompactions,
+	}
+
+	// nodehost config
+	nhc := rconfig.NodeHostConfig{
+		WALDir:         cfg.NodeHost.WALDir,
+		NodeHostDir:    cfg.NodeHost.NodeHostDir,
+		RTTMillisecond: cfg.NodeHost.RTTMillisecond,
+		RaftAddress:    cfg.NodeHost.RaftAddress,
+	}
+	// create a NodeHost instance. it is a facade interface allowing access to
+	// all functionalities provided by dragonboat.
+	nh, err := dragonboat.NewNodeHost(nhc)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Cluster{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+}
+
 func (c *Cluster) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
@@ -396,12 +431,65 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	return v.(*metapb.Group), nil
 }
 
-func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
+func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
 	panic("implement me")
 }
 
-func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	panic("implement me")
+func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
+
+	key := make([]byte, 12)
+	binary.LittleEndian.PutUint32(key[:4], instanceID)
+	binary.LittleEndian.PutUint32(key[4:8], diskID)
+	binary.LittleEndian.PutUint32(key[8:12], extID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeExtent,
+		Method: MethodExtentGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.Extent), nil
+}
+
+func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	value, err := exts.Marshal()
+	if err != nil {
+		return err
+	}
+
+	method := uint32(MethodExtentPut)
+	if version != 0 {
+		method = MethodExtentAdd
+	}
+
+	exp := &stmpb.Expression{
+		Scope:   ScopeExtent,
+		Method:  method,
+		Value:   value,
+		Version: version,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose extent async.
+	return err
 }
 
 func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
@@ -472,98 +560,4 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
-}
-
-func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
-
-	key := make([]byte, 12)
-	binary.LittleEndian.PutUint32(key[:4], instanceID)
-	binary.LittleEndian.PutUint32(key[4:8], diskID)
-	binary.LittleEndian.PutUint32(key[8:12], extID)
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeExtent,
-		Method: MethodExtentGet,
-		Key:    key,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	return v.([]*metapb.Extent), nil
-}
-
-func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	value, err := exts.Marshal()
-	if err != nil {
-		return err
-	}
-
-	method := uint32(MethodExtentPut)
-	if version != 0 {
-		method = MethodExtentAdd
-	}
-
-	exp := &stmpb.Expression{
-		Scope:   ScopeExtent,
-		Method:  method,
-		Value:   value,
-		Version: version,
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose extent async.
-	return err
-}
-
-var _rc cluster.Cluster = new(Cluster)
-
-// NewRaftCluster creates a RaftCluster instance.
-func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
-
-	setLogger()
-
-	// raft config.
-	rc := rconfig.Config{
-		NodeID:                 cfg.RaftNode.NodeID,
-		ClusterID:              cfg.RaftNode.ClusterID,
-		CheckQuorum:            cfg.RaftNode.CheckQuorum,
-		ElectionRTT:            cfg.RaftNode.ElectionRTT,
-		HeartbeatRTT:           cfg.RaftNode.HeartbeatRTT,
-		SnapshotEntries:        cfg.RaftNode.SnapshotEntries,
-		CompactionOverhead:     cfg.RaftNode.CompactionOverhead,
-		MaxInMemLogSize:        cfg.RaftNode.MaxInMemLogSize,
-		DisableAutoCompactions: cfg.RaftNode.DisableAutoCompactions,
-	}
-
-	// nodehost config
-	nhc := rconfig.NodeHostConfig{
-		WALDir:         cfg.NodeHost.WALDir,
-		NodeHostDir:    cfg.NodeHost.NodeHostDir,
-		RTTMillisecond: cfg.NodeHost.RTTMillisecond,
-		RaftAddress:    cfg.NodeHost.RaftAddress,
-	}
-	// create a NodeHost instance. it is a facade interface allowing access to
-	// all functionalities provided by dragonboat.
-	nh, err := dragonboat.NewNodeHost(nhc)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Cluster{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
