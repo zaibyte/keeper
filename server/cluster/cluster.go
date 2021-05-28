@@ -8,8 +8,9 @@ import (
 
 // These codes are propose statemachine result value.
 const (
-	StmApplied  = 0
-	StmRejected = 1 // STM rejects committed request because the version is not matched.
+	StmApplied        = 0
+	StmRejected       = 1 // STM rejects committed request because the version is not matched.
+	StmMethodNotFound = 2 // No such operation supported in state machine.
 )
 
 type Cluster interface {
