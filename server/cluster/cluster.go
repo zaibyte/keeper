@@ -17,6 +17,7 @@ type Cluster interface {
 	Stop()
 
 	// GetVersion gets version of STM inside Cluster.
+	//
 	GetVersion(ctx context.Context) (uint64, error)
 
 	CMember
@@ -36,10 +37,16 @@ type CMember interface {
 	// leader information is available.
 	GetLeaderID() (uint64, bool, error)
 
-	// GetMember gets Keeper's member node_id(in cluster) & address(keeper grpc, not cluster internal).
-	GetMember(ctx context.Context) (map[uint64]string, error)
-	// AddMember adds Keeper's member, it'll be invoked at keeper server starting.
-	AddMember(ctx context.Context, nodeID uint64, addr string) error
+	// GetKeepers gets Keeper's node_id(in cluster) & address(keeper grpc address, not cluster internal).
+	GetKeepers(ctx context.Context) (map[uint64]string, error)
+	// AddKeeper adds Keeper node, it'll be invoked at keeper server starting.
+	AddKeeper(ctx context.Context, nodeID uint64, addr string) error
+
+	// AddNode adds cluster node. After succeed, we could start the node's service.
+	AddNode(ctx context.Context, nodeID uint64, addr string) error
+	// RemoveNode removes node from cluster.
+	// After remove, the keeper which belongs to will be removed too.
+	RemoveNode(ctx context.Context, nodeID uint64) error
 }
 
 // ZBufer provides methods to access ZBuf (include Disks which belong to a certain ZBuf) info in Cluster.

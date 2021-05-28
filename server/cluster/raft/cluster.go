@@ -25,6 +25,79 @@ type Cluster struct {
 	nh  *dragonboat.NodeHost
 }
 
+var _ cluster.Cluster = new(Cluster) // Cluster should implement cluster.Cluster
+
+func (c *Cluster) Start() error {
+
+	initialMembers := c.cfg.Member.InitialMembers
+	nh := c.nh
+	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, NewSTM, c.rc); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (c *Cluster) Stop() {
+	c.nh.Stop()
+}
+
+func (c *Cluster) AddNode(ctx context.Context, nodeID uint64, addr string) error {
+	panic("implement me")
+}
+
+func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
+	panic("implement me")
+}
+
+func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error {
+	panic("implement me")
+}
+
+func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error {
+	panic("implement me")
+}
+
+func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key[:4], diskID)
+
+	exp := &stmpb.Expression{
+		Scope:  ScopeDisk,
+		Method: MethodDiskRemove,
+		Key:    key,
+	}
+
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
+	return err
+}
+
+func (c *Cluster) RemoveExtent(ctx context.Context, exts *metapb.Extents) error {
+	panic("implement me")
+}
+
+func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
+	panic("implement me")
+}
+
+func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
+	panic("implement me")
+}
+
+func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	panic("implement me")
+}
+
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 
 	exp := &stmpb.Expression{
@@ -47,7 +120,7 @@ func (c *Cluster) GetLeaderID() (uint64, bool, error) {
 	return c.nh.GetLeaderID(c.ClusterID)
 }
 
-func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) error {
+func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -72,7 +145,7 @@ func (c *Cluster) AddMember(ctx context.Context, nodeID uint64, addr string) err
 	return err
 }
 
-func (c *Cluster) GetMember(ctx context.Context) (map[uint64]string, error) {
+func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
 
 	exp := &stmpb.Expression{
 		Scope:  ScopeMember,
@@ -272,31 +345,6 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	return v.(map[uint64]*metapb.Groups), nil
 }
 
-func (c *Cluster) RemoveDisk(ctx context.Context, instanceID, diskID uint32) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint32(key[:4], instanceID)
-	binary.LittleEndian.PutUint32(key[4:8], diskID)
-
-	exp := &stmpb.Expression{
-		Scope:  ScopeDisk,
-		Method: MethodDiskRemove,
-		Key:    key,
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
-}
-
 func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
@@ -411,19 +459,4 @@ func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 	}
 
 	return &Cluster{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
-}
-
-func (c *Cluster) Start() error {
-
-	initialMembers := c.cfg.Member.InitialMembers
-	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, NewSTM, c.rc); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (c *Cluster) Stop() {
-	c.nh.Stop()
 }

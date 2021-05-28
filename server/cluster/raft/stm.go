@@ -25,24 +25,27 @@ import (
 	"github.com/templexxx/tsc"
 )
 
-// STMV1 implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
-type STMV1 struct {
-	// Protobuf has a hard limit of 2GB, enough for Keeper STMV1.
+// STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
+type STM struct {
+	// Protobuf has a hard limit of 2GB, enough for Keeper STM.
 	// Using protobuf helping to make snapshot easier :D
 	*stmpb.STM
 }
 
 func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
-	return &STMV1{
+
+	return &STM{
 		&stmpb.STM{
 			ClusterId: clusterID,
 			NodeId:    nodeID,
-			Members:   make(map[uint64]string),
-			Zbufs:     make(map[uint32]*metapb.ZBuf),
-			Groups:    make(map[uint32]*metapb.Group),
-			Extents:   make(map[uint32]*metapb.Extent),
-			Clones:    make(map[uint64]*metapb.CloneJob),
-			Offlines:  make(map[uint64]*metapb.OfflineJob),
+
+			Members:  make(map[uint64]string),
+			Zbufs:    make(map[uint32]*metapb.ZBuf),
+			Groups:   make(map[uint32]*metapb.Group),
+			Extents:  make(map[uint32]*metapb.Extent),
+			Clones:   make(map[uint64]uint32),
+			Offlines: make(map[uint64]*metapb.OfflineJob),
+
 			// All ids start from 1, for checking non-nil value easier.
 			Version:    1,
 			NextDiskId: 1,
@@ -69,7 +72,7 @@ const (
 	MethodVersionGet = iota
 )
 
-func (s *STMV1) getVersion(_exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getVersion(_exp *stmpb.Expression) (interface{}, error) {
 	return s.GetVersion(), nil
 }
 
@@ -78,7 +81,7 @@ const (
 	MethodMemberGet
 )
 
-func (s *STMV1) addMember(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) addMember(exp *stmpb.Expression) (sm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
 	addr := string(exp.GetValue())
 
@@ -86,7 +89,7 @@ func (s *STMV1) addMember(exp *stmpb.Expression) (sm.Result, error) {
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STMV1) getMember(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getMember(exp *stmpb.Expression) (interface{}, error) {
 
 	ret := make(map[uint64]string)
 	for id, addr := range s.Members {
@@ -101,7 +104,7 @@ const (
 	MethodZbufRemove
 )
 
-func (s *STMV1) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 	id := binary.LittleEndian.Uint32(exp.GetKey())
 	zbuf := new(metapb.ZBuf)
 	err := zbuf.Unmarshal(exp.GetValue())
@@ -152,7 +155,7 @@ func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 	}
 }
 
-func (s *STMV1) removeZbuf(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) removeZbuf(exp *stmpb.Expression) (sm.Result, error) {
 	id := binary.LittleEndian.Uint32(exp.GetKey())
 
 	delete(s.Zbufs, id)
@@ -160,7 +163,7 @@ func (s *STMV1) removeZbuf(exp *stmpb.Expression) (sm.Result, error) {
 }
 
 // getZbuf provides abilities of getting single/all zbufs.
-func (s *STMV1) getZbuf(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
 
 	var id uint32
 	if exp.GetKey() != nil {
@@ -183,7 +186,7 @@ const (
 	MethodGroupWritable
 )
 
-func (s *STMV1) getGroup(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
 	var id uint32
 	if exp.GetKey() != nil {
 		id = binary.LittleEndian.Uint32(exp.GetKey())
@@ -201,7 +204,7 @@ func (s *STMV1) getGroup(exp *stmpb.Expression) (interface{}, error) {
 }
 
 // genNextGroupID generates next avail group id.
-func (s *STMV1) genNextGroupID() (uint32, error) {
+func (s *STM) genNextGroupID() (uint32, error) {
 
 	var id uint32
 	for i := 1; i < math.MaxUint16; i++ {
@@ -214,7 +217,7 @@ func (s *STMV1) genNextGroupID() (uint32, error) {
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
 }
 
-func (s *STMV1) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 
 	cnt := make(map[uint64]uint32)
 
@@ -279,7 +282,7 @@ const (
 	MethodDiskRemove = iota
 )
 
-func (s *STMV1) removeDisk(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) removeDisk(exp *stmpb.Expression) (sm.Result, error) {
 	zbufID := binary.LittleEndian.Uint32(exp.GetKey()[:4])
 	diskID := binary.LittleEndian.Uint32(exp.GetKey()[4:8])
 
@@ -291,7 +294,7 @@ const (
 	MethodDiskIDAllocate = iota
 )
 
-func (s *STMV1) allocateDiskID(_exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) allocateDiskID(_exp *stmpb.Expression) (sm.Result, error) {
 	defer func() {
 		s.NextDiskId++
 	}()
@@ -305,7 +308,7 @@ const (
 	MethodExtentRemove
 )
 
-func (s *STMV1) getExtent(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 
 	key := exp.GetKey()
 	instanceID := binary.LittleEndian.Uint32(key[:4])
@@ -345,7 +348,7 @@ func (s *STMV1) getExtent(exp *stmpb.Expression) (interface{}, error) {
 }
 
 // putExtent updates existed extent.
-func (s *STMV1) putExtent(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
 	exts := new(metapb.Extents)
 	err := exts.Unmarshal(exp.GetValue())
 	if err != nil {
@@ -358,7 +361,7 @@ func (s *STMV1) putExtent(exp *stmpb.Expression) (sm.Result, error) {
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STMV1) doPutExtents(exts []*metapb.Extent) {
+func (s *STM) doPutExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
 		extID := ext.GetId()
@@ -380,7 +383,7 @@ func (s *STMV1) doPutExtents(exts []*metapb.Extent) {
 	}
 }
 
-func (s *STMV1) addExtents(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) addExtents(exp *stmpb.Expression) (sm.Result, error) {
 	if s.GetVersion() != exp.GetVersion() {
 		return sm.Result{Value: cluster.StmRejected}, nil
 	}
@@ -400,10 +403,10 @@ func (s *STMV1) addExtents(exp *stmpb.Expression) (sm.Result, error) {
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STMV1) doAddExtents(exts []*metapb.Extent) {
+func (s *STM) doAddExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
-		groupID := ext.GetId() // Extent waiting for adding should get its id inside STMV1.
+		groupID := ext.GetId() // Extent waiting for adding should get its id inside STM.
 		group, ok := s.Groups[groupID]
 		if !ok {
 			group = &metapb.Group{
@@ -432,7 +435,7 @@ func (s *STMV1) doAddExtents(exts []*metapb.Extent) {
 	}
 }
 
-func (s *STMV1) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
 
 	key := exp.GetKey()
 	ids := make([]uint32, len(key)/4)
@@ -449,7 +452,7 @@ func (s *STMV1) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STMV1) Update(bytes []byte) (sm.Result, error) {
+func (s *STM) Update(bytes []byte) (sm.Result, error) {
 
 	var ret sm.Result
 	exp := new(stmpb.Expression)
@@ -461,19 +464,19 @@ func (s *STMV1) Update(bytes []byte) (sm.Result, error) {
 	panic("implement me")
 }
 
-func (s *STMV1) Lookup(i interface{}) (interface{}, error) {
+func (s *STM) Lookup(i interface{}) (interface{}, error) {
 	panic("implement me")
 }
 
-func (s *STMV1) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
+func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
 	panic("implement me")
 }
 
-func (s *STMV1) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
+func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
 	panic("implement me")
 }
 
-func (s *STMV1) Close() error {
+func (s *STM) Close() error {
 	return nil
 }
 
