@@ -39,7 +39,7 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 			ClusterId: clusterID,
 			NodeId:    nodeID,
 
-			Members:  make(map[uint64]string),
+			Keepers:  make(map[uint64]string),
 			Zbufs:    make(map[uint32]*metapb.ZBuf),
 			Groups:   make(map[uint32]*metapb.Group),
 			Extents:  make(map[uint32]*metapb.Extent),
@@ -57,7 +57,7 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 // Scopes in stmpb.Expression.
 const (
 	ScopeVersion = iota
-	ScopeMember
+	ScopeKeeper
 	ScopeZbuf
 	ScopeGroup
 	ScopeGroupID
@@ -77,25 +77,33 @@ func (s *STM) getVersion(_exp *stmpb.Expression) (interface{}, error) {
 }
 
 const (
-	MethodMemberAdd = iota
-	MethodMemberGet
+	MethodKeeperAdd = iota
+	MethodKeeperGet
+	MethodKeeperRemove
 )
 
-func (s *STM) addMember(exp *stmpb.Expression) (sm.Result, error) {
+func (s *STM) addKeeper(exp *stmpb.Expression) (sm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
 	addr := string(exp.GetValue())
 
-	s.Members[nodeID] = addr
+	s.Keepers[nodeID] = addr
 	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STM) getMember(exp *stmpb.Expression) (interface{}, error) {
+func (s *STM) getKeeper(_exp *stmpb.Expression) (interface{}, error) {
 
 	ret := make(map[uint64]string)
-	for id, addr := range s.Members {
+	for id, addr := range s.Keepers {
 		ret[id] = addr
 	}
 	return ret, nil
+}
+
+func (s *STM) removeKeeper(exp *stmpb.Expression) (sm.Result, error) {
+
+	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
+	delete(s.Keepers, nodeID)
+	return sm.Result{Value: cluster.StmApplied}, nil
 }
 
 const (

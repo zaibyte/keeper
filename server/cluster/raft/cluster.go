@@ -43,11 +43,35 @@ func (c *Cluster) Stop() {
 }
 
 func (c *Cluster) AddNode(ctx context.Context, nodeID uint64, addr string) error {
-	panic("implement me")
+
+	return c.nh.SyncRequestAddNode(ctx, c.ClusterID, nodeID, addr, 0)
 }
 
 func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
-	panic("implement me")
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, nodeID)
+	exp := &stmpb.Expression{
+		Scope:  ScopeKeeper,
+		Method: MethodKeeperRemove,
+		Key:    key,
+	}
+	cmd, err := exp.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.Propose(session, cmd, 3*time.Second)
+	if err != nil {
+		return err
+	}
+
+	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
 }
 
 func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error {
@@ -130,8 +154,8 @@ func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) err
 	binary.LittleEndian.PutUint64(key, nodeID)
 
 	exp := &stmpb.Expression{
-		Scope:  ScopeMember,
-		Method: MethodMemberAdd,
+		Scope:  ScopeKeeper,
+		Method: MethodKeeperAdd,
 		Key:    key,
 		Value:  []byte(addr),
 	}
@@ -148,8 +172,8 @@ func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) err
 func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
 
 	exp := &stmpb.Expression{
-		Scope:  ScopeMember,
-		Method: MethodMemberGet,
+		Scope:  ScopeKeeper,
+		Method: MethodKeeperGet,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
