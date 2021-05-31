@@ -280,24 +280,24 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: cluster.StmApplied, Data: data}, nil
 }
 
-// UpdateZBuf updates old zbuf state & its disks' states by new one.
-// Call it before changing zbuf in statemachine, avoiding polluting zbuf meta,
-// because the inconsistency may happen between zbuf server & keeper's stm.
-// The final states will be updated in both of old & new one.
+// UpdateZBuf updates zbuf state & its disks' states by old states.
+// Call it before changing zbuf in state machine, avoiding polluting zbuf meta,
+// because the inconsistency may happen between zbuf server & keeper's stm,
+// we must check old states and fix the inconsistency in new one.
 //
-// UpdateZbuf will only updates the elements which new one has.STM.
+// UpdateZbuf will only updates the elements which new one has.
 // If doesn't have, elements in old one will be copied into new one.
-func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
+func UpdateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 
-	(*zbufutil.SyncMeta)(old).SetState(newZ.GetState())
-	newZ.State = old.GetState()
+	(*zbufutil.SyncMeta)(old).SetState(new.GetState())
+	new.State = old.GetState()
 
 	for id, disk := range old.GetDisks() {
-		ndisk, ok := newZ.GetDisks()[id]
+		ndisk, ok := new.GetDisks()[id]
 		// Remain "disappeared" disk until we send to remove order to ISTM.
 		// It may caused by file system silent data corruption, we could find it by I/O soon or later.
 		if !ok {
-			newZ.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
+			new.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
 			continue
 		}
 
@@ -306,8 +306,8 @@ func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 	}
 
 	// Other elements must be existed in new one.
-	if newZ.GetSupportedVersions() == nil {
-		copy(newZ.SupportedVersions, old.SupportedVersions)
+	if new.GetSupportedVersions() == nil {
+		copy(new.SupportedVersions, old.SupportedVersions)
 	}
 }
 
