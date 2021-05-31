@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"time"
 
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xraft"
@@ -206,10 +208,10 @@ func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 	return v.([]*metapb.ZBuf), nil
 }
 
-func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
+func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	key := make([]byte, 4)
@@ -217,7 +219,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
 
 	value, err := zBuf.Marshal()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	exp := &stmpb.Statement{
@@ -229,11 +231,19 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
 
 	cmd, err := exp.Marshal()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return nil, err
+	}
+	resp := new(keeperpb.ZBufStateResponse)
+	err = resp.Unmarshal(ret.Data)
+	if err != nil {
+		return nil, err
+	}
+	return resp, nil
 }
 
 func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {

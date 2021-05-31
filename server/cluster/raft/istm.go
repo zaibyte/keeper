@@ -223,6 +223,25 @@ const (
 	MethodZbufRemove
 )
 
+// getZbuf provides abilities of getting single/all zbufs.STM.
+func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
+
+	var id uint32
+	if sm.GetKey() != nil {
+		id = binary.LittleEndian.Uint32(sm.GetKey())
+	}
+	if id != 0 {
+		ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
+		return ret, nil
+	}
+
+	ret := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
+	for _, zb := range s.STM.Zbufs {
+		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
+	}
+	return ret, nil
+}
+
 func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	id := binary.LittleEndian.Uint32(sm.GetKey())
 	zbuf := new(metapb.ZBuf)
@@ -279,25 +298,6 @@ func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	delete(s.STM.Zbufs, id)
 	return stm.Result{Value: cluster.StmApplied}, nil
-}
-
-// getZbuf provides abilities of getting single/all zbufs.STM.
-func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
-
-	var id uint32
-	if sm.GetKey() != nil {
-		id = binary.LittleEndian.Uint32(sm.GetKey())
-	}
-	if id != 0 {
-		ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
-		return ret, nil
-	}
-
-	ret := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
-	for _, zb := range s.STM.Zbufs {
-		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
-	}
-	return ret, nil
 }
 
 const (

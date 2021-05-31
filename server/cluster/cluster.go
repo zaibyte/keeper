@@ -3,6 +3,8 @@ package cluster
 import (
 	"context"
 
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
@@ -68,11 +70,16 @@ type ZBufer interface {
 	// GetAllZBufs gets all *metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
 	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
-	// PutZBuf adds/updates *metapb.ZBuf.
-	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
+	// PutZBuf adds/updates *metapb.ZBuf.
+	// Return the newest states after putting.
+	//
+	// Get new states after being applied to state machine.
+	// State machine will check the consistence between heartbeat & origin one,
+	// so the final states should be got by getting from state machine again.
+	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
 	OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id uint32) error
