@@ -238,6 +238,15 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 	if err != nil {
 		return nil, err
 	}
+
+	if ret.Value != cluster.StmApplied {
+		return nil, orpc.ErrSTMRejected // Must not be ErrSTMNotImplemented.
+	}
+
+	if ret.Data == nil {
+		return nil, nil
+	}
+
 	resp := new(keeperpb.ZBufStateResponse)
 	err = resp.Unmarshal(ret.Data)
 	if err != nil {

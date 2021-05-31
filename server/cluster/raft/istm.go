@@ -8,6 +8,8 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
 	"g.tesamc.com/IT/zaipkg/xlog"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -247,8 +249,10 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	zbuf := new(metapb.ZBuf)
 	err := zbuf.Unmarshal(sm.GetValue())
 	if err != nil {
-		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+		err = xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid zbuf: %s", err.Error()))
+		xlog.Error(err.Error())
+		return stm.Result{Value: cluster.StmRejected}, nil
 	}
 
 	old, ok := s.STM.Zbufs[id]
@@ -259,7 +263,21 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	s.STM.Zbufs[id] = zbuf
 
-	return stm.Result{Value: cluster.StmApplied}, nil
+	states := new(keeperpb.ZBufStateResponse)
+	states.State = s.STM.Zbufs[id].GetState()
+	for _, disk := range s.STM.Zbufs[id].Disks {
+		states.DiskStates[disk.GetId()] = disk.GetState()
+	}
+
+	data, err := states.Marshal()
+	if err != nil {
+		err = xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("failed to marashal zbuf state response: %s", err.Error()))
+		xlog.Error(err.Error())
+		return stm.Result{Value: cluster.StmApplied}, nil
+	}
+
+	return stm.Result{Value: cluster.StmApplied, Data: data}, nil
 }
 
 // UpdateZBuf updates old zbuf state & its disks' states by new one.
