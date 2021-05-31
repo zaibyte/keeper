@@ -192,21 +192,21 @@ const (
 	MethodKeeperRemove
 )
 
-func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
-	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
-	addr := string(sm.GetValue())
-
-	s.STM.Keepers[nodeID] = addr
-	return stm.Result{Value: cluster.StmApplied}, nil
-}
-
-func (s *ISTM) getKeeper(_sm *stmpb.Statement) (interface{}, error) {
+func (s *ISTM) getKeepers(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make(map[uint64]string)
 	for id, addr := range s.STM.Keepers {
 		ret[id] = addr
 	}
 	return ret, nil
+}
+
+func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
+	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
+	addr := string(sm.GetValue())
+
+	s.STM.Keepers[nodeID] = addr
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
 func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {

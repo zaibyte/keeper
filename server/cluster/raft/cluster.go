@@ -79,7 +79,7 @@ func (c *Cluster) Stop() {
 
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope: ScopeVersion,
 	}
 
@@ -101,7 +101,7 @@ func (c *Cluster) GetLeaderID() (uint64, bool, error) {
 
 func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperGet,
 	}
@@ -121,18 +121,13 @@ func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ret := m.Nodes
 	if len(m.Removed) != 0 {
 		for id := range m.Removed {
-			delete(ret, id)
+			delete(kpMem, id)
 		}
 	}
 
-	for id := range ret {
-		ret[id] = kpMem[id] // Using keeper member's address replacing raft member address.
-	}
-
-	return ret, nil
+	return kpMem, nil
 }
 
 func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
@@ -144,7 +139,7 @@ func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) err
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperAdd,
 		Key:    key,
@@ -174,7 +169,7 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperRemove,
 		Key:    key,
@@ -194,7 +189,7 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufGet,
 	}
@@ -225,7 +220,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) error {
 		return err
 	}
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufPut,
 		Key:    key,
@@ -246,7 +241,7 @@ func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) 
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufGet,
 		Key:    key,
@@ -276,7 +271,7 @@ func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.Offl
 	val := make([]byte, 4)
 	binary.LittleEndian.PutUint32(val, uint32(reason))
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufOffline,
 		Key:    key,
@@ -301,7 +296,7 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufRemove,
 		Key:    key,
@@ -328,7 +323,7 @@ func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.
 	val := make([]byte, 4)
 	binary.LittleEndian.PutUint32(val, uint32(reason))
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeDisk,
 		Method: MethodDiskOffline,
 		Key:    key,
@@ -353,7 +348,7 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key[:4], diskID)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeDisk,
 		Method: MethodDiskRemove,
 		Key:    key,
@@ -374,7 +369,7 @@ func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 		return 0, err
 	}
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope: ScopeDiskID,
 	}
 
@@ -391,7 +386,7 @@ func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
 	}
@@ -413,7 +408,7 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
 		Key:    key,
@@ -438,7 +433,7 @@ func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint3
 	binary.LittleEndian.PutUint32(key[4:8], diskID)
 	binary.LittleEndian.PutUint32(key[8:12], extID)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeExtent,
 		Method: MethodExtentGet,
 		Key:    key,
@@ -472,7 +467,7 @@ func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version u
 		method = MethodExtentAdd
 	}
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:   ScopeExtent,
 		Method:  method,
 		Value:   value,
@@ -497,7 +492,7 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 		i++
 	}
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupWritable,
 		Key:    key,
@@ -517,7 +512,7 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 
 func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupCollapse,
 	}
@@ -543,7 +538,7 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Action: MethodGroupCollapseRemove,
 		Key:    key,
@@ -559,7 +554,7 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 }
 
 func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	exp := &stmpb.Expression{
+	exp := &stmpb.Statement{
 		Scope:  ScopeOffline,
 		Method: MethodOfflineGet,
 	}
