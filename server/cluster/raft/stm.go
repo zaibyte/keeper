@@ -7,6 +7,8 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/zaipkg/xlog"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/extutil"
@@ -137,7 +139,16 @@ func (s *STM) Lookup(i interface{}) (interface{}, error) {
 }
 
 func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
-	panic("implement me")
+
+	d, err := s.Marshal()
+	if err != nil {
+		xlog.Errorf("failed to save stm snapshot: stm marshal failed: %s", err.Error())
+		return err
+	}
+
+	_, err = writer.Write(d)
+
+	return err
 }
 
 func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
