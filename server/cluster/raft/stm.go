@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"io/ioutil"
 	"math"
 	"sort"
 
@@ -21,20 +22,20 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"github.com/gogo/protobuf/proto"
-	sm "github.com/lni/dragonboat/v3/statemachine"
+	stm "github.com/lni/dragonboat/v3/statemachine"
 	"github.com/templexxx/tsc"
 )
 
-// STM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
-type STM struct {
+// ISTM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
+type ISTM struct {
 	// Protobuf has a hard limit of 2GB, enough for Keeper STM.
 	// Using protobuf helping to make snapshot easier :D
-	*stmpb.STM
+	STM *stmpb.STM
 }
 
-func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
+func NewSTM(clusterID, nodeID uint64) stm.IStateMachine {
 
-	return &STM{
+	return &ISTM{
 		&stmpb.STM{
 			ClusterId: clusterID,
 			NodeId:    nodeID,
@@ -53,17 +54,17 @@ func NewSTM(clusterID, nodeID uint64) sm.IStateMachine {
 	}
 }
 
-func (s *STM) Update(bytes []byte) (sm.Result, error) {
+func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
-	var ret sm.Result
-	exp := new(stmpb.Expression)
-	err := exp.Unmarshal(bytes)
+	var ret stm.Result
+	sm := new(stmpb.Statement)
+	err := sm.Unmarshal(bytes)
 	if err != nil {
 		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
 	}
 
-	scope := exp.GetScope()
-	method := exp.GetMethod()
+	scope := sm.GetScope()
+	method := sm.GetMethod()
 
 	switch scope {
 	case ScopeKeeper:
@@ -97,14 +98,14 @@ func (s *STM) Update(bytes []byte) (sm.Result, error) {
 		}
 	}
 
-	return sm.Result{Value: cluster.StmNotImplemented}, nil
+	return stm.Result{Value: cluster.StmNotImplemented}, nil
 }
 
-func (s *STM) Lookup(i interface{}) (interface{}, error) {
-	exp := i.(stmpb.Expression)
+func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
+	sm := i.(stmpb.Statement)
 
-	scope := exp.GetScope()
-	method := exp.GetMethod()
+	scope := sm.GetScope()
+	method := sm.GetMethod()
 
 	switch scope {
 	case ScopeVersion:
@@ -138,9 +139,9 @@ func (s *STM) Lookup(i interface{}) (interface{}, error) {
 	return nil, nil
 }
 
-func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollection, i <-chan struct{}) error {
+func (s *ISTM) SaveSnapshot(writer io.Writer, collection stm.ISnapshotFileCollection, i <-chan struct{}) error {
 
-	d, err := s.Marshal()
+	d, err := s.STM.Marshal()
 	if err != nil {
 		xlog.Errorf("failed to save stm snapshot: stm marshal failed: %s", err.Error())
 		return err
@@ -151,15 +152,24 @@ func (s *STM) SaveSnapshot(writer io.Writer, collection sm.ISnapshotFileCollecti
 	return err
 }
 
-func (s *STM) RecoverFromSnapshot(reader io.Reader, files []sm.SnapshotFile, i <-chan struct{}) error {
-	panic("implement me")
+func (s *ISTM) RecoverFromSnapshot(reader io.Reader, files []stm.SnapshotFile, i <-chan struct{}) error {
+
+	data, err := ioutil.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+
+	v := binary.LittleEndian.Uint64(data)
+	s.STM.Count = v
+	return nil
+
 }
 
-func (s *STM) Close() error {
+func (s *ISTM) Close() error {
 	return nil
 }
 
-// Scopes in stmpb.Expression.
+// Scopes in stmpb.Statement.
 const (
 	ScopeVersion = iota
 	ScopeKeeper
@@ -175,8 +185,8 @@ const (
 	MethodVersionGet = iota
 )
 
-func (s *STM) getVersion(_exp *stmpb.Expression) (interface{}, error) {
-	return s.GetVersion(), nil
+func (s *ISTM) getVersion(_sm *stmpb.Statement) (interface{}, error) {
+	return s.STM.GetVersion(), nil
 }
 
 const (
@@ -185,28 +195,28 @@ const (
 	MethodKeeperRemove
 )
 
-func (s *STM) addKeeper(exp *stmpb.Expression) (sm.Result, error) {
-	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
-	addr := string(exp.GetValue())
+func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
+	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
+	addr := string(sm.GetValue())
 
-	s.Keepers[nodeID] = addr
-	return sm.Result{Value: cluster.StmApplied}, nil
+	s.STM.Keepers[nodeID] = addr
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STM) getKeeper(_exp *stmpb.Expression) (interface{}, error) {
+func (s *ISTM) getKeeper(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make(map[uint64]string)
-	for id, addr := range s.Keepers {
+	for id, addr := range s.STM.Keepers {
 		ret[id] = addr
 	}
 	return ret, nil
 }
 
-func (s *STM) removeKeeper(exp *stmpb.Expression) (sm.Result, error) {
+func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 
-	nodeID := binary.LittleEndian.Uint64(exp.GetKey())
-	delete(s.Keepers, nodeID)
-	return sm.Result{Value: cluster.StmApplied}, nil
+	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
+	delete(s.STM.Keepers, nodeID)
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
 const (
@@ -216,24 +226,24 @@ const (
 	MethodZbufRemove
 )
 
-func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
-	id := binary.LittleEndian.Uint32(exp.GetKey())
+func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
+	id := binary.LittleEndian.Uint32(sm.GetKey())
 	zbuf := new(metapb.ZBuf)
-	err := zbuf.Unmarshal(exp.GetValue())
+	err := zbuf.Unmarshal(sm.GetValue())
 	if err != nil {
-		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid zbuf: %s", err.Error()))
 	}
 
-	old, ok := s.Zbufs[id]
+	old, ok := s.STM.Zbufs[id]
 	if ok {
 		UpdateZBuf(old, zbuf)
 	}
 	zbuf.LastHeartbeat = tsc.UnixNano()
 
-	s.Zbufs[id] = zbuf
+	s.STM.Zbufs[id] = zbuf
 
-	return sm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
 // UpdateZBuf updates old zbuf state & its disks' states by new one.
@@ -241,7 +251,7 @@ func (s *STM) putZbuf(exp *stmpb.Expression) (sm.Result, error) {
 // because the inconsistency may happen between zbuf server & keeper's stm.
 // The final states will be updated in both of old & new one.
 //
-// UpdateZbuf will only updates the elements which new one has.
+// UpdateZbuf will only updates the elements which new one has.STM.
 // If doesn't have, elements in old one will be copied into new one.
 func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 
@@ -250,7 +260,7 @@ func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 
 	for id, disk := range old.GetDisks() {
 		ndisk, ok := newZ.GetDisks()[id]
-		// Remain "disappeared" disk until we send to remove order to STM.
+		// Remain "disappeared" disk until we send to remove order to ISTM.
 		// It may caused by file system silent data corruption, we could find it by I/O soon or later.
 		if !ok {
 			newZ.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
@@ -267,27 +277,27 @@ func UpdateZBuf(old *metapb.ZBuf, newZ *metapb.ZBuf) {
 	}
 }
 
-func (s *STM) removeZbuf(exp *stmpb.Expression) (sm.Result, error) {
-	id := binary.LittleEndian.Uint32(exp.GetKey())
+func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {
+	id := binary.LittleEndian.Uint32(sm.GetKey())
 
-	delete(s.Zbufs, id)
-	return sm.Result{Value: cluster.StmApplied}, nil
+	delete(s.STM.Zbufs, id)
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
-// getZbuf provides abilities of getting single/all zbufs.
-func (s *STM) getZbuf(exp *stmpb.Expression) (interface{}, error) {
+// getZbuf provides abilities of getting single/all zbufs.STM.
+func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
 
 	var id uint32
-	if exp.GetKey() != nil {
-		id = binary.LittleEndian.Uint32(exp.GetKey())
+	if sm.GetKey() != nil {
+		id = binary.LittleEndian.Uint32(sm.GetKey())
 	}
 	if id != 0 {
-		ret := proto.Clone(s.Zbufs[id]).(*metapb.ZBuf)
+		ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
 		return ret, nil
 	}
 
-	ret := make([]*metapb.ZBuf, 0, len(s.Zbufs))
-	for _, zb := range s.Zbufs {
+	ret := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
+	for _, zb := range s.STM.Zbufs {
 		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
 	}
 	return ret, nil
@@ -300,29 +310,29 @@ const (
 	MethodGroupCollapseRemove
 )
 
-func (s *STM) getGroup(exp *stmpb.Expression) (interface{}, error) {
+func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 	var id uint32
-	if exp.GetKey() != nil {
-		id = binary.LittleEndian.Uint32(exp.GetKey())
+	if sm.GetKey() != nil {
+		id = binary.LittleEndian.Uint32(sm.GetKey())
 	}
 	if id != 0 {
-		ret := proto.Clone(s.Groups[id]).(*metapb.Group)
+		ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
 		return ret, nil
 	}
 
-	ret := make([]*metapb.Group, 0, len(s.Zbufs))
-	for _, zb := range s.Groups {
+	ret := make([]*metapb.Group, 0, len(s.STM.Zbufs))
+	for _, zb := range s.STM.Groups {
 		ret = append(ret, proto.Clone(zb).(*metapb.Group))
 	}
 	return ret, nil
 }
 
 // genNextGroupID generates next avail group id.
-func (s *STM) genNextGroupID() (uint32, error) {
+func (s *ISTM) genNextGroupID() (uint32, error) {
 
 	var id uint32
 	for i := 1; i < math.MaxUint16; i++ {
-		if _, ok := s.Groups[uint32(i)]; ok {
+		if _, ok := s.STM.Groups[uint32(i)]; ok {
 			continue
 		}
 		id = uint32(i)
@@ -331,11 +341,11 @@ func (s *STM) genNextGroupID() (uint32, error) {
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
 }
 
-func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
+func (s *ISTM) getGroupWritable(sm *stmpb.Statement) (interface{}, error) {
 
 	cnt := make(map[uint64]uint32)
 
-	key := exp.GetKey()
+	key := sm.GetKey()
 	i := len(key) / 12
 
 	for j := 0; j < i; j++ {
@@ -350,7 +360,7 @@ func (s *STM) getGroupWritable(exp *stmpb.Expression) (interface{}, error) {
 		ret[k].Groups = make([]*metapb.Group, 0, c)
 	}
 
-	for _, g := range s.Groups {
+	for _, g := range s.STM.Groups {
 		if g.GetState() != metapb.GroupState_Group_ReadWrite {
 			continue
 		}
@@ -397,23 +407,23 @@ const (
 	MethodDiskOffline
 )
 
-func (s *STM) removeDisk(exp *stmpb.Expression) (sm.Result, error) {
-	zbufID := binary.LittleEndian.Uint32(exp.GetKey()[:4])
-	diskID := binary.LittleEndian.Uint32(exp.GetKey()[4:8])
+func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
+	zbufID := binary.LittleEndian.Uint32(sm.GetKey()[:4])
+	diskID := binary.LittleEndian.Uint32(sm.GetKey()[4:8])
 
-	delete(s.Zbufs[zbufID].GetDisks(), diskID)
-	return sm.Result{Value: cluster.StmApplied}, nil
+	delete(s.STM.Zbufs[zbufID].GetDisks(), diskID)
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
 const (
 	MethodDiskIDAllocate = iota
 )
 
-func (s *STM) allocateDiskID(_exp *stmpb.Expression) (sm.Result, error) {
+func (s *ISTM) allocateDiskID(_sm *stmpb.Statement) (stm.Result, error) {
 	defer func() {
-		s.NextDiskId++
+		s.STM.NextDiskId++
 	}()
-	return sm.Result{Value: uint64(s.NextDiskId)}, nil
+	return stm.Result{Value: uint64(s.STM.NextDiskId)}, nil
 }
 
 const (
@@ -422,21 +432,21 @@ const (
 	MethodExtentAdd
 )
 
-func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
+func (s *ISTM) getExtent(sm *stmpb.Statement) (interface{}, error) {
 
-	key := exp.GetKey()
+	key := sm.GetKey()
 	instanceID := binary.LittleEndian.Uint32(key[:4])
 	diskID := binary.LittleEndian.Uint32(key[4:8])
 	extID := binary.LittleEndian.Uint32(key[8:12])
 
 	if extID != 0 {
-		return []*metapb.Extent{proto.Clone(s.Extents[extID]).(*metapb.Extent)}, nil
+		return []*metapb.Extent{proto.Clone(s.STM.Extents[extID]).(*metapb.Extent)}, nil
 	}
 
 	var ret []*metapb.Extent
 	if diskID != 0 {
 		ret = make([]*metapb.Extent, 0, 64) // 256 is big enough for a disk.
-		for _, ext := range s.Extents {
+		for _, ext := range s.STM.Extents {
 			if ext.DiskId == diskID {
 				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
 			}
@@ -445,7 +455,7 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 	}
 	if instanceID != 0 {
 		ret = make([]*metapb.Extent, 0, 256) // 256 is big enough for a zbuf server.
-		for _, ext := range s.Extents {
+		for _, ext := range s.STM.Extents {
 			if ext.InstanceId == instanceID {
 				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
 			}
@@ -453,8 +463,8 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 		return ret, nil
 	}
 
-	ret = make([]*metapb.Extent, 0, 2048) // 2048 is a good start for all extents.
-	for _, ext := range s.Extents {
+	ret = make([]*metapb.Extent, 0, 2048) // 2048 is a good start for all extents.STM.
+	for _, ext := range s.STM.Extents {
 		ret = append(ret, proto.Clone(ext).(*metapb.Extent))
 	}
 
@@ -462,34 +472,34 @@ func (s *STM) getExtent(exp *stmpb.Expression) (interface{}, error) {
 }
 
 // putExtent updates existed extent.
-func (s *STM) putExtent(exp *stmpb.Expression) (sm.Result, error) {
+func (s *ISTM) putExtent(sm *stmpb.Statement) (stm.Result, error) {
 	exts := new(metapb.Extents)
-	err := exts.Unmarshal(exp.GetValue())
+	err := exts.Unmarshal(sm.GetValue())
 	if err != nil {
-		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid extent: %s", err.Error()))
 	}
 
 	s.doPutExtents(exts.GetExts())
 
-	return sm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STM) doPutExtents(exts []*metapb.Extent) {
+func (s *ISTM) doPutExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
 		extID := ext.GetId()
 
-		if old, ok := s.Extents[extID]; ok {
+		if old, ok := s.STM.Extents[extID]; ok {
 			_, groupSealed, _ := (*extutil.SyncExt)(old).SetState(ext.State)
 			ext.State = old.GetState()
 			ext.PreferDisk = old.GetPreferDisk() // There maybe no preferDisk from heartbeat.
-			s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
-			if ext.Avail < s.Groups[uint32(uid.GetGroupID(extID))].GetAvail() {
-				s.Groups[uint32(uid.GetGroupID(extID))].Avail = ext.Avail
+			s.STM.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
+			if ext.Avail < s.STM.Groups[uint32(uid.GetGroupID(extID))].GetAvail() {
+				s.STM.Groups[uint32(uid.GetGroupID(extID))].Avail = ext.Avail
 			}
 			if groupSealed {
-				s.Groups[uint32(uid.GetGroupID(extID))].State = metapb.GroupState_Group_Sealed
+				s.STM.Groups[uint32(uid.GetGroupID(extID))].State = metapb.GroupState_Group_Sealed
 			}
 		} else {
 			continue // Just ignore non-existed extent.
@@ -497,31 +507,31 @@ func (s *STM) doPutExtents(exts []*metapb.Extent) {
 	}
 }
 
-func (s *STM) addExtents(exp *stmpb.Expression) (sm.Result, error) {
-	if s.GetVersion() != exp.GetVersion() {
-		return sm.Result{Value: cluster.StmRejected}, nil
+func (s *ISTM) addExtents(sm *stmpb.Statement) (stm.Result, error) {
+	if s.STM.GetVersion() != sm.GetVersion() {
+		return stm.Result{Value: cluster.StmRejected}, nil
 	}
 	defer func() {
-		s.Version++
+		s.STM.Version++
 	}()
 
 	exts := new(metapb.Extents)
-	err := exts.Unmarshal(exp.GetValue())
+	err := exts.Unmarshal(sm.GetValue())
 	if err != nil {
-		return sm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
+		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid extent: %s", err.Error()))
 	}
 
 	s.doAddExtents(exts.GetExts())
 
-	return sm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
-func (s *STM) doAddExtents(exts []*metapb.Extent) {
+func (s *ISTM) doAddExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
 		groupID := ext.GetId() // Extent waiting for adding should get its id inside STM.
-		group, ok := s.Groups[groupID]
+		group, ok := s.STM.Groups[groupID]
 		if !ok {
 			group = &metapb.Group{
 				Version:    ext.GetVersion(),
@@ -544,26 +554,26 @@ func (s *STM) doAddExtents(exts []*metapb.Extent) {
 			}
 		}
 		ext.Id = extID
-		s.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
+		s.STM.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
 		group.Exts[extID] = true
 	}
 }
 
-func (s *STM) removeExtent(exp *stmpb.Expression) (sm.Result, error) {
+func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 
-	key := exp.GetKey()
+	key := sm.GetKey()
 	ids := make([]uint32, len(key)/4)
 	for i := range ids {
 		ids[i] = binary.LittleEndian.Uint32(key[i*4 : i*4+4])
 	}
 
 	for _, id := range ids {
-		delete(s.Extents, id)
+		delete(s.STM.Extents, id)
 		gid := uid.GetGroupID(id)
-		delete(s.Groups[uint32(gid)].Exts, id)
+		delete(s.STM.Groups[uint32(gid)].Exts, id)
 	}
 
-	return sm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: cluster.StmApplied}, nil
 }
 
 const (
