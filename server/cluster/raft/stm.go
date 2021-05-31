@@ -159,10 +159,7 @@ func (s *ISTM) RecoverFromSnapshot(reader io.Reader, files []stm.SnapshotFile, i
 		return err
 	}
 
-	v := binary.LittleEndian.Uint64(data)
-	s.STM.Count = v
-	return nil
-
+	return s.STM.Unmarshal(data)
 }
 
 func (s *ISTM) Close() error {
