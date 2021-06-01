@@ -72,13 +72,17 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	case ScopeKeeper:
 		switch method {
 		case MethodKeeperAdd:
+			return s.addKeeper(sm)
 		case MethodKeeperRemove:
+			return s.removeKeeper(sm)
 		}
 	case ScopeZbuf:
 		switch method {
 		case MethodZbufPut:
+			return s.putZbuf(sm)
 		case MethodZbufOffline:
 		case MethodZbufRemove:
+			return s.removeZbuf(sm)
 		}
 	case ScopeGroup:
 		switch method {
@@ -309,6 +313,10 @@ func UpdateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 	if new.GetSupportedVersions() == nil {
 		copy(new.SupportedVersions, old.SupportedVersions)
 	}
+}
+
+func (s *ISTM) offlineZbuf(sm *stmpb.Statement) (stm.Result, error) {
+
 }
 
 func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {

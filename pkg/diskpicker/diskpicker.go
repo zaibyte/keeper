@@ -1,7 +1,7 @@
-package server
+package diskpicker
 
 import (
-	filter2 "g.tesamc.com/IT/keeper/server/diskfilter"
+	"g.tesamc.com/IT/keeper/pkg/diskpicker/diskfilter"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -32,22 +32,22 @@ func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter2.Filter) *metapb.Disk {
+func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...diskfilter.Filter) *metapb.Disk {
 
-	fs := []filter2.Filter{
-		&filter2.DiskTypeFilter{Exp: diskType},
-		filter2.NewDiskThresholdFilter(r.minDiskSpace),
-		filter2.NewIsolationFilter(r.isolationLevels, coLocationDisks),
-		&filter2.DiskStateFilter{},
-		&filter2.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
+	fs := []diskfilter.Filter{
+		&diskfilter.DiskTypeFilter{Exp: diskType},
+		diskfilter.NewDiskThresholdFilter(r.minDiskSpace),
+		diskfilter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
+		&diskfilter.DiskStateFilter{},
+		&diskfilter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 
 	if len(extraFilters) > 0 {
 		fs = append(fs, extraFilters...)
 	}
 
-	return filter2.NewCandidates(r.disks).
+	return diskfilter.NewCandidates(r.disks).
 		FilterTarget(fs...).
-		Sort(filter2.DiskScoreComparer()).
+		Sort(diskfilter.DiskScoreComparer()).
 		PickLast() // Score higher, the better.
 }
