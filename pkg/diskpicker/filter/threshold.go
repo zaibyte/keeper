@@ -1,4 +1,4 @@
-package diskfilter
+package filter
 
 import (
 	"g.tesamc.com/IT/zaipkg/vdisk"
@@ -15,5 +15,5 @@ func NewDiskThresholdFilter(min uint64) Filter {
 }
 
 func (f *diskThresholdFilter) Target(disk *metapb.Disk) bool {
-	return !(*vdisk.SyncMeta)(disk).IsAvailForExt(f.minSpace)
+	return (*vdisk.SyncMeta)(disk).IsAvailForExt(f.minSpace)
 }

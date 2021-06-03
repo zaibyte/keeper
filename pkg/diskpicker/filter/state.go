@@ -1,4 +1,4 @@
-package diskfilter
+package filter
 
 import (
 	"g.tesamc.com/IT/zaipkg/vdisk"
@@ -36,7 +36,7 @@ func (f *DiskStateFilter) isFull(disk *metapb.Disk) bool {
 	return (*vdisk.SyncMeta)(disk).IsFull()
 }
 
-func (f *DiskStateFilter) anyConditionMatch(disk *metapb.Disk) bool {
+func (f *DiskStateFilter) isUnhealthy(disk *metapb.Disk) bool {
 	var funcs []conditionFunc
 
 	funcs = []conditionFunc{f.isTombstone, f.isBroken, f.isOffline, f.isFull}
@@ -52,7 +52,7 @@ func (f *DiskStateFilter) anyConditionMatch(disk *metapb.Disk) bool {
 // Target returns true when the disk can be selected as the schedule
 // target.
 func (f *DiskStateFilter) Target(disk *metapb.Disk) bool {
-	if f.anyConditionMatch(disk) {
+	if f.isUnhealthy(disk) {
 		return false
 	}
 	return true

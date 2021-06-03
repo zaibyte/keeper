@@ -1,11 +1,11 @@
-package diskfilter
+package filter
 
 import (
 	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
-// DiskComparer compares 2 disks. Often used for DiskCandidates to
+// DiskComparer compares 2 disks. Often used for Candidates to
 // sort candidate disks.
 type DiskComparer func(a, b *metapb.Disk) int
 

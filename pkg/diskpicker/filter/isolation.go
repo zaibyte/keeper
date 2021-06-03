@@ -1,4 +1,4 @@
-package diskfilter
+package filter
 
 import (
 	"g.tesamc.com/IT/zaipkg/vdisk"

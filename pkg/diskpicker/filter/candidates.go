@@ -1,4 +1,4 @@
-package diskfilter
+package filter
 
 import (
 	"math/rand"
@@ -7,31 +7,30 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
-// DiskCandidates wraps store list and provide utilities to select source or
-// target disk to schedule.
-type DiskCandidates struct {
+// Candidates wraps store list and provide utilities to select target disk to picker.
+type Candidates struct {
 	Disks []*metapb.Disk
 }
 
-// NewCandidates creates DiskCandidates with disk list.
-func NewCandidates(disks []*metapb.Disk) *DiskCandidates {
-	return &DiskCandidates{Disks: disks}
+// NewCandidates creates Candidates with disk list.
+func NewCandidates(disks []*metapb.Disk) *Candidates {
+	return &Candidates{Disks: disks}
 }
 
 // FilterTarget keeps disks that can pass all target filters.
-func (c *DiskCandidates) FilterTarget(filters ...Filter) *DiskCandidates {
+func (c *Candidates) FilterTarget(filters ...Filter) *Candidates {
 	c.Disks = SelectTargetDisks(c.Disks, filters)
 	return c
 }
 
 // Sort sorts disk list by given comparer in ascending order.
-func (c *DiskCandidates) Sort(less DiskComparer) *DiskCandidates {
+func (c *Candidates) Sort(less DiskComparer) *Candidates {
 	sort.Slice(c.Disks, func(i, j int) bool { return less(c.Disks[i], c.Disks[j]) < 0 })
 	return c
 }
 
 // Reverse reverses the candidate disk list.
-func (c *DiskCandidates) Reverse() *DiskCandidates {
+func (c *Candidates) Reverse() *Candidates {
 	for i := len(c.Disks)/2 - 1; i >= 0; i-- {
 		opp := len(c.Disks) - 1 - i
 		c.Disks[i], c.Disks[opp] = c.Disks[opp], c.Disks[i]
@@ -40,14 +39,14 @@ func (c *DiskCandidates) Reverse() *DiskCandidates {
 }
 
 // Shuffle reorders all candidates randomly.
-func (c *DiskCandidates) Shuffle() *DiskCandidates {
+func (c *Candidates) Shuffle() *Candidates {
 	rand.Shuffle(len(c.Disks), func(i, j int) { c.Disks[i], c.Disks[j] = c.Disks[j], c.Disks[i] })
 	return c
 }
 
 // Top keeps all disks that have the same priority with the first disk.
 // The disk list should be sorted before calling Top.
-func (c *DiskCandidates) Top(less DiskComparer) *DiskCandidates {
+func (c *Candidates) Top(less DiskComparer) *Candidates {
 	var i int
 	for i < len(c.Disks) && less(c.Disks[0], c.Disks[i]) == 0 {
 		i++
@@ -57,14 +56,15 @@ func (c *DiskCandidates) Top(less DiskComparer) *DiskCandidates {
 }
 
 // PickFirst returns the first disk in candidate list.
-func (c *DiskCandidates) PickFirst() *metapb.Disk {
+func (c *Candidates) PickFirst() *metapb.Disk {
 	if len(c.Disks) == 0 {
 		return nil
 	}
 	return c.Disks[0]
 }
 
-func (c *DiskCandidates) PickLast() *metapb.Disk {
+// PickLast returns last disk in candidate list.
+func (c *Candidates) PickLast() *metapb.Disk {
 	if len(c.Disks) == 0 {
 		return nil
 	}
@@ -72,7 +72,7 @@ func (c *DiskCandidates) PickLast() *metapb.Disk {
 }
 
 // RandomPick returns a random disk from the list.
-func (c *DiskCandidates) RandomPick() *metapb.Disk {
+func (c *Candidates) RandomPick() *metapb.Disk {
 	if len(c.Disks) == 0 {
 		return nil
 	}

@@ -1,4 +1,4 @@
-package diskfilter
+package filter
 
 import (
 	"fmt"
