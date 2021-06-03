@@ -101,7 +101,7 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 	c := &Client{
 		cfg:        cfg,
 		baseClient: base,
-		delRing:    randring.New(12),
+		delRing:    randring.New(18), // 2^18 * 8B = 2MB.
 	}
 
 	c.adjustConfig()

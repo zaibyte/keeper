@@ -8,6 +8,8 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/keeper/pkg/diskpicker"
+
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -35,10 +37,11 @@ type ISTM struct {
 	STM *stmpb.STM
 }
 
-func NewSTM(clusterID, nodeID uint64) stm.IStateMachine {
+// NewISTM creates stm.IStateMachine
+func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 	return &ISTM{
-		&stmpb.STM{
+		STM: &stmpb.STM{
 			ClusterId: clusterID,
 			NodeId:    nodeID,
 
@@ -49,9 +52,8 @@ func NewSTM(clusterID, nodeID uint64) stm.IStateMachine {
 			Offlines: make(map[uint64]*metapb.OfflineJob),
 
 			// All ids start from 1, for checking non-nil value easier.
-			Version:    1,
-			NextDiskId: 1,
-			NextJobId:  1,
+			Version:   1,
+			NextJobId: 1,
 		},
 	}
 }
@@ -179,7 +181,6 @@ const (
 	ScopeZbuf
 	ScopeGroup
 	ScopeDisk
-	ScopeDiskID
 	ScopeExtent
 	ScopeOffline
 )
@@ -309,8 +310,7 @@ func UpdateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 		ndisk.State = disk.GetState()
 	}
 
-	// Other elements must be existed in new one.
-	if new.GetSupportedVersions() == nil {
+	if new.GetSupportedVersions() == nil { // Just in case.
 		copy(new.SupportedVersions, old.SupportedVersions)
 	}
 }
@@ -324,6 +324,29 @@ func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	delete(s.STM.Zbufs, id)
 	return stm.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *ISTM) offlineDisk(sm *stmpb.Statement) (stm.Result, error) {
+
+}
+
+// 256GB extents in 8TB disk. A good start.
+const defaultMaxExtCntInDisk = 8 * 1024 / 256
+
+// doOffline creates extent clone job for offDisk.
+func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.ZBuf) {
+
+	offExts := make([]*metapb.Extent, 0, defaultMaxExtCntInDisk)
+
+	for _, group := range s.STM.Groups {
+		for _, ext := range group.Exts {
+			if ext.GetDiskId() == offDisk {
+				offExts = append(offExts, ext)
+			}
+		}
+	}
+
+	picker := diskpicker.New(disks, zbufs)
 }
 
 const (
@@ -441,13 +464,6 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 const (
 	MethodDiskIDAllocate = iota
 )
-
-func (s *ISTM) allocateDiskID(_sm *stmpb.Statement) (stm.Result, error) {
-	defer func() {
-		s.STM.NextDiskId++
-	}()
-	return stm.Result{Value: uint64(s.STM.NextDiskId)}, nil
-}
 
 const (
 	MethodExtentGet = iota
