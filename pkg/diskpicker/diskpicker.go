@@ -13,8 +13,8 @@ type DiskPicker struct {
 	isolationLevels []string
 }
 
-// NewDiskPicker creates a new DiskPicker.
-func NewDiskPicker(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
+// New creates a new DiskPicker.
+func New(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
 	return &DiskPicker{
 		disks:           disks,

@@ -5,11 +5,11 @@ import (
 )
 
 type excludedFilter struct {
-	targets map[uint32]struct{}
+	targets map[string]struct{}
 }
 
 // NewExcludedFilter creates a Filter that filters all specified disks.
-func NewExcludedFilter(targets map[uint32]struct{}) Filter {
+func NewExcludedFilter(targets map[string]struct{}) Filter {
 	return &excludedFilter{
 		targets: targets,
 	}
