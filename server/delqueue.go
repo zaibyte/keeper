@@ -7,14 +7,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/xlog"
-
-	"g.tesamc.com/IT/keeper/pkg/randring"
-	"g.tesamc.com/IT/zaipkg/uid"
-
 	"g.tesamc.com/IT/keeper/pkg/zbuf"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/zaipkg/randring"
+	"g.tesamc.com/IT/zaipkg/uid"
+	"g.tesamc.com/IT/zaipkg/xlog"
 )
 
 // DelQueue provides the ability to delete objects in async way.

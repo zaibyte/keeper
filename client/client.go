@@ -9,10 +9,9 @@ import (
 	"time"
 	"unsafe"
 
-	"g.tesamc.com/IT/keeper/pkg/randring"
-
 	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/randring"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xmath/xrand"
