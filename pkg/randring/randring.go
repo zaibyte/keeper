@@ -1,3 +1,5 @@
+// Package randring is a self-version of https://github.com/cloudfoundry/go-diodes/blob/master/many_to_one.go.
+
 package randring
 
 import (
@@ -8,7 +10,7 @@ import (
 
 const falseSharingRange = cpu.X86FalseSharingRange
 
-// U64Ring provides a ring buckets for multi-producer & one-consumer.
+// U64Ring provides a uint64 ring buckets for multi-producer & one-consumer.
 // For buffer deletion.
 type U64Ring struct {
 	mask       uint64
@@ -38,14 +40,17 @@ func New(n uint64) *U64Ring {
 		mask:    (1 << n) - 1,
 	}
 
+	// Start write index at the value before 0
+	// to allow the first write to use AddUint64
+	// and still have a beginning index of 0
 	r.writeIndex = ^r.writeIndex
 	return r
 }
 
 // Push puts the data in ring in the next bucket no matter what in it.
-func (r *U64Ring) Push(oid uint64) {
+func (r *U64Ring) Push(v uint64) {
 	idx := atomic.AddUint64(&r.writeIndex, 1) & r.mask
-	atomic.SwapUint64(&r.buckets[idx], oid)
+	atomic.SwapUint64(&r.buckets[idx], v)
 }
 
 // TryPop tries to pop data from the next bucket,
