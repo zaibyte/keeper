@@ -59,7 +59,6 @@ func TestIsolationFilter_Target(t *testing.T) {
 		},
 			true},
 		{settings.IsolationInstance, &metapb.Disk{
-
 			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 			InstanceId: insIDs[1],
 		},

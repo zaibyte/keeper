@@ -52,13 +52,16 @@ type CMember interface {
 	// on local node's knowledge. The returned boolean value indicates whether the
 	// leader information is available.
 	GetLeaderID() (uint64, bool, error)
+	// GetNodeID gets raft NodeID.
+	GetNodeID() uint64
 
-	// GetKeepers gets Keeper's node_id(in cluster) & address(keeper grpc address, not cluster internal).
-	GetKeepers(ctx context.Context) (map[uint64]string, error)
+	// GetKeepers gets Keeper's node_id(in cluster) & address(keeper grpc address, not raft cluster).
+	GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error)
 	// AddKeeper adds Keeper node, it'll be invoked at keeper server starting.
 	AddKeeper(ctx context.Context, nodeID uint64, addr string) error
 
 	// AddNode adds cluster node. After succeed, we could start the node's service.
+	// It's used for adding new node into raft cluster.
 	AddNode(ctx context.Context, nodeID uint64, addr string) error
 	// RemoveNode removes node from cluster.
 	// After remove, the keeper which belongs to will be removed too.
