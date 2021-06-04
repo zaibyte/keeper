@@ -59,15 +59,6 @@ func (c *BufferConfig) adjust() {
 	config.Adjust(&c.MinDiskSpace, defaultMinDiskSpace)
 }
 
-// Zai has three different isolation levels.
-const (
-	IsolationInstance = "instance"
-	IsolationDisk     = "disk"
-	IsolationNone     = "none"
-)
-
-var ValidIsolationLevels = []string{IsolationInstance, IsolationDisk, IsolationNone}
-
 // ReplicationConfig is the replication configuration.
 type ReplicationConfig struct {
 	// Replicas is the number of replicas for each extent.
@@ -83,19 +74,13 @@ type ReplicationConfig struct {
 	IsolationLevels []string
 }
 
-const (
-	defaultReplicas = 2 // In Tesamc, we will start at 2 replicas first for saving overhead.
-)
-
-var defaultIsolationLevel = IsolationInstance
-
 func (c *ReplicationConfig) adjust() {
-	config.Adjust(c.Replicas, defaultReplicas)
+	config.Adjust(c.Replicas, settings.DefaultReplicas)
 
 	if !isValidIsolation(c.IsolationLevel) {
-		c.IsolationLevel = defaultIsolationLevel
+		c.IsolationLevel = settings.DefaultIsolationLevel
 	}
-	config.Adjust(&c.IsolationLevel, defaultIsolationLevel)
+	config.Adjust(&c.IsolationLevel, settings.DefaultIsolationLevel)
 
 	c.IsolationLevels = MakeIsolationLevels(c.IsolationLevel)
 
@@ -104,17 +89,23 @@ func (c *ReplicationConfig) adjust() {
 
 func MakeIsolationLevels(level string) []string {
 	switch level {
-	case IsolationDisk:
-		return []string{IsolationDisk, IsolationInstance}
-	case IsolationInstance:
-		return []string{IsolationInstance}
-	default:
+	case settings.IsolationNone:
 		return []string{}
+	case settings.IsolationDisk:
+		return []string{settings.IsolationDisk, settings.IsolationInstance, settings.IsolationRack, settings.IsolationIDC}
+	case settings.IsolationInstance:
+		return []string{settings.IsolationInstance, settings.IsolationRack, settings.IsolationIDC}
+	case settings.IsolationRack:
+		return []string{settings.IsolationRack, settings.IsolationIDC}
+	case settings.IsolationIDC:
+		return []string{settings.IsolationIDC}
+	default:
+		panic(fmt.Sprintf("illegal isolation level: %s", level))
 	}
 }
 
 func isValidIsolation(ll string) bool {
-	for _, l := range ValidIsolationLevels {
+	for _, l := range settings.ValidIsolationLevels {
 		if ll == l {
 			return true
 		}
