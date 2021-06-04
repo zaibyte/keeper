@@ -338,7 +338,7 @@ func (s *ISTM) offlineDisk(sm *stmpb.Statement) (stm.Result, error) {
 const defaultMaxExtCntInDisk = 8 * 1024 / 256
 
 // doOffline creates extent clone job for offDisk.
-func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.ZBuf) {
+func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.ZBuf, params *stmpb.OfflineParams) {
 
 	offExts := make([]*metapb.Extent, 0, defaultMaxExtCntInDisk)
 
@@ -350,7 +350,7 @@ func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.Z
 		}
 	}
 
-	picker := diskpicker.New(disks, zbufs)
+	picker := diskpicker.New(disks, zbufs, params.MinDiskSpace, params.IsolationLevels)
 }
 
 const (
