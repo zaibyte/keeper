@@ -254,7 +254,7 @@ func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
 }
 
 func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
-	id := binary.LittleEndian.Uint32(sm.GetKey())
+	id := string(sm.GetKey())
 	zbuf := new(metapb.ZBuf)
 	err := zbuf.Unmarshal(sm.GetValue())
 	if err != nil {

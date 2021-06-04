@@ -289,16 +289,19 @@ func (c *Cluster) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) 
 	return v.(*metapb.ZBuf), nil
 }
 
-func (c *Cluster) OfflineZBuf(ctx context.Context, id string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
+func (c *Cluster) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) error {
+
+	val, err := params.Marshal()
+	if err != nil {
+		return err
+	}
+
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
 	key := []byte(id)
-
-	val := make([]byte, 4)
-	binary.LittleEndian.PutUint32(val, uint32(reason))
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
@@ -339,16 +342,19 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id string) error {
 	return err
 }
 
-func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
+func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, params *stmpb.OfflineParams) error {
+
+	val, err := params.Marshal()
+	if err != nil {
+		return err
+	}
+
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
 	key := []byte(diskID)
-
-	val := make([]byte, 4)
-	binary.LittleEndian.PutUint32(val, uint32(reason))
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeDisk,

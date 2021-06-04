@@ -3,6 +3,8 @@ package cluster
 import (
 	"context"
 
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
+
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
 	"g.tesamc.com/IT/zaipkg/orpc"
@@ -84,7 +86,7 @@ type ZBufer interface {
 	// State machine will check the consistence between heartbeat & origin one,
 	// so the final states should be got by getting from state machine again.
 	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
-	OfflineZBuf(ctx context.Context, id string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
+	OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id string) error
 
@@ -93,7 +95,7 @@ type ZBufer interface {
 
 // Disker provides methods to control disks.
 type Disker interface {
-	OfflineDisk(ctx context.Context, diskID string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
+	OfflineDisk(ctx context.Context, diskID string, params *stmpb.OfflineParams) error
 	RemoveDisk(ctx context.Context, diskID string) error
 }
 
