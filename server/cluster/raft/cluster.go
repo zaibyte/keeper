@@ -5,6 +5,9 @@ import (
 	"encoding/binary"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/uid"
+	"g.tesamc.com/IT/zaipkg/xstrconv"
+
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
 	"g.tesamc.com/IT/keeper/server/cluster"
@@ -224,8 +227,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 		return nil, err
 	}
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, zBuf.GetId())
+	key := []byte(zBuf.GetId())
 
 	value, err := zBuf.Marshal()
 	if err != nil {
@@ -265,10 +267,9 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 	return resp, nil
 }
 
-func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) {
+func (c *Cluster) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, id)
+	key := []byte(id)
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
@@ -288,14 +289,13 @@ func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) 
 	return v.(*metapb.ZBuf), nil
 }
 
-func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
+func (c *Cluster) OfflineZBuf(ctx context.Context, id string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, id)
+	key := []byte(id)
 
 	val := make([]byte, 4)
 	binary.LittleEndian.PutUint32(val, uint32(reason))
@@ -316,14 +316,13 @@ func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.Offl
 	return err
 }
 
-func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
+func (c *Cluster) RemoveZBuf(ctx context.Context, id string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, id)
+	key := []byte(id)
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeZbuf,
@@ -340,14 +339,13 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	return err
 }
 
-func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
+func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, diskID)
+	key := []byte(diskID)
 
 	val := make([]byte, 4)
 	binary.LittleEndian.PutUint32(val, uint32(reason))
@@ -368,14 +366,13 @@ func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.
 	return err
 }
 
-func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
+func (c *Cluster) RemoveDisk(ctx context.Context, diskID string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
 	}
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key[:4], diskID)
+	key := []byte(diskID)
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeDisk,
@@ -433,12 +430,12 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	return v.(*metapb.Group), nil
 }
 
-func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error) {
+func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
 
-	key := make([]byte, 12)
-	binary.LittleEndian.PutUint32(key[:4], instanceID)
-	binary.LittleEndian.PutUint32(key[4:8], diskID)
-	binary.LittleEndian.PutUint32(key[8:12], extID)
+	key := make([]byte, uid.InstanceIDLen+uid.DiskIDLen+4)
+	copy(key[:uid.InstanceIDLen], xstrconv.ToBytes(instanceID))
+	copy(key[uid.InstanceIDLen:uid.InstanceIDLen+uid.DiskIDLen], xstrconv.ToBytes(diskID))
+	binary.LittleEndian.PutUint32(key[uid.InstanceIDLen+uid.DiskIDLen:], extID)
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeExtent,
@@ -458,7 +455,7 @@ func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID, extID uint3
 	return v.([]*metapb.Extent), nil
 }
 
-func (c *Cluster) PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error {
+func (c *Cluster) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err

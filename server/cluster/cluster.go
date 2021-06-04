@@ -86,7 +86,7 @@ type ZBufer interface {
 	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
 	OfflineZBuf(ctx context.Context, id string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
-	RemoveZBuf(ctx context.Context, id uint32) error
+	RemoveZBuf(ctx context.Context, id string) error
 
 	Disker
 }
