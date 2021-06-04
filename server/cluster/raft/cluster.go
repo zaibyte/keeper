@@ -96,12 +96,16 @@ func (c *Cluster) GetClusterID() uint64 {
 	return c.ClusterID
 }
 
+func (c *Cluster) GetNodeID() uint64 {
+	return c.NodeID
+}
+
 func (c *Cluster) GetLeaderID() (uint64, bool, error) {
 
 	return c.nh.GetLeaderID(c.ClusterID)
 }
 
-func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
+func (c *Cluster) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
 	exp := &stmpb.Statement{
 		Scope:  ScopeKeeper,
@@ -129,7 +133,13 @@ func (c *Cluster) GetKeepers(ctx context.Context) (map[uint64]string, error) {
 		}
 	}
 
-	return kpMem, nil
+	leader, leaderAvail, _ := c.GetLeaderID()
+
+	return &keeperpb.GetMemberResponse{
+		Members:     kpMem,
+		Leader:      leader,
+		LeaderAvail: leaderAvail,
+	}, nil
 }
 
 func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
