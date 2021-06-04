@@ -56,6 +56,7 @@ type CMember interface {
 	GetNodeID() uint64
 
 	// GetKeepers gets Keeper's node_id(in cluster) & address(keeper grpc address, not raft cluster).
+	// The header in *keeperpb.GetMemberResponse is nil (fill it by invoker).
 	GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error)
 	// AddKeeper adds Keeper node, it'll be invoked at keeper server starting.
 	AddKeeper(ctx context.Context, nodeID uint64, addr string) error
@@ -75,7 +76,7 @@ type ZBufer interface {
 	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
-	GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error)
+	GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error)
 	// PutZBuf adds/updates *metapb.ZBuf.
 	// Return the newest states after putting.
 	//
@@ -83,7 +84,7 @@ type ZBufer interface {
 	// State machine will check the consistence between heartbeat & origin one,
 	// so the final states should be got by getting from state machine again.
 	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
-	OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
+	OfflineZBuf(ctx context.Context, id string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id uint32) error
 
@@ -92,8 +93,8 @@ type ZBufer interface {
 
 // Disker provides methods to control disks.
 type Disker interface {
-	OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
-	RemoveDisk(ctx context.Context, diskID uint32) error
+	OfflineDisk(ctx context.Context, diskID string, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
+	RemoveDisk(ctx context.Context, diskID string) error
 }
 
 // Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
@@ -103,12 +104,12 @@ type Extenter interface {
 	// 2. diskID, if non-zero, searching extents on this disk.
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
 	// 4. If extID, diskID, instanceID are all zero, return all extents.
-	GetExtent(ctx context.Context, instanceID, diskID, extID uint32) ([]*metapb.Extent, error)
-	// PutExtent puts new extents/new extents state into Cluster.
+	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
+	// PutExtents puts new extents/new extents state into Cluster.
 	// exts could be in different groups.
 	// If it's new extents, version must be non-zero and the extente_id must be its group_id
 	// (the final extent_id will be chosen inside the STM).
-	PutExtent(ctx context.Context, exts *metapb.Extents, version uint64) error
+	PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error
 
 	Grouper
 }
