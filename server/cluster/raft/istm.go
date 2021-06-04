@@ -85,6 +85,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		case MethodZbufPut:
 			return s.putZbuf(sm)
 		case MethodZbufOffline:
+			return s.offlineZbuf(sm)
 		case MethodZbufRemove:
 			return s.removeZbuf(sm)
 		}
