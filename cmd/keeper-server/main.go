@@ -10,8 +10,8 @@ import (
 
 	"g.tesamc.com/IT/zaipkg/xruntime"
 
+	scfg "g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/server"
-	scfg "g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/xerrors"

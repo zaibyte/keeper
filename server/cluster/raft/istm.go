@@ -14,8 +14,8 @@ import (
 
 	"g.tesamc.com/IT/zaipkg/xlog"
 
+	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/server/cluster"
-	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"

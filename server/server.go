@@ -16,9 +16,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/grpclog"
 
+	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/keeper/server/cluster/raft"
-	"g.tesamc.com/IT/keeper/server/config"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 

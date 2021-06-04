@@ -7,7 +7,7 @@ import (
 
 type isolationFilter struct {
 	isolationLabels []string
-	constraintSet   [][]uint32
+	constraintSet   [][]string
 }
 
 // NewIsolationFilter creates a filter that filters out disks with isolationLevel
@@ -23,12 +23,12 @@ func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
 
 	f := &isolationFilter{
 		isolationLabels: levels,
-		constraintSet:   make([][]uint32, 0),
+		constraintSet:   make([][]string, 0),
 	}
 
 	// Collect all constraints for given isolationLabels
 	for _, disk := range disks {
-		constraintList := make([]uint32, 0)
+		constraintList := make([]string, 0)
 		for _, l := range levels {
 			constraintList = append(constraintList, (*vdisk.SyncMeta)(disk).GetIsolationValue(l))
 		}

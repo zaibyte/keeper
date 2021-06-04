@@ -8,6 +8,7 @@ require (
 	github.com/VictoriaMetrics/metrics v1.12.3
 	github.com/cockroachdb/errors v1.8.1 // indirect
 	github.com/gogo/protobuf v1.3.2
+	github.com/google/uuid v1.2.0
 	github.com/julienschmidt/httprouter v1.2.0
 	github.com/kr/pretty v0.2.1 // indirect
 	github.com/kr/text v0.2.0 // indirect
@@ -15,7 +16,6 @@ require (
 	github.com/pingcap/errors v0.11.4
 	github.com/soheilhy/cmux v0.1.5
 	github.com/stretchr/testify v1.6.1
-	github.com/templexxx/cpu v0.0.8-0.20210423085042-1c810926b5dd
 	github.com/templexxx/tsc v0.0.3
 	golang.org/x/exp v0.0.0-20201210212021-a20c86df00b4 // indirect
 	google.golang.org/grpc v1.29.1

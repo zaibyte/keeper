@@ -6,6 +6,7 @@ import (
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -18,11 +19,11 @@ func TestExtVersionFilter_Target(t *testing.T) {
 
 	f.ZBufs = make([]*metapb.ZBuf, 1)
 	f.ZBufs[0] = new(metapb.ZBuf)
-	f.ZBufs[0].Id = 1
+	f.ZBufs[0].Id = uuid.NewString()
 
 	cases := []struct {
 		version []uint32
-		ok      bool
+		exp     bool
 	}{
 		{
 			[]uint32{uint32(settings.ExtV1 - 1)},
@@ -38,11 +39,11 @@ func TestExtVersionFilter_Target(t *testing.T) {
 		},
 	}
 
-	disk := &metapb.Disk{InstanceId: 1}
+	disk := &metapb.Disk{InstanceId: f.ZBufs[0].Id}
 
 	for _, c := range cases {
 		f.ZBufs[0].SupportedVersions = c.version
 
-		assert.Equal(t, c.ok, f.Target(disk))
+		assert.Equal(t, c.exp, f.Target(disk))
 	}
 }

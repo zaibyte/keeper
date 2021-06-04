@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"g.tesamc.com/IT/keeper/server/config"
+	"g.tesamc.com/IT/keeper/pkg/config"
+	"g.tesamc.com/IT/zaipkg/config/settings"
+	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"github.com/stretchr/testify/assert"
@@ -12,19 +14,24 @@ import (
 
 func TestIsolationFilter_Target(t *testing.T) {
 
+	insIDs := make([]string, 3)
+	for i := range insIDs {
+		insIDs[i] = uid.GenRandInstanceID()
+	}
+
 	disks := []*metapb.Disk{
 
 		&metapb.Disk{
-			Id:         0,
-			InstanceId: 0,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+			InstanceId: insIDs[0],
 		},
 		&metapb.Disk{
-			Id:         1,
-			InstanceId: 0,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxy",
+			InstanceId: insIDs[0],
 		},
 		&metapb.Disk{
-			Id:         2,
-			InstanceId: 1,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxz",
+			InstanceId: insIDs[1],
 		},
 	}
 
@@ -33,34 +40,34 @@ func TestIsolationFilter_Target(t *testing.T) {
 		di  *metapb.Disk
 		exp bool
 	}{
-		{config.IsolationInstance, &metapb.Disk{
+		{settings.IsolationInstance, &metapb.Disk{
 
-			Id:         3,
-			InstanceId: 2,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxz",
+			InstanceId: insIDs[2],
 		},
 			true},
-		{config.IsolationInstance, &metapb.Disk{
+		{settings.IsolationInstance, &metapb.Disk{
 
-			Id:         2,
-			InstanceId: 2,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxy",
+			InstanceId: insIDs[2],
 		},
 			true},
-		{config.IsolationDisk, &metapb.Disk{
+		{settings.IsolationDisk, &metapb.Disk{
 
-			Id:         3,
-			InstanceId: 1,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxi",
+			InstanceId: insIDs[1],
 		},
 			true},
-		{config.IsolationInstance, &metapb.Disk{
+		{settings.IsolationInstance, &metapb.Disk{
 
-			Id:         1,
-			InstanceId: 1,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+			InstanceId: insIDs[1],
 		},
 			false},
-		{config.IsolationNone, &metapb.Disk{
+		{settings.IsolationNone, &metapb.Disk{
 
-			Id:         1,
-			InstanceId: 0,
+			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+			InstanceId: insIDs[0],
 		},
 			true},
 	}

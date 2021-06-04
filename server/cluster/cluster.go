@@ -80,7 +80,7 @@ type ZBufer interface {
 	// State machine will check the consistence between heartbeat & origin one,
 	// so the final states should be got by getting from state machine again.
 	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
-	OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error
+	OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
 	// RemoveZBuf removes ZBuf instance (Only in tombstone state could be removed).
 	RemoveZBuf(ctx context.Context, id uint32) error
 
@@ -89,9 +89,8 @@ type ZBufer interface {
 
 // Disker provides methods to control disks.
 type Disker interface {
-	OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error
+	OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error
 	RemoveDisk(ctx context.Context, diskID uint32) error
-	AllocateDiskID(ctx context.Context) (diskID uint32, err error)
 }
 
 // Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.

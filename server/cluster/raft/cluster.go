@@ -32,7 +32,7 @@ var _ cluster.Cluster = new(Cluster) // Cluster should implement cluster.Cluster
 // NewRaftCluster creates a RaftCluster instance.
 func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 
-	setLogger()
+	setLogger() // Using zaipkg/xlog.
 
 	// raft config.
 	rc := rconfig.Config{
@@ -68,7 +68,7 @@ func (c *Cluster) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
 	nh := c.nh
-	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, NewSTM, c.rc); err != nil {
+	if err := nh.StartCluster(initialMembers, c.cfg.Member.Join, NewISTM, c.rc); err != nil {
 		return err
 	}
 
@@ -278,7 +278,7 @@ func (c *Cluster) GetZBuf(ctx context.Context, id uint32) (*metapb.ZBuf, error) 
 	return v.(*metapb.ZBuf), nil
 }
 
-func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason) error {
+func (c *Cluster) OfflineZBuf(ctx context.Context, id uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -330,7 +330,7 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id uint32) error {
 	return err
 }
 
-func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason) error {
+func (c *Cluster) OfflineDisk(ctx context.Context, diskID uint32, reason metapb.OfflineReason, minDiskSpace uint64, isolationLevels []string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -380,28 +380,6 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID uint32) error {
 
 	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
 	return err
-}
-
-func (c *Cluster) AllocateDiskID(ctx context.Context) (diskID uint32, err error) {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return 0, err
-	}
-
-	exp := &stmpb.Statement{
-		Scope: ScopeDiskID,
-	}
-
-	cmd, err := exp.Marshal()
-	if err != nil {
-		return 0, err
-	}
-
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return 0, err
-	}
-	return uint32(ret.Value), err
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
