@@ -46,7 +46,7 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			NodeId:    nodeID,
 
 			Keepers:  make(map[uint64]string),
-			Zbufs:    make(map[uint32]*metapb.ZBuf),
+			Zbufs:    make(map[string]*metapb.ZBuf),
 			Groups:   make(map[uint32]*metapb.Group),
 			Clones:   make(map[uint64]uint32),
 			Offlines: make(map[uint64]*metapb.OfflineJob),
@@ -54,6 +54,8 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			// All ids start from 1, for checking non-nil value easier.
 			Version:   1,
 			NextJobId: 1,
+
+			Collapse: make([]uint32, 0, 16), // 16 is a good beginning, it's rare that collapse groups reaches the capacity.
 		},
 	}
 }
@@ -89,20 +91,21 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	case ScopeGroup:
 		switch method {
 		case MethodGroupCollapseRemove:
+			return s.removeCollapse(sm)
 		}
 	case ScopeDisk:
 		switch method {
 		case MethodDiskRemove:
+			return s.removeDisk(sm)
 		case MethodDiskOffline:
-		}
-	case ScopeDiskID:
-		switch method {
-		case MethodDiskIDAllocate:
+			return s.offlineDisk(sm)
 		}
 	case ScopeExtent:
 		switch method {
 		case MethodExtentPut:
+			return s.putExtent(sm)
 		case MethodExtentAdd:
+			return s.addExtents(sm)
 		}
 	}
 
@@ -467,8 +470,8 @@ const (
 
 const (
 	MethodExtentGet = iota
-	MethodExtentPut
-	MethodExtentAdd
+	MethodExtentPut // Update existed extents.
+	MethodExtentAdd // Adding new extents.
 )
 
 func (s *ISTM) getExtent(sm *stmpb.Statement) (interface{}, error) {
@@ -611,6 +614,11 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 		gid := uid.GetGroupID(id)
 		delete(s.STM.Groups[uint32(gid)].Exts, id)
 	}
+
+	return stm.Result{Value: cluster.StmApplied}, nil
+}
+
+func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 
 	return stm.Result{Value: cluster.StmApplied}, nil
 }
