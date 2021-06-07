@@ -1,22 +1,20 @@
-package xhandle
+package server
 
 import (
 	"context"
 	"errors"
 	"path"
 
-	"g.tesamc.com/IT/keeper/server"
-
 	"github.com/julienschmidt/httprouter"
 )
 
 // Handler is a helper to export methods to handle API/RPC requests.
 type Handler struct {
-	s *server.Server
+	s *Server
 }
 
 // HandlerBuilder builds a server HTTP handler.
-type HandlerBuilder func(context.Context, *server.Server) (httprouter.Handle, ServiceGroup, error)
+type HandlerBuilder func(context.Context, *Server) (httprouter.Handle, ServiceGroup, error)
 
 // ServiceGroup used to register the service.
 type ServiceGroup struct {
@@ -38,7 +36,7 @@ var (
 	ErrInvalidAPI = errors.New("invalid api")
 )
 
-func registerHandler(ctx context.Context, svr *server.Server, builders ...HandlerBuilder) error {
+func registerHandler(ctx context.Context, svr *Server, builders ...HandlerBuilder) error {
 
 	hsvr := svr.httpSvr
 

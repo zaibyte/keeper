@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	"g.tesamc.com/IT/keeper/server/xhandle"
 	"g.tesamc.com/IT/keeper/server/xheartbeat"
 
 	"github.com/VictoriaMetrics/metrics"
@@ -43,7 +42,7 @@ type Server struct {
 	hbStreams *xheartbeat.ExtStream
 }
 
-func Create(ctx context.Context, cfg *config.Config, builders ...xhandle.HandlerBuilder) (s *Server, err error) {
+func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
 
 	err = cfg.Adjust()
 	if err != nil {
