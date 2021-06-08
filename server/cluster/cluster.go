@@ -101,6 +101,13 @@ type Disker interface {
 
 // Extenter provides methods to access Extent (include Group which is a set of Extent) info in Cluster.
 type Extenter interface {
+	// PutExtParams puts extent creating params.
+	// Each version will only have one set of params, and cannot be changed in the whole lifecycle in the same box.
+	// Return non-nil error when:
+	// 1. Reject propose.
+	// 2. Params existed but not as same as old one.
+	PutExtParams(ctx context.Context, version uint32, params *stmpb.ExtParams) error
+
 	// GetExtent gets extents from Cluster, params' priority:
 	// 1. extID, if non-zero, searching extent by extID.
 	// 2. diskID, if non-zero, searching extents on this disk.
