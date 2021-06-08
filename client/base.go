@@ -41,6 +41,7 @@ type baseClient struct {
 	cancel context.CancelFunc
 
 	gRPCDialOptions []grpc.DialOption
+	gRPCCallOptions []grpc.CallOption
 	timeout         time.Duration
 	maxRetryTimes   int
 }
@@ -60,6 +61,12 @@ func WithGRPCDialOptions(opts ...grpc.DialOption) ClientOption {
 	}
 }
 
+func WithGRPCCallOption(opts ...grpc.CallOption) ClientOption {
+	return func(c *baseClient) {
+		c.gRPCCallOptions = append(c.gRPCCallOptions, opts...)
+	}
+}
+
 // WithCustomTimeoutOption configures the client with timeout option.
 func WithCustomTimeoutOption(timeout time.Duration) ClientOption {
 	return func(c *baseClient) {
@@ -76,6 +83,7 @@ func WithMaxErrorRetry(count int) ClientOption {
 
 // newBaseClient returns a new baseClient.
 func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []string, opts ...ClientOption) (*baseClient, error) {
+
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
 		boxID:         boxID,
@@ -87,6 +95,9 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []
 		timeout:       defaultTimeout,
 		maxRetryTimes: maxInitClusterRetries,
 	}
+
+	WithGRPCCallOption(grpc.UseCompressor("gzip"))(c)
+
 	for _, opt := range opts {
 		opt(c)
 	}
@@ -213,7 +224,8 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 	if err != nil {
 		return nil, err
 	}
-	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx, &keeperpb.RequestHeader{BoxId: c.boxID, SenderId: uint64(c.instanceID)})
+	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx,
+		&keeperpb.RequestHeader{BoxId: c.boxID, SenderId: uint64(c.instanceID)}, c.gRPCCallOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("error:%s target:%s status:%s", err, cc.Target(), cc.GetState().String())
 	}
@@ -275,12 +287,13 @@ func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) 
 	if err != nil {
 		return nil, err
 	}
-	if old, ok := c.conns.Load(addr); ok {
+	if old, ok := c.conns.Load(addr); ok { // In the creating process, other thread creates a connection.
 		cc.Close()
 		xlog.Debugf("use old connection, target: %s, state; %s", cc.Target(), cc.GetState().String())
 		return old.(*grpc.ClientConn), nil
 	}
 	c.conns.Store(addr, cc)
+
 	return cc, nil
 }
 
