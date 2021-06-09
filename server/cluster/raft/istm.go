@@ -37,7 +37,7 @@ type ISTM struct {
 	STM *stmpb.STM
 }
 
-// NewISTM creates stm.IStateMachine
+// NewISTM creates stm.IStateMachine which protected by sync.Mutex.
 func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 	return &ISTM{
@@ -266,7 +266,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	old, ok := s.STM.Zbufs[id]
 	if ok {
-		UpdateZBuf(old, zbuf)
+		updateZBuf(old, zbuf)
 	}
 	zbuf.LastHeartbeat = tsc.UnixNano()
 
@@ -289,34 +289,57 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: cluster.StmApplied, Data: data}, nil
 }
 
-// UpdateZBuf updates zbuf state & its disks' states by old states.
+// updateZBuf updates zbuf state & its disks' states by old states
+// & returns disks which need to be repaired.
+//
 // Call it before changing zbuf in state machine, avoiding polluting zbuf meta,
 // because the inconsistency may happen between zbuf server & keeper's stm,
 // we must check old states and fix the inconsistency in new one.
 //
 // UpdateZbuf will only updates the elements which new one has.
 // If doesn't have, elements in old one will be copied into new one.
-func UpdateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
+func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) []string {
+
+	needRepair := make([]string, 0, len(old.GetDisks()))
 
 	(*zbufutil.SyncMeta)(old).SetState(new.GetState())
 	new.State = old.GetState()
 
 	for id, disk := range old.GetDisks() {
 		ndisk, ok := new.GetDisks()[id]
-		// Remain "disappeared" disk until we send to remove order to ISTM.
-		// It may caused by file system silent data corruption, we could find it by I/O soon or later.
+		// Remain "disappeared" disk until we send to remove order to ISTM or zBuf set disk broken by itself.
+		// It may caused by file system silent data corruption.
+		// Details: https://g.tesamc.com/IT/zbuf/issues/280
 		if !ok {
 			new.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
 			continue
 		}
 
-		(*vdisk.SyncMeta)(disk).SetState(ndisk.GetState())
-		ndisk.State = disk.GetState()
+		sd := (*vdisk.SyncMeta)(disk)
+		_, oldState := sd.SetState(ndisk.GetState())
+		newState := sd.GetState()
+		ndisk.State = newState
+
+		if vdisk.NeedRepair(oldState, newState) {
+			needRepair = append(needRepair, id)
+		}
+	}
+
+	for id, disk := range new.GetDisks() {
+		_, ok := old.GetDisks()[id]
+		if !ok {
+			// New added disks should be read_write.
+			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
+				needRepair = append(needRepair, id)
+			}
+		}
 	}
 
 	if new.GetSupportedVersions() == nil { // Just in case.
 		copy(new.SupportedVersions, old.SupportedVersions)
 	}
+
+	return needRepair
 }
 
 func (s *ISTM) offlineZbuf(sm *stmpb.Statement) (stm.Result, error) {
