@@ -264,27 +264,35 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: cluster.StmRejected}, nil
 	}
 
+	var needRepair []string
 	old, ok := s.STM.Zbufs[id]
 	if ok {
-		updateZBuf(old, zbuf)
+		// TODO handle updateZBuf return
+		needRepair = updateZBuf(old, zbuf)
+	} else {
+		for did, disk := range zbuf.GetDisks() {
+			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
+				needRepair = append(needRepair, did)
+			}
+		}
 	}
+
 	zbuf.LastHeartbeat = tsc.UnixNano()
+
+	if len(needRepair) != 0 {
+		// TODO call method to create offline job
+	}
 
 	s.STM.Zbufs[id] = zbuf
 
 	states := new(keeperpb.ZBufStateResponse)
-	states.State = s.STM.Zbufs[id].GetState()
-	for _, disk := range s.STM.Zbufs[id].Disks {
-		states.DiskStates[disk.GetId()] = disk.GetState()
+	states.State = zbuf.GetState()
+	for _, disk := range zbuf.Disks {
+		ds := disk.GetState()
+		states.DiskStates[disk.GetId()] = ds
 	}
 
-	data, err := states.Marshal()
-	if err != nil {
-		err = xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("failed to marashal zbuf state response: %s", err.Error()))
-		xlog.Error(err.Error())
-		return stm.Result{Value: cluster.StmApplied}, nil
-	}
+	data, _ := states.Marshal()
 
 	return stm.Result{Value: cluster.StmApplied, Data: data}, nil
 }
