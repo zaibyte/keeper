@@ -581,6 +581,16 @@ func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
 	return v.([]*metapb.OfflineJob), nil
 }
 
-func (c *Cluster) Dump() ([]byte, error) {
+func (c *Cluster) Dump(ctx context.Context) ([]byte, error) {
+	exp := &stmpb.Statement{
+		Scope:  ScopeSTM,
+		Method: MethodStmDump,
+	}
 
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	if err != nil {
+		return nil, err
+	}
+
+	return v.([]byte), nil
 }
