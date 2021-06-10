@@ -46,6 +46,11 @@ type Cluster interface {
 	Extenter
 
 	Jober
+
+	// Dump dumps *stmpb.STM to binary for migrating to a new state machine.
+	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
+	// new state machine structure.
+	Dump() (p []byte, err error)
 }
 
 // CMember provides methods to access raft & keeper cluster members.

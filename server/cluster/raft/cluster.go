@@ -580,3 +580,7 @@ func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
 
 	return v.([]*metapb.OfflineJob), nil
 }
+
+func (c *Cluster) Dump() ([]byte, error) {
+
+}

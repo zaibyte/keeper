@@ -114,7 +114,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 }
 
 func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
-	sm := i.(stmpb.Statement)
+	sm := i.(*stmpb.Statement)
 
 	scope := sm.GetScope()
 	method := sm.GetMethod()
@@ -145,6 +145,11 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	case ScopeOffline:
 		switch method {
 		case MethodOfflineGet:
+		}
+	case ScopeSTM:
+		switch method {
+		case MethodStmDump:
+			return s.dump(sm)
 		}
 	}
 
@@ -187,6 +192,7 @@ const (
 	ScopeDisk
 	ScopeExtent
 	ScopeOffline
+	ScopeSTM
 )
 
 const (
@@ -660,3 +666,11 @@ const (
 )
 
 // TODO stm binary order encoding/decoding
+
+const (
+	MethodStmDump = iota
+)
+
+func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
+	return s.STM.Marshal()
+}
