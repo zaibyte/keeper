@@ -5,6 +5,10 @@ import (
 	"encoding/binary"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/xdigest"
+
+	"github.com/templexxx/tsc"
+
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -579,7 +583,7 @@ func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
 	return v.([]*metapb.OfflineJob), nil
 }
 
-func (c *Cluster) Dump(ctx context.Context) ([]byte, error) {
+func (c *Cluster) Dump(ctx context.Context) (*stmpb.Dump, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeSTM,
 		Method: MethodStmDump,
@@ -590,5 +594,12 @@ func (c *Cluster) Dump(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 
-	return v.([]byte), nil
+	p := v.([]byte)
+
+	return &stmpb.Dump{
+		StmVersion:  1,
+		StmChecksum: xdigest.Sum64(p),
+		CreatedTs:   uint64(tsc.UnixNano()),
+		Stm:         p,
+	}, nil
 }

@@ -13,8 +13,10 @@ import (
 
 // These codes are propose state-machine result value.
 const (
-	StmApplied  = 0
-	StmRejected = 1 // STM rejects committed request because the version is not matched.
+	StmApplied = 0
+	// StmRejected was returned when STM rejects committed request because the version is not matched.
+	// It's behavior inside the STM, won't break the rules controlled by consensus algorithm.
+	StmRejected = 1
 )
 
 var (
@@ -47,10 +49,10 @@ type Cluster interface {
 
 	Jober
 
-	// Dump dumps *stmpb.STM to binary for migrating to a new state machine.
+	// Dump dumps state machine to binary for migrating to a new state machine.
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
 	// new state machine structure.
-	Dump(ctx context.Context) (p []byte, err error)
+	Dump(ctx context.Context) (d *stmpb.Dump, err error)
 }
 
 // CMember provides methods to access raft & keeper cluster members.
