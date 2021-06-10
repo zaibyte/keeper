@@ -27,7 +27,6 @@ import (
 
 	"github.com/gogo/protobuf/proto"
 	stm "github.com/lni/dragonboat/v3/statemachine"
-	"github.com/templexxx/tsc"
 )
 
 // ISTM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
@@ -282,8 +281,6 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 			}
 		}
 	}
-
-	zbuf.LastHeartbeat = tsc.UnixNano()
 
 	if len(needRepair) != 0 {
 		// TODO call method to create offline job
