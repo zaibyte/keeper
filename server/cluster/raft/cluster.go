@@ -5,14 +5,12 @@ import (
 	"encoding/binary"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zaipkg/xstrconv"
-
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-
 	"g.tesamc.com/IT/keeper/server/cluster"
 	"g.tesamc.com/IT/zaipkg/orpc"
+	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xraft"
+	"g.tesamc.com/IT/zaipkg/xstrconv"
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
@@ -84,11 +82,11 @@ func (c *Cluster) Stop() {
 
 func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope: ScopeVersion,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return 0, err
 	}
@@ -110,12 +108,12 @@ func (c *Cluster) GetLeaderID() (uint64, bool, error) {
 
 func (c *Cluster) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperGet,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -154,14 +152,14 @@ func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) err
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperAdd,
 		Key:    key,
 		Value:  []byte(addr),
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -184,12 +182,12 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeKeeper,
 		Method: MethodKeeperRemove,
 		Key:    key,
 	}
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -204,12 +202,12 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufGet,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -234,14 +232,14 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 		return nil, err
 	}
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufPut,
 		Key:    key,
 		Value:  value,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return nil, err
 	}
@@ -271,13 +269,13 @@ func (c *Cluster) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) 
 
 	key := []byte(id)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufGet,
 		Key:    key,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -303,14 +301,14 @@ func (c *Cluster) OfflineZBuf(ctx context.Context, id string, params *stmpb.Offl
 
 	key := []byte(id)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufOffline,
 		Key:    key,
 		Value:  val,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -327,13 +325,13 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id string) error {
 
 	key := []byte(id)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
 		Method: MethodZbufRemove,
 		Key:    key,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -356,14 +354,14 @@ func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, params *stmpb.
 
 	key := []byte(diskID)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeDisk,
 		Method: MethodDiskOffline,
 		Key:    key,
 		Value:  val,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -380,13 +378,13 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID string) error {
 
 	key := []byte(diskID)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeDisk,
 		Method: MethodDiskRemove,
 		Key:    key,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -396,12 +394,12 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID string) error {
 }
 
 func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -418,13 +416,13 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
 		Key:    key,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -443,13 +441,13 @@ func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID string, extI
 	copy(key[uid.InstanceIDLen:uid.InstanceIDLen+uid.DiskIDLen], xstrconv.ToBytes(diskID))
 	binary.LittleEndian.PutUint32(key[uid.InstanceIDLen+uid.DiskIDLen:], extID)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeExtent,
 		Method: MethodExtentGet,
 		Key:    key,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -477,14 +475,14 @@ func (c *Cluster) PutExtents(ctx context.Context, exts *metapb.Extents, version 
 		method = MethodExtentAdd
 	}
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:   ScopeExtent,
 		Method:  method,
 		Value:   value,
 		Version: version,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -502,13 +500,13 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 		i++
 	}
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupWritable,
 		Key:    key,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -522,12 +520,12 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 
 func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupCollapse,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -548,13 +546,13 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Action: MethodGroupCollapseRemove,
 		Key:    key,
 	}
 
-	cmd, err := exp.Marshal()
+	cmd, err := sm.Marshal()
 	if err != nil {
 		return err
 	}
@@ -564,12 +562,12 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 }
 
 func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeOffline,
 		Method: MethodOfflineGet,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -582,12 +580,12 @@ func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
 }
 
 func (c *Cluster) Dump(ctx context.Context) ([]byte, error) {
-	exp := &stmpb.Statement{
+	sm := &stmpb.Statement{
 		Scope:  ScopeSTM,
 		Method: MethodStmDump,
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, exp)
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
