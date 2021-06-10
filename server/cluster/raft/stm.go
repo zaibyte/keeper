@@ -71,13 +71,15 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	scope := sm.GetScope()
 	method := sm.GetMethod()
 
+	var f func(sm *stmpb.Statement) (stm.Result, error)
+
 	switch scope {
 	case ScopeKeeper:
 		switch method {
 		case MethodKeeperAdd:
-			return s.addKeeper(sm)
+			f = s.addKeeper
 		case MethodKeeperRemove:
-			return s.removeKeeper(sm)
+			f = s.removeKeeper
 		}
 	case ScopeZbuf:
 		switch method {
@@ -109,7 +111,19 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		}
 	}
 
-	return stm.Result{Value: cluster.StmNotImplemented}, nil
+	if f == nil {
+		return stm.Result{Value: cluster.StmNotImplemented}, nil
+	}
+
+	ret, err := f(sm)
+	if err != nil {
+
+	}
+	if ret.Value == cluster.StmApplied {
+		s.STM.Version += 1
+	}
+
+	return ret, err
 }
 
 func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
