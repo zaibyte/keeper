@@ -8,17 +8,25 @@ import (
 // DiskPicker provides methods to pick disk for new extent.
 type DiskPicker struct {
 	disks           []*metapb.Disk
-	zbufs           []*metapb.ZBuf
+	zbufs           *metapb.InsZBuf
 	minDiskSpace    uint64
 	isolationLevels []string
 }
 
 // New creates a new DiskPicker.
-func New(disks []*metapb.Disk, zbufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
+func New(zBufs *metapb.InsZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
+
+	disks := make([]*metapb.Disk, 0, 16*len(zBufs.GetZbufs())) // Assume each instance has 16 disks is a good start.
+
+	for _, zBuf := range zBufs.GetZbufs() {
+		for _, disk := range zBuf.GetDisks() {
+			disks = append(disks, disk)
+		}
+	}
 
 	return &DiskPicker{
 		disks:           disks,
-		zbufs:           zbufs,
+		zbufs:           zBufs,
 		minDiskSpace:    minDiskSpace,
 		isolationLevels: isolationLevels,
 	}
@@ -39,6 +47,7 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
+		&filter.ZBufStateFilter{ZBufs: r.zbufs},
 		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 

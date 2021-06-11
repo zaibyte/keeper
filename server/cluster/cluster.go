@@ -84,7 +84,7 @@ type CMember interface {
 type ZBufer interface {
 	// GetAllZBufs gets all *metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
+	GetAllZBufs(ctx context.Context) (*metapb.InsZBuf, error)
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error)
