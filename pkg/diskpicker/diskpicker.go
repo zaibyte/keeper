@@ -47,7 +47,7 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
-		&filter.ZBufStateFilter{ZBufs: r.zbufs},
+		filter.NewZBufStateFilter(r.zbufs),
 		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 

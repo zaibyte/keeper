@@ -10,39 +10,40 @@ import (
 
 func BenchmarkDiskPicker_PickOne(b *testing.B) {
 
-	zBufs := make([]*metapb.ZBuf, 256)
-	for i := range zBufs {
+	zBufs := make(map[string]*metapb.ZBuf)
+
+	for i := 0; i < 256; i++ {
+		insID := uid.GenRandInstanceID()
+
 		disks := make(map[string]*metapb.Disk)
 		for j := 0; j < 16; j++ {
-			disks[uid.GenRandDiskID()] = &metapb.Disk{
-				State:                0,
-				Id:                   "",
-				Size_:                0,
-				Used:                 0,
-				Type:                 0,
-				InstanceId:           "",
-				SN:                   "",
-				RackId:               "",
-				XXX_NoUnkeyedLiteral: struct{}{},
-				XXX_unrecognized:     nil,
-				XXX_sizecache:        0,
+			diskID := uid.GenRandDiskID()
+			disks[diskID] = &metapb.Disk{
+				State:      metapb.DiskState_Disk_ReadWrite,
+				Id:         diskID,
+				Size_:      4096,
+				InstanceId: insID,
+				SN:         "",
+				RackId:     "",
+				Type:       metapb.DiskType_Disk_NVMe,
 			}
 		}
-		zBufs[i] = &metapb.ZBuf{
-			State: metapb.ZBufState_ZBuf_Up,
-			Id:                   uid.GenRandInstanceID(),
-			Address:              []string{"addr"},
-			Disks: ,
-			SupportedVersions:    nil,
-			LastHeartbeat:        0,
-			RackId:               "",
-			XXX_NoUnkeyedLiteral: struct{}{},
-			XXX_unrecognized:     nil,
-			XXX_sizecache:        0,
+		zBufs[insID] = &metapb.ZBuf{
+			State:             metapb.ZBufState_ZBuf_Up,
+			Id:                insID,
+			Address:           []string{"addr"},
+			Disks:             disks,
+			SupportedVersions: []uint32{uint32(settings.ExtV1)},
+			LastHeartbeat:     0,
+			RackId:            "",
 		}
 	}
 
+	insZbufs := &metapb.InsZBuf{Zbufs: zBufs}
 
+	dp := New(insZbufs, 0, []string{settings.DefaultIsolationLevel})
 
-	dp := New(disks, zBufs, 0, []string{settings.DefaultIsolationLevel})
+	for i := 0; i < b.N; i++ {
+		_ = dp.PickOne(uint32(settings.ExtV1), metapb.DiskType_Disk_NVMe, nil)
+	}
 }

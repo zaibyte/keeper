@@ -8,42 +8,37 @@ import (
 // ZBufStateFilter is used to determine whether a zBuf can be selected as the
 // source or target of the schedule based on the zBuf's state.
 type ZBufStateFilter struct {
-	// Reason is used to distinguish the reason of zBuf state filter
-	Reason string
-
 	ZBufs *metapb.InsZBuf
+
+	isUnhealthyFuncs []conditionFuncZBuf
+}
+
+func NewZBufStateFilter(zBufs *metapb.InsZBuf) *ZBufStateFilter {
+	return &ZBufStateFilter{ZBufs: zBufs, isUnhealthyFuncs: []conditionFuncZBuf{isTombstone, isDown, isOffline, isDisconnected}}
 }
 
 // conditionFuncZBuf defines condition to determine a zBuf should be selected.
 // It should consider if the filter allows temporary states.
 type conditionFuncZBuf func(*metapb.ZBuf) bool
 
-func (f *ZBufStateFilter) isTombstone(zBuf *metapb.ZBuf) bool {
-	f.Reason = "tombstone"
+func isTombstone(zBuf *metapb.ZBuf) bool {
 	return (*zbufutil.SyncMeta)(zBuf).IsTombstone()
 }
 
-func (f *ZBufStateFilter) isDown(zBuf *metapb.ZBuf) bool {
-	f.Reason = "broken"
+func isDown(zBuf *metapb.ZBuf) bool {
 	return (*zbufutil.SyncMeta)(zBuf).IsDown()
 }
 
-func (f *ZBufStateFilter) isOffline(zBuf *metapb.ZBuf) bool {
-	f.Reason = "offline"
+func isOffline(zBuf *metapb.ZBuf) bool {
 	return (*zbufutil.SyncMeta)(zBuf).IsOffline()
 }
 
-func (f *ZBufStateFilter) isDisconnected(zBuf *metapb.ZBuf) bool {
-	f.Reason = "full"
+func isDisconnected(zBuf *metapb.ZBuf) bool {
 	return (*zbufutil.SyncMeta)(zBuf).IsDisconnected()
 }
 
 func (f *ZBufStateFilter) isUnhealthy(zBuf *metapb.ZBuf) bool {
-	var funcs []conditionFuncZBuf
-
-	funcs = []conditionFuncZBuf{f.isTombstone, f.isDown, f.isOffline, f.isDisconnected}
-
-	for _, cf := range funcs {
+	for _, cf := range f.isUnhealthyFuncs {
 		if cf(zBuf) {
 			return true
 		}
