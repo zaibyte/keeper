@@ -52,8 +52,10 @@ func (f *DiskStateFilter) isUnhealthy(disk *metapb.Disk) bool {
 // Target returns true when the disk can be selected as the schedule
 // target.
 func (f *DiskStateFilter) Target(disk *metapb.Disk) bool {
-	if f.isUnhealthy(disk) {
-		return false
+
+	if disk.GetState() == metapb.DiskState_Disk_ReadWrite {
+		return true
 	}
-	return true
+
+	return false
 }
