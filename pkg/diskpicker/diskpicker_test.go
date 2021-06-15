@@ -34,6 +34,14 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 
 		disks := make(map[string]*metapb.Disk)
 		for j := 0; j < diskPerIns; j++ {
+
+			var dt metapb.DiskType
+			if j < 4 {
+				dt = metapb.DiskType_Disk_NVMe
+			} else {
+				dt = metapb.DiskType_Disk_SATA
+			}
+
 			diskID := uid.GenRandDiskID()
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
@@ -42,7 +50,7 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 				InstanceId: insID,
 				SN:         "",
 				RackId:     "",
-				Type:       metapb.DiskType_Disk_NVMe,
+				Type:       dt,
 			}
 		}
 		zBufs[insID] = &metapb.ZBuf{
