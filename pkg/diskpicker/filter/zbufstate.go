@@ -56,8 +56,9 @@ func (f *ZBufStateFilter) Target(disk *metapb.Disk) bool {
 		return false
 	}
 
-	if f.isUnhealthy(zBuf) {
-		return false
+	if zBuf.GetState() == metapb.ZBufState_ZBuf_Up {
+		return true
 	}
-	return true
+
+	return false
 }
