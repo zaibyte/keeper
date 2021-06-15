@@ -14,6 +14,12 @@ func BenchmarkDiskPicker_PickOneLarge(b *testing.B) {
 	benchDiskPicker_PickOne(b, 256, 16)
 }
 
+// Test PickOne perf with middle disks set.
+// we often PickOne with zbufs randomly picking up from state machine and the number of zbufs won't > 16.
+func BenchmarkDiskPicker_PickOneMid(b *testing.B) {
+	benchDiskPicker_PickOne(b, 16, 16)
+}
+
 // Test PickOne perf with small disks set.
 func BenchmarkDiskPicker_PickOneSmall(b *testing.B) {
 	benchDiskPicker_PickOne(b, 3, 16)
