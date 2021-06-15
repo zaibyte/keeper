@@ -1,6 +1,8 @@
 package filter
 
 import (
+	"sync"
+
 	"g.tesamc.com/IT/zaipkg/slice"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
@@ -12,8 +14,8 @@ type Filter interface {
 }
 
 // SelectTargetDisks selects disks that be selected as target disk from the list.
-func SelectTargetDisks(disks []*metapb.Disk, filters []Filter) []*metapb.Disk {
-	return filterDisksBy(disks, func(s *metapb.Disk) bool {
+func SelectTargetDisks(disks, selected []*metapb.Disk, filters []Filter) {
+	filterDisksBy(disks, selected, func(s *metapb.Disk) bool {
 		return slice.AllOf(filters, func(i int) bool {
 			if !filters[i].Target(s) {
 				return false
@@ -23,9 +25,11 @@ func SelectTargetDisks(disks []*metapb.Disk, filters []Filter) []*metapb.Disk {
 	})
 }
 
-func filterDisksBy(disks []*metapb.Disk, keepPred func(*metapb.Disk) bool) (selected []*metapb.Disk) {
+var SelectedPool = &sync.Pool{New: func() interface{} {
+	return make([]*metapb.Disk, 0, 4096) // Big enough avoiding malloc.
+}}
 
-	selected = make([]*metapb.Disk, 0, 4096) // Big enough avoiding malloc.
+func filterDisksBy(disks, selected []*metapb.Disk, keepPred func(*metapb.Disk) bool) {
 
 	for _, s := range disks {
 		if keepPred(s) {

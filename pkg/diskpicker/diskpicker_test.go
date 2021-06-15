@@ -8,15 +8,26 @@ import (
 	"testing"
 )
 
-func BenchmarkDiskPicker_PickOne(b *testing.B) {
+// Test PickOne perf with large disks set.
+func BenchmarkDiskPicker_PickOneLarge(b *testing.B) {
+
+	benchDiskPicker_PickOne(b, 256, 16)
+}
+
+// Test PickOne perf with small disks set.
+func BenchmarkDiskPicker_PickOneSmall(b *testing.B) {
+	benchDiskPicker_PickOne(b, 3, 16)
+}
+
+func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 
 	zBufs := make(map[string]*metapb.ZBuf)
 
-	for i := 0; i < 256; i++ {
+	for i := 0; i < zbuf; i++ {
 		insID := uid.GenRandInstanceID()
 
 		disks := make(map[string]*metapb.Disk)
-		for j := 0; j < 16; j++ {
+		for j := 0; j < diskPerIns; j++ {
 			diskID := uid.GenRandDiskID()
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
@@ -43,7 +54,9 @@ func BenchmarkDiskPicker_PickOne(b *testing.B) {
 
 	dp := New(insZbufs, 0, []string{settings.DefaultIsolationLevel})
 
-	for i := 0; i < b.N; i++ {
+	b.ResetTimer()
+
+	for j := 0; j < b.N; j++ {
 		_ = dp.PickOne(uint32(settings.ExtV1), metapb.DiskType_Disk_NVMe, nil)
 	}
 }

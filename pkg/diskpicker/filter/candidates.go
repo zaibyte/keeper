@@ -18,8 +18,9 @@ func NewCandidates(disks []*metapb.Disk) *Candidates {
 }
 
 // FilterTarget keeps disks that can pass all target filters.
-func (c *Candidates) FilterTarget(filters ...Filter) *Candidates {
-	c.Disks = SelectTargetDisks(c.Disks, filters)
+func (c *Candidates) FilterTarget(selected []*metapb.Disk, filters ...Filter) *Candidates {
+	SelectTargetDisks(c.Disks, selected, filters)
+	c.Disks = selected
 	return c
 }
 
