@@ -19,6 +19,12 @@ func New(zBufs *metapb.InsZBuf, minDiskSpace uint64, isolationLevels []string) *
 	disks := make([]*metapb.Disk, 0, 16*len(zBufs.GetZbufs())) // Assume each instance has 16 disks is a good start.
 
 	for _, zBuf := range zBufs.GetZbufs() {
+
+		if zBuf.GetState() != metapb.ZBufState_ZBuf_Up {
+			delete(zBufs.GetZbufs(), zBuf.GetId())
+			continue
+		}
+
 		for _, disk := range zBuf.GetDisks() {
 			disks = append(disks, disk)
 		}
@@ -47,7 +53,6 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		&filter.DiskStateFilter{},
-		filter.NewZBufStateFilter(r.zbufs),
 		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 
