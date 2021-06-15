@@ -24,6 +24,9 @@ func SelectTargetDisks(disks []*metapb.Disk, filters []Filter) []*metapb.Disk {
 }
 
 func filterDisksBy(disks []*metapb.Disk, keepPred func(*metapb.Disk) bool) (selected []*metapb.Disk) {
+
+	selected = make([]*metapb.Disk, 0, 4096) // Big enough avoiding malloc.
+
 	for _, s := range disks {
 		if keepPred(s) {
 			selected = append(selected, s)
