@@ -14,11 +14,9 @@ type Filter interface {
 
 // SelectTargetDisks selects disks that be selected as target disk from the list.
 func SelectTargetDisks(disks, selected []*metapb.Disk, filters []Filter) {
-	for _, s := range disks {
-		for _, f := range filters {
-			if f.Target(s) {
-				selected = append(selected, s)
-			}
+	for _, d := range disks {
+		if Target(d, filters) {
+			selected = append(selected, d)
 		}
 	}
 }
