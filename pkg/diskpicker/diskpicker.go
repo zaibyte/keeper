@@ -26,6 +26,11 @@ func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []s
 		}
 
 		for _, disk := range zBuf.GetDisks() {
+
+			if disk.GetState() != metapb.DiskState_Disk_ReadWrite {
+				continue
+			}
+
 			disks = append(disks, disk)
 		}
 	}
@@ -50,9 +55,8 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 
 	fs := []filter.Filter{
 		&filter.DiskTypeFilter{Exp: diskType},
-		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
-		&filter.DiskStateFilter{},
+		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		&filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
 	}
 
