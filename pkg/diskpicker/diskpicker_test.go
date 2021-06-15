@@ -56,9 +56,7 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 		}
 	}
 
-	insZbufs := &metapb.InsZBuf{Zbufs: zBufs}
-
-	dp := New(insZbufs, 0, []string{settings.DefaultIsolationLevel})
+	dp := New(zBufs, 0, []string{settings.DefaultIsolationLevel})
 
 	b.ResetTimer()
 

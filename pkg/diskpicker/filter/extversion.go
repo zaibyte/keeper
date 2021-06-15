@@ -8,14 +8,14 @@ import (
 // source or target of the schedule based on the supported extent versions in this instance.
 type ExtVersionFilter struct {
 	Exp   uint32
-	ZBufs *metapb.InsZBuf
+	ZBufs map[string]*metapb.ZBuf
 }
 
 // Target returns true when the disk can be selected as the schedule
 // target.
 func (f *ExtVersionFilter) Target(disk *metapb.Disk) bool {
 
-	if zbuf, ok := f.ZBufs.GetZbufs()[disk.GetInstanceId()]; ok {
+	if zbuf, ok := f.ZBufs[disk.GetInstanceId()]; ok {
 		for _, ver := range zbuf.GetSupportedVersions() {
 			if ver == f.Exp {
 				return true

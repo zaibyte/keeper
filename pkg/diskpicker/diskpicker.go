@@ -8,20 +8,20 @@ import (
 // DiskPicker provides methods to pick disk for new extent.
 type DiskPicker struct {
 	disks           []*metapb.Disk
-	zbufs           *metapb.InsZBuf
+	zbufs           map[string]*metapb.ZBuf
 	minDiskSpace    uint64
 	isolationLevels []string
 }
 
 // New creates a new DiskPicker.
-func New(zBufs *metapb.InsZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
+func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
-	disks := make([]*metapb.Disk, 0, 16*len(zBufs.GetZbufs())) // Assume each instance has 16 disks is a good start.
+	disks := make([]*metapb.Disk, 0, 16*len(zBufs)) // Assume each instance has 16 disks is a good start.
 
-	for _, zBuf := range zBufs.GetZbufs() {
+	for _, zBuf := range zBufs {
 
 		if zBuf.GetState() != metapb.ZBufState_ZBuf_Up {
-			delete(zBufs.GetZbufs(), zBuf.GetId())
+			delete(zBufs, zBuf.GetId())
 			continue
 		}
 
