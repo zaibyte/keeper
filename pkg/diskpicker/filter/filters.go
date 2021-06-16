@@ -21,7 +21,7 @@ func SelectTargetDisks(disks, selected []*metapb.Disk, filters []Filter) {
 	}
 }
 
-var SelectedPool = &sync.Pool{New: func() interface{} {
+var DiskPool = &sync.Pool{New: func() interface{} {
 	return make([]*metapb.Disk, 0, 4096*2) // Big enough.
 }}
 

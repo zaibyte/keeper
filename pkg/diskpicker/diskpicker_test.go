@@ -48,7 +48,6 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 				Size_:      4096,
 				InstanceId: insID,
 				SN:         "",
-				RackId:     "",
 				Type:       dt,
 			}
 		}
@@ -59,7 +58,6 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 			Disks:             disks,
 			SupportedVersions: []uint32{uint32(settings.ExtV1)},
 			LastHeartbeat:     0,
-			RackId:            "",
 		}
 	}
 

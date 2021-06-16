@@ -53,37 +53,27 @@ func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []s
 // level cannot be reduced after replacement.
 func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
 
-	for id, zBuf := range r.zbufs {
-		supported := false
-		for _, ver := range zBuf.GetSupportedVersions() {
-			if ver == extVersion {
-				supported = true
-				continue
-			}
-		}
-		if !supported {
-			delete(r.zbufs, id)
-		}
-	}
-
 	fs := []filter.Filter{
 		&filter.DiskTypeFilter{Exp: diskType},
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
-		// &filter.ExtVersionFilter{Exp: extVersion, ZBufs: r.zbufs},
+		&filter.ExtVersionFilter{
+			Exp:   extVersion,
+			ZBufs: r.zbufs,
+		},
 	}
 
 	if len(extraFilters) > 0 {
 		fs = append(fs, extraFilters...)
 	}
 
-	selected := filter.SelectedPool.Get().([]*metapb.Disk)
-	defer filter.SelectedPool.Put(selected[:0])
+	selected := filter.DiskPool.Get().([]*metapb.Disk)
+	defer filter.DiskPool.Put(selected[:0])
 
 	disk := filter.NewCandidates(r.disks).
 		FilterTarget(selected, fs...).
-		Sort(filter.DiskScoreComparer()).
-		PickLast() // Score higher, the better.
+		Sort(filter.DiskScoreComparer()). // TODO no need sort, just pick largest
+		PickLast()                        // Score higher, the better.
 
 	return disk
 }

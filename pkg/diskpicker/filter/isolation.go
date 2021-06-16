@@ -1,6 +1,9 @@
 package filter
 
 import (
+	"fmt"
+
+	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
@@ -46,11 +49,24 @@ func (f *isolationFilter) Target(disk *metapb.Disk) bool {
 		match := true
 		for idx, constraint := range constrainList {
 			// Check every constraint in constrainList
-			match = (*vdisk.SyncMeta)(disk).GetIsolationValue(f.isolationLabels[idx]) == constraint && match
+			match = getIsolationValue(f.isolationLabels[idx], disk) == constraint && match
 		}
 		if len(constrainList) > 0 && match {
 			return false
 		}
 	}
 	return true
+}
+
+func getIsolationValue(label string, d *metapb.Disk) string {
+	switch label {
+	case settings.IsolationInstance:
+		return d.InstanceId
+	case settings.IsolationDisk:
+		return d.Id
+	case settings.IsolationNone:
+		return ""
+	default:
+		panic(fmt.Sprintf("illegal isolation level: %s", label))
+	}
 }
