@@ -2,27 +2,31 @@ package diskpicker
 
 import (
 	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
+	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 // DiskPicker provides methods to pick disk for new extent.
 type DiskPicker struct {
 	disks           []*metapb.Disk
-	zbufs           map[string]*metapb.ZBuf
+	zBufVers        []byte
 	minDiskSpace    uint64
 	isolationLevels []string
 }
 
-// New creates a new DiskPicker.
-func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
+// New creates a new DiskPicker. zBufs should be got from Cluster.GetAllZBufs with ZBuf_Up state.
+func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
 	disks := make([]*metapb.Disk, 0, 16*len(zBufs)) // Assume each instance has 16 disks is a good start.
 
+	verExec := make([]byte, 4096) // 4096 is enough for 256 zBuf with 2 version. Enough for our env.
+
+	off := 0
 	for _, zBuf := range zBufs {
 
-		if zBuf.GetState() != metapb.ZBufState_ZBuf_Up {
-			delete(zBufs, zBuf.GetId())
-			continue
+		if !(len(zBuf.GetSupportedVersions()) == 1 && uint16(zBuf.GetSupportedVersions()[0]) == settings.ExtV1) {
+			n := filter.AddExtVerExce(zBuf.GetId(), zBuf.GetSupportedVersions(), verExec, off)
+			off += n
 		}
 
 		for _, disk := range zBuf.GetDisks() {
@@ -37,7 +41,7 @@ func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []s
 
 	return &DiskPicker{
 		disks:           disks,
-		zbufs:           zBufs,
+		zBufVers:        verExec[:off],
 		minDiskSpace:    minDiskSpace,
 		isolationLevels: isolationLevels,
 	}
@@ -51,15 +55,15 @@ func New(zBufs map[string]*metapb.ZBuf, minDiskSpace uint64, isolationLevels []s
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
+func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
 
 	fs := []filter.Filter{
 		&filter.DiskTypeFilter{Exp: diskType},
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
 		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		&filter.ExtVersionFilter{
-			Exp:   extVersion,
-			ZBufs: r.zbufs,
+			Exp:       extVersion,
+			Exception: r.zBufVers,
 		},
 	}
 
@@ -76,4 +80,8 @@ func (r *DiskPicker) PickOne(extVersion uint32, diskType metapb.DiskType, coLoca
 		PickLast()                        // Score higher, the better.
 
 	return disk
+}
+
+func (r *DiskPicker) PickOneFast(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk) *metapb.Disk {
+	return nil
 }

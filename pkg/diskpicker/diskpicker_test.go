@@ -26,7 +26,7 @@ func BenchmarkDiskPicker_PickOneSmall(b *testing.B) {
 
 func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 
-	zBufs := make(map[string]*metapb.ZBuf)
+	zBufs := make([]*metapb.ZBuf, zbuf)
 
 	for i := 0; i < zbuf; i++ {
 		insID := uid.GenRandInstanceID()
@@ -51,7 +51,7 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 				Type:       dt,
 			}
 		}
-		zBufs[insID] = &metapb.ZBuf{
+		zBufs[i] = &metapb.ZBuf{
 			State:             metapb.ZBufState_ZBuf_Up,
 			Id:                insID,
 			Address:           []string{"addr"},
@@ -66,6 +66,6 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 	b.ResetTimer()
 
 	for j := 0; j < b.N; j++ {
-		_ = dp.PickOne(uint32(settings.ExtV1), metapb.DiskType_Disk_NVMe, nil)
+		_ = dp.PickOne(settings.ExtV1, metapb.DiskType_Disk_NVMe, nil)
 	}
 }

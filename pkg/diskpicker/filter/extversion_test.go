@@ -25,18 +25,18 @@ func TestExtVersionFilter_Target(t *testing.T) {
 	for i := range insIDs {
 
 		if i < 100 {
-			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1)}, buf, off)
+			n := AddExtVerExce(insIDs[i], []uint32{uint32(settings.ExtV1)}, buf, off)
 			off += n
 		} else if i >= 100 && i < 200 {
-			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1), uint32(settings.ExtV1) + 1}, buf, off)
+			n := AddExtVerExce(insIDs[i], []uint32{uint32(settings.ExtV1) + 1, uint32(settings.ExtV1)}, buf, off)
 			off += n
 		} else {
-			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1) - 1}, buf, off)
+			n := AddExtVerExce(insIDs[i], []uint32{uint32(settings.ExtV1) - 1}, buf, off)
 			off += n
 		}
 	}
 
-	f.ZBufExts = buf[:off]
+	f.Exception = buf[:off]
 
 	for i := range insIDs {
 		disk := &metapb.Disk{InstanceId: insIDs[i]}
