@@ -3,47 +3,52 @@ package filter
 import (
 	"testing"
 
+	"g.tesamc.com/IT/zaipkg/uid"
+
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestExtVersionFilter_Target(t *testing.T) {
 
 	f := &ExtVersionFilter{
-		Exp:   uint32(settings.ExtV1),
-		ZBufs: nil,
+		Exp: settings.ExtV1,
 	}
 
-	f.ZBufs = make([]*metapb.ZBuf, 1)
-	f.ZBufs[0] = new(metapb.ZBuf)
-	f.ZBufs[0].Id = uuid.NewString()
+	buf := make([]byte, 4096)
 
-	cases := []struct {
-		version []uint32
-		exp     bool
-	}{
-		{
-			[]uint32{uint32(settings.ExtV1 - 1)},
-			false,
-		},
-		{
-			[]uint32{uint32(settings.ExtV1)},
-			true,
-		},
-		{
-			[]uint32{uint32(settings.ExtV1 + 1), uint32(settings.ExtV1)},
-			true,
-		},
+	insIDs := uid.GenSeqInstanceID(256)
+
+	off := 0
+	for i := range insIDs {
+
+		if i < 100 {
+			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1)}, buf, off)
+			off += n
+		} else if i >= 100 && i < 200 {
+			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1), uint32(settings.ExtV1) + 1}, buf, off)
+			off += n
+		} else {
+			n := PutZBufExt(insIDs[i], []uint32{uint32(settings.ExtV1) - 1}, buf, off)
+			off += n
+		}
 	}
 
-	disk := &metapb.Disk{InstanceId: f.ZBufs[0].Id}
+	f.ZBufExts = buf[:off]
 
-	for _, c := range cases {
-		f.ZBufs[0].SupportedVersions = c.version
+	for i := range insIDs {
+		disk := &metapb.Disk{InstanceId: insIDs[i]}
 
-		assert.Equal(t, c.exp, f.Target(disk))
+		ok := f.Target(disk)
+
+		if i < 100 {
+			assert.True(t, ok)
+		} else if i >= 100 && i < 200 {
+			assert.True(t, ok)
+		} else {
+			assert.False(t, ok)
+		}
 	}
 }

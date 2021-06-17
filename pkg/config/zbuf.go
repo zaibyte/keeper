@@ -92,13 +92,9 @@ func MakeIsolationLevels(level string) []string {
 	case settings.IsolationNone:
 		return []string{}
 	case settings.IsolationDisk:
-		return []string{settings.IsolationDisk, settings.IsolationInstance, settings.IsolationRack, settings.IsolationIDC}
+		return []string{settings.IsolationDisk, settings.IsolationInstance}
 	case settings.IsolationInstance:
-		return []string{settings.IsolationInstance, settings.IsolationRack, settings.IsolationIDC}
-	case settings.IsolationRack:
-		return []string{settings.IsolationRack, settings.IsolationIDC}
-	case settings.IsolationIDC:
-		return []string{settings.IsolationIDC}
+		return []string{settings.IsolationInstance}
 	default:
 		panic(fmt.Sprintf("illegal isolation level: %s", level))
 	}
