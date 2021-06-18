@@ -3,21 +3,26 @@ package diskpicker
 import (
 	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
 	"g.tesamc.com/IT/zaipkg/config/settings"
+	"g.tesamc.com/IT/zaipkg/xmath/xrand"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
 // DiskPicker provides methods to pick disk for new extent.
 type DiskPicker struct {
-	disks           []*metapb.Disk
+	// NVMe & SATA will be the two disk types in production env,
+	// they'll be init in the New process.
+	disksNVMe []*metapb.Disk
+	disksSATA []*metapb.Disk
+
 	zBufVers        []byte
-	minDiskSpace    uint64
 	isolationLevels []string
 }
 
 // New creates a new DiskPicker. zBufs should be got from Cluster.GetAllZBufs with ZBuf_Up state.
 func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
-	disks := make([]*metapb.Disk, 0, 16*len(zBufs)) // Assume each instance has 16 disks is a good start.
+	nvme := make([]*metapb.Disk, 0, 4*len(zBufs))  // Assume each instance has 4 nvme disks is a good start.
+	sata := make([]*metapb.Disk, 0, 12*len(zBufs)) // Assume each instance has 12 nvme disks is a good start.
 
 	verExec := make([]byte, 4096) // 4096 is enough for 256 zBuf with 2 version. Enough for our env.
 
@@ -35,16 +40,34 @@ func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *D
 				continue
 			}
 
-			disks = append(disks, disk)
+			if !isAvailForExt(disk, minDiskSpace) {
+				continue
+			}
+
+			if disk.GetType() == metapb.DiskType_Disk_NVMe {
+				nvme = append(nvme, disk)
+			} else {
+				sata = append(sata, disk)
+			}
+
 		}
 	}
 
 	return &DiskPicker{
-		disks:           disks,
+		disksNVMe:       nvme,
+		disksSATA:       sata,
 		zBufVers:        verExec[:off],
-		minDiskSpace:    minDiskSpace,
 		isolationLevels: isolationLevels,
 	}
+}
+
+// isAvailForExt checks if the disk has enough space for making a new extent.
+func isAvailForExt(d *metapb.Disk, minSpace uint64) bool {
+	avail := d.Size_ - d.GetUsed()
+	if avail < minSpace {
+		return false
+	}
+	return true
 }
 
 // PickOne returns the disk to add an extent.
@@ -58,9 +81,7 @@ func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *D
 func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
 
 	fs := []filter.Filter{
-		&filter.DiskTypeFilter{Exp: diskType},
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
-		filter.NewDiskThresholdFilter(r.minDiskSpace),
 		&filter.ExtVersionFilter{
 			Exp:       extVersion,
 			Exception: r.zBufVers,
@@ -74,7 +95,14 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 	selected := filter.DiskPool.Get().([]*metapb.Disk)
 	defer filter.DiskPool.Put(selected[:0])
 
-	disk := filter.NewCandidates(r.disks).
+	var disks []*metapb.Disk
+	if diskType == metapb.DiskType_Disk_NVMe {
+		disks = r.disksNVMe
+	} else {
+		disks = r.disksSATA
+	}
+
+	disk := filter.NewCandidates(disks).
 		FilterTarget(selected, fs...).
 		Sort(filter.DiskScoreComparer()). // TODO no need sort, just pick largest
 		PickLast()                        // Score higher, the better.
@@ -82,6 +110,45 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 	return disk
 }
 
-func (r *DiskPicker) PickOneFast(extVersion uint32, diskType metapb.DiskType, coLocationDisks []*metapb.Disk) *metapb.Disk {
-	return nil
+// PickOneFast picks up a disk in a fast way.
+// It relies on two random choice algorithm's power & using default settings for speeding up filter:
+// 1. The isolation level is instance.
+// 2. Assume all instance support ext.v1 which is just what we need
+func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*metapb.Disk) *metapb.Disk {
+
+	var coInsID0, coInsID1 string
+
+	if len(coLocationDisks) != 0 {
+		coInsID0 = coLocationDisks[0].GetInstanceId()
+		if len(coLocationDisks) > 1 { // 3 replicas.
+			coInsID1 = coLocationDisks[1].GetInstanceId()
+		}
+	}
+
+	var d0, d1 *metapb.Disk
+
+	if diskType == metapb.DiskType_Disk_NVMe {
+		for {
+			d0 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
+			insID := d0.GetInstanceId()
+			if insID == coInsID0 || insID == coInsID1 {
+				continue
+			}
+			break
+		}
+		for {
+			d1 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
+			insID := d1.GetInstanceId()
+			if insID == coInsID0 || insID == coInsID1 {
+				continue
+			}
+			break
+		}
+	}
+
+	if filter.SpaceScore(d0) > filter.SpaceScore(d1) {
+		return d0
+	}
+
+	return d1
 }

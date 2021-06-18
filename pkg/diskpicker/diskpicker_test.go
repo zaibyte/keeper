@@ -11,20 +11,36 @@ import (
 // Test PickOne perf with large disks set.
 func BenchmarkDiskPicker_PickOneLarge(b *testing.B) {
 
-	benchDiskPicker_PickOne(b, 256, 16)
+	benchDiskPicker_PickOne(b, 256, 16, false)
 }
 
 // Test PickOne perf with middle disks set.
 func BenchmarkDiskPicker_PickOneMid(b *testing.B) {
-	benchDiskPicker_PickOne(b, 16, 16)
+	benchDiskPicker_PickOne(b, 16, 16, false)
 }
 
 // Test PickOne perf with small disks set.
 func BenchmarkDiskPicker_PickOneSmall(b *testing.B) {
-	benchDiskPicker_PickOne(b, 3, 16)
+	benchDiskPicker_PickOne(b, 3, 16, false)
 }
 
-func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
+// Test PickOne perf with large disks set.
+func BenchmarkDiskPicker_PickOneLargeFast(b *testing.B) {
+
+	benchDiskPicker_PickOne(b, 256, 16, true)
+}
+
+// Test PickOne perf with middle disks set.
+func BenchmarkDiskPicker_PickOneMidFast(b *testing.B) {
+	benchDiskPicker_PickOne(b, 16, 16, true)
+}
+
+// Test PickOne perf with small disks set.
+func BenchmarkDiskPicker_PickOneSmallFast(b *testing.B) {
+	benchDiskPicker_PickOne(b, 3, 16, true)
+}
+
+func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int, isFast bool) {
 
 	zBufs := make([]*metapb.ZBuf, zbuf)
 
@@ -66,6 +82,10 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int) {
 	b.ResetTimer()
 
 	for j := 0; j < b.N; j++ {
-		_ = dp.PickOne(settings.ExtV1, metapb.DiskType_Disk_NVMe, nil)
+		if !isFast {
+			_ = dp.PickOne(settings.ExtV1, metapb.DiskType_Disk_NVMe, nil)
+		} else {
+			_ = dp.PickOneFast(metapb.DiskType_Disk_NVMe, nil)
+		}
 	}
 }
