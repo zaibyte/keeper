@@ -18,7 +18,7 @@ type DiskPicker struct {
 	isolationLevels []string
 }
 
-// New creates a new DiskPicker. zBufs should be got from Cluster.GetAllZBufs with ZBuf_Up state.
+// New creates a new DiskPicker. zBufs should be got from Cluster.GetZBufs with ZBuf_Up state.
 func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *DiskPicker {
 
 	nvme := make([]*metapb.Disk, 0, 4*len(zBufs))  // Assume each instance has 4 nvme disks is a good start.

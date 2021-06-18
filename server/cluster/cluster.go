@@ -82,9 +82,10 @@ type CMember interface {
 
 // ZBufer provides methods to access ZBuf (include Disks which belong to a certain ZBuf) info in Cluster.
 type ZBufer interface {
-	// GetAllZBufs gets all *metapb.ZBuf in this box.
+	// GetZBufs gets []*metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error)
+	// Using metapb.ZBufState_ZBuf_All for getting all zBufs.
+	GetZBufs(ctx context.Context, state metapb.ZBufState) ([]*metapb.ZBuf, error)
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error)
@@ -101,7 +102,7 @@ type ZBufer interface {
 	// Only in tombstone state could be removed, if not return an error.
 	RemoveZBuf(ctx context.Context, id string) error
 
-	Disker
+	Disker // Disk is element of zBuf.
 }
 
 // Disker provides methods to control disks.

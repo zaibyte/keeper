@@ -122,7 +122,7 @@ func (s *Server) GetAllZBufs(ctx context.Context, request *keeperpb.RequestHeade
 		return nil, err
 	}
 
-	zbufs, err := s.cluster.GetAllZBufs(ctx)
+	zbufs, err := s.cluster.GetZBufs(ctx)
 	if err != nil {
 		return nil, err
 	}
