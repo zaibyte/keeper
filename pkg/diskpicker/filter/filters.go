@@ -13,12 +13,13 @@ type Filter interface {
 }
 
 // SelectTargetDisks selects disks that be selected as target disk from the list.
-func SelectTargetDisks(disks, selected []*metapb.Disk, filters []Filter) {
+func SelectTargetDisks(disks, selected []*metapb.Disk, filters []Filter) []*metapb.Disk {
 	for _, d := range disks {
 		if Target(d, filters) {
 			selected = append(selected, d)
 		}
 	}
+	return selected
 }
 
 var DiskPool = &sync.Pool{New: func() interface{} {
