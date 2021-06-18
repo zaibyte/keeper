@@ -8,6 +8,54 @@ import (
 	"testing"
 )
 
+func BenchmarkNew(b *testing.B) {
+
+	// About
+	// 100us: 256*16 disks.
+	// 7us: 16*16 disks.
+	zbuf := 256
+	diskPerIns := 16
+
+	zBufs := make([]*metapb.ZBuf, zbuf)
+
+	for i := 0; i < zbuf; i++ {
+		insID := uid.GenRandInstanceID()
+
+		disks := make(map[string]*metapb.Disk)
+		for j := 0; j < diskPerIns; j++ {
+
+			var dt metapb.DiskType
+			if j < 4 {
+				dt = metapb.DiskType_Disk_NVMe
+			} else {
+				dt = metapb.DiskType_Disk_SATA
+			}
+
+			diskID := uid.GenRandDiskID()
+			disks[diskID] = &metapb.Disk{
+				State:      metapb.DiskState_Disk_ReadWrite,
+				Id:         diskID,
+				Size_:      4096,
+				InstanceId: insID,
+				SN:         "",
+				Type:       dt,
+			}
+		}
+		zBufs[i] = &metapb.ZBuf{
+			State:             metapb.ZBufState_ZBuf_Up,
+			Id:                insID,
+			Address:           []string{"addr"},
+			Disks:             disks,
+			SupportedVersions: []uint32{uint32(settings.ExtV1)},
+			LastHeartbeat:     0,
+		}
+	}
+
+	for i := 0; i < b.N; i++ {
+		_ = New(zBufs, 0, []string{settings.DefaultIsolationLevel})
+	}
+}
+
 // Test PickOne perf with large disks set.
 func BenchmarkDiskPicker_PickOneLarge(b *testing.B) {
 
