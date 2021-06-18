@@ -20,7 +20,7 @@ func TestLoadBalancePickOneFast(t *testing.T) {
 }
 
 func testLoadBalancePickOne(t *testing.T, isFast bool) {
-	zbuf := 256
+	zbuf := 128
 	diskPerIns := 16
 	dSize := 100
 

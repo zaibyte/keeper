@@ -111,6 +111,9 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 }
 
 // PickOneFast picks up a disk in a fast way.
+// We could only get extra benefit when we need use the same *DiskPicker to pick up disk round & round.
+// & TODO I should review the paper (two random choices) for confirming it could work.
+//
 // It relies on two random choice algorithm's power & using default settings for speeding up filter:
 // 1. The isolation level is instance.
 // 2. Assume all instance support ext.v1 which is just what we need
