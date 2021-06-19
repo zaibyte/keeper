@@ -133,7 +133,9 @@ type Extenter interface {
 	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
 	// PutExtents puts/updates new/old extents.
 	// exts could be in different groups.
-	// If it's new extents, version must be non-zero.
+	// If it's new extents, version must be non-zero,
+	// extent_id will be assigned inside stm, any extent_id in params will be ignored.
+	//
 	// If update old extents, version must be zero.
 	PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error
 }

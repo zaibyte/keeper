@@ -22,8 +22,8 @@ import (
 	rconfig "github.com/lni/dragonboat/v3/config"
 )
 
-// Cluster providing strong consistence distributed service for Keeper.
-type Cluster struct {
+// Meta implements meta.Client.
+type Meta struct {
 	ClusterID uint64
 	NodeID    uint64
 
@@ -32,10 +32,10 @@ type Cluster struct {
 	nh  *dragonboat.NodeHost
 }
 
-var _ meta.Client = new(Cluster) // Cluster should implement cluster.Cluster
+var _ meta.Client = new(Meta) // Meta should implement meat.Client
 
-// NewRaftCluster creates a RaftCluster instance.
-func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
+// New creates a meta.Client instance which relies on a raft cluster.
+func New(cfg *xraft.Config) (meta.Client, error) {
 
 	setLogger() // Using zaipkg/xlog.
 
@@ -66,10 +66,10 @@ func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
 		return nil, err
 	}
 
-	return &Cluster{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+	return &Meta{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
 }
 
-func (c *Cluster) Start() error {
+func (c *Meta) Start() error {
 
 	initialMembers := c.cfg.Member.InitialMembers
 	nh := c.nh
@@ -80,11 +80,11 @@ func (c *Cluster) Start() error {
 	return nil
 }
 
-func (c *Cluster) Stop() {
+func (c *Meta) Stop() {
 	c.nh.Stop()
 }
 
-func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
+func (c *Meta) GetVersion(ctx context.Context) (uint64, error) {
 
 	sm := &stmpb.Statement{
 		Scope: ScopeVersion,
@@ -97,20 +97,20 @@ func (c *Cluster) GetVersion(ctx context.Context) (uint64, error) {
 	return v.(uint64), nil
 }
 
-func (c *Cluster) GetClusterID() uint64 {
+func (c *Meta) GetClusterID() uint64 {
 	return c.ClusterID
 }
 
-func (c *Cluster) GetNodeID() uint64 {
+func (c *Meta) GetNodeID() uint64 {
 	return c.NodeID
 }
 
-func (c *Cluster) GetLeaderID() (uint64, bool, error) {
+func (c *Meta) GetLeaderID() (uint64, bool, error) {
 
 	return c.nh.GetLeaderID(c.ClusterID)
 }
 
-func (c *Cluster) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
+func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeKeeper,
@@ -147,7 +147,7 @@ func (c *Cluster) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, 
 	}, nil
 }
 
-func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
+func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -172,12 +172,12 @@ func (c *Cluster) AddKeeper(ctx context.Context, nodeID uint64, addr string) err
 	return err
 }
 
-func (c *Cluster) AddNode(ctx context.Context, nodeID uint64, addr string) error {
+func (c *Meta) AddNode(ctx context.Context, nodeID uint64, addr string) error {
 
 	return c.nh.SyncRequestAddNode(ctx, c.ClusterID, nodeID, addr, 0)
 }
 
-func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
+func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
@@ -204,7 +204,7 @@ func (c *Cluster) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
 }
 
-func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
+func (c *Meta) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeZbuf,
@@ -223,7 +223,7 @@ func (c *Cluster) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
 	return v.([]*metapb.ZBuf), nil
 }
 
-func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
+func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return nil, err
@@ -269,7 +269,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 	return resp, nil
 }
 
-func (c *Cluster) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
+func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
 	key := []byte(id)
 
@@ -291,7 +291,7 @@ func (c *Cluster) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) 
 	return v.(*metapb.ZBuf), nil
 }
 
-func (c *Cluster) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) error {
+func (c *Meta) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) error {
 
 	val, err := params.Marshal()
 	if err != nil {
@@ -321,7 +321,7 @@ func (c *Cluster) OfflineZBuf(ctx context.Context, id string, params *stmpb.Offl
 	return err
 }
 
-func (c *Cluster) RemoveZBuf(ctx context.Context, id string) error {
+func (c *Meta) RemoveZBuf(ctx context.Context, id string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -344,7 +344,7 @@ func (c *Cluster) RemoveZBuf(ctx context.Context, id string) error {
 	return err
 }
 
-func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, params *stmpb.OfflineParams) error {
+func (c *Meta) OfflineDisk(ctx context.Context, diskID string, params *stmpb.OfflineParams) error {
 
 	val, err := params.Marshal()
 	if err != nil {
@@ -374,7 +374,7 @@ func (c *Cluster) OfflineDisk(ctx context.Context, diskID string, params *stmpb.
 	return err
 }
 
-func (c *Cluster) RemoveDisk(ctx context.Context, diskID string) error {
+func (c *Meta) RemoveDisk(ctx context.Context, diskID string) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -397,7 +397,7 @@ func (c *Cluster) RemoveDisk(ctx context.Context, diskID string) error {
 	return err
 }
 
-func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
+func (c *Meta) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
@@ -415,7 +415,7 @@ func (c *Cluster) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
 	return v.([]*metapb.Group), nil
 }
 
-func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
+func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
@@ -438,7 +438,7 @@ func (c *Cluster) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error
 	return v.(*metapb.Group), nil
 }
 
-func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
+func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
 
 	key := make([]byte, uid.InstanceIDLen+uid.DiskIDLen+4)
 	copy(key[:uid.InstanceIDLen], xstrconv.ToBytes(instanceID))
@@ -463,7 +463,7 @@ func (c *Cluster) GetExtent(ctx context.Context, instanceID, diskID string, extI
 	return v.([]*metapb.Extent), nil
 }
 
-func (c *Cluster) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
+func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -495,7 +495,7 @@ func (c *Cluster) PutExtents(ctx context.Context, exts *metapb.Extents, version 
 	return err
 }
 
-func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
+func (c *Meta) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
 	key := make([]byte, len(cnt)*(8+4))
 	i := 0
 	for attr, n := range cnt {
@@ -522,7 +522,7 @@ func (c *Cluster) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) 
 	return v.(map[uint64]*metapb.Groups), nil
 }
 
-func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
+func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
@@ -541,7 +541,7 @@ func (c *Cluster) ListCollapse(ctx context.Context) ([]uint32, error) {
 	return v.([]uint32), nil
 }
 
-func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
+func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return err
@@ -565,7 +565,7 @@ func (c *Cluster) RemoveCollapse(ctx context.Context, id uint32) error {
 	return err
 }
 
-func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeOffline,
 		Method: MethodOfflineGet,
@@ -583,7 +583,7 @@ func (c *Cluster) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
 	return v.([]*metapb.OfflineJob), nil
 }
 
-func (c *Cluster) Dump(ctx context.Context) (*stmpb.Dump, error) {
+func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeSTM,
 		Method: MethodStmDump,

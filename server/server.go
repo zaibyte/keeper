@@ -74,7 +74,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	gs := xhandle.registerGRPC(s)
 	s.grpcSvr = gs
 
-	c, err := raft.NewRaftCluster(&cfg.Raft)
+	c, err := raft.New(&cfg.Raft)
 	if err != nil {
 		return nil, err
 	}
