@@ -413,8 +413,14 @@ func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uin
 	if err != nil {
 		return err
 	}
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose extent async.
-	return err
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return err
+	}
+	if ret.Value == meta.StmRejected {
+		return orpc.ErrSTMRejected
+	}
+	return nil
 }
 
 func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
