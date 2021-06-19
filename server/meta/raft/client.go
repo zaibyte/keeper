@@ -32,6 +32,52 @@ type Meta struct {
 	nh  *dragonboat.NodeHost
 }
 
+type getZBufsRet struct {
+	zBufs   []*metapb.ZBuf
+	version uint64
+}
+
+func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error) {
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, uint32(state))
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeZbuf,
+		Method: MethodZbufGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	if v == nil {
+		return nil, 0, orpc.ErrNotFound
+	}
+
+	ret := v.(*getZBufsRet)
+
+	return ret.zBufs, ret.version, nil
+}
+
+func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
+	panic("implement me")
+}
+
+func (c *Meta) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
+	panic("implement me")
+}
+
+func (c *Meta) OfflineDisk(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
+	panic("implement me")
+}
+
+func (c *Meta) RemoveDisk(ctx context.Context, instanceID, diskID string) error {
+	panic("implement me")
+}
+
 var _ meta.Client = new(Meta) // Meta should implement meat.Client
 
 // New creates a meta.Client instance which relies on a raft cluster.
@@ -202,25 +248,6 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	}
 
 	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
-}
-
-func (c *Meta) GetAllZBufs(ctx context.Context) ([]*metapb.ZBuf, error) {
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
-		Method: MethodZbufGet,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	return v.([]*metapb.ZBuf), nil
 }
 
 func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
