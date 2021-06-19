@@ -49,7 +49,7 @@ const (
 
 	MethodGroupsGet
 	MethodGroupGet
-
+	MethodExtentParamsPut
 	MethodExtentGet
 	MethodExtentPut // Update existed extents.
 	MethodExtentAdd // Adding new extents.

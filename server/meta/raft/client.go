@@ -137,10 +137,6 @@ func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, err
 }
 
 func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
 
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
@@ -157,6 +153,10 @@ func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error 
 		return err
 	}
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
 }
@@ -167,11 +167,6 @@ func (c *Meta) AddNode(ctx context.Context, nodeID uint64, addr string) error {
 }
 
 func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
 
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
@@ -185,6 +180,10 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
 	_, err = c.nh.Propose(session, cmd, 3*time.Second)
 	if err != nil {
 		return err
@@ -246,10 +245,6 @@ func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 }
 
 func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return nil, err
-	}
 
 	value, err := zBuf.Marshal()
 	if err != nil {
@@ -268,6 +263,10 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 		return nil, err
 	}
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return nil, err
+	}
 	ret, err := c.nh.SyncPropose(ctx, session, cmd)
 	if err != nil {
 		return nil, err
@@ -331,6 +330,36 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
 // ---- Implements meta.Extenter ----//
 
+func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, extVersion)
+
+	val, err := params.Marshal()
+	if err != nil {
+		return err
+	}
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeGroup,
+		Method: MethodExtentParamsPut,
+		Key:    key,
+		Value:  val,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
 func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
 
 	key := make([]byte, uid.InstanceIDLen+uid.DiskIDLen+4)
@@ -339,7 +368,7 @@ func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID u
 	binary.LittleEndian.PutUint32(key[uid.InstanceIDLen+uid.DiskIDLen:], extID)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeExtent,
+		Scope:  ScopeGroup,
 		Method: MethodExtentGet,
 		Key:    key,
 	}
@@ -357,10 +386,6 @@ func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID u
 }
 
 func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
 
 	value, err := exts.Marshal()
 	if err != nil {
@@ -373,7 +398,7 @@ func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uin
 	}
 
 	sm := &stmpb.Statement{
-		Scope:   ScopeExtent,
+		Scope:   ScopeGroup,
 		Method:  method,
 		Value:   value,
 		Version: version,
@@ -384,35 +409,12 @@ func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uin
 		return err
 	}
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
 	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose extent async.
 	return err
-}
-
-func (c *Meta) GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error) {
-	key := make([]byte, len(cnt)*(8+4))
-	i := 0
-	for attr, n := range cnt {
-		binary.LittleEndian.PutUint64(key[i*12:i*12+8], attr)
-		binary.LittleEndian.PutUint32(key[i*12+8:i*12+12], n)
-		i++
-	}
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
-		Method: MethodGroupWritable,
-		Key:    key,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	return v.(map[uint64]*metapb.Groups), nil
 }
 
 func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
@@ -495,32 +497,6 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 		CreatedTs:   uint64(tsc.UnixNano()),
 		Stm:         p,
 	}, nil
-}
-
-func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint64(key, nodeID)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeMember,
-		Method: MethodKeeperAdd,
-		Key:    key,
-		Value:  []byte(addr),
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
-	return err
 }
 
 func (c *Meta) Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
