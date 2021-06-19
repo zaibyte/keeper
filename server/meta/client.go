@@ -122,7 +122,7 @@ type Extenter interface {
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
 	// 4. If extID, diskID, instanceID are all zero, return all extents.
 	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
-	// PutExtents puts/updates new/old extents.
+	// PutExtents adds/updates new/old extents.
 	// exts could be in different groups.
 	// If it's new extents, version must be non-zero,
 	// extent_id will be assigned inside stm, any extent_id in params will be ignored.
@@ -145,12 +145,20 @@ type Lifecycler interface {
 	// More discussion see: https://g.tesamc.com/IT/keeper/issues/130
 	RemoveCollapse(ctx context.Context, id uint32) error
 
+	// OfflinePrepare prepares offline job by getting necessary states & stm version.
+	// If offline job is already existed, return the job & nil error.
+	// Offline zBuf: pass instanceID, keep diskID empty.
+	// Offline disk: pass instanceID & diskID.
+	// The return extents are extents belong to zBuf/disk should be offline.
+	OfflinePrepare(ctx context.Context, instanceID, diskID string) (
+		job *metapb.OfflineJob, zBufs []*metapb.ZBuf, exts []*metapb.Extents, version uint64, err error)
+
 	// Offline sets instance/disk offline.
 	// Return *metapb.OfflineJob if succeed.
 	// If offline job is already existed, return the job too.
 	// Offline zBuf: pass instanceID, keep diskID empty.
 	// Offline disk: pass instanceID & diskID.
-	Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error)
+	Offline(ctx context.Context, instanceID, diskID string, reason metapb.OfflineReason) (off *metapb.OfflineJob, err error)
 
 	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
