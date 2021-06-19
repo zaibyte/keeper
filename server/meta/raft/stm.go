@@ -43,15 +43,12 @@ const (
 	MethodKeeperGet
 	MethodKeeperRemove
 
-	MethodZbufGet
-	MethodZbufPut
-	MethodZbufOffline
-	MethodZbufRemove
+	MethodZBufsGet
+	MethodZBufGet
+	MethodZBufPut
 
+	MethodGroupsGet
 	MethodGroupGet
-	MethodGroupWritable
-	MethodGroupCollapse
-	MethodGroupCollapseRemove
 
 	MethodExtentGet
 	MethodExtentPut // Update existed extents.
@@ -83,7 +80,7 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 			Keepers: make(map[uint64]string),
 
-			Zbufs: make(map[string]*metapb.ZBuf),
+			ZBufs: make(map[string]*metapb.ZBuf),
 
 			LastGroupId: 0,
 			NextGroupId: 1,
@@ -123,12 +120,12 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		}
 	case ScopeZBuf:
 		switch method {
-		case MethodZbufPut:
-			return s.putZbuf(sm)
-		case MethodZbufOffline:
-			return s.offlineZbuf(sm)
-		case MethodZbufRemove:
-			return s.removeZbuf(sm)
+		case MethodZBufPut:
+			return s.putZBuf(sm)
+		case MethodZBufOffline:
+			return s.offlineZBuf(sm)
+		case MethodZBufRemove:
+			return s.removeZBuf(sm)
 		}
 	case ScopeGroup:
 		switch method {
@@ -183,7 +180,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		}
 	case ScopeZBuf:
 		switch method {
-		case MethodZbufGet:
+		case MethodZBufGet:
 		}
 	case ScopeGroup:
 		switch method {
@@ -264,26 +261,26 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-// getZbuf provides abilities of getting single/all zbufs.STM.
-func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
+// getZBuf provides abilities of getting single/all zbufs.STM.
+func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
 	var id uint32
 	if sm.GetKey() != nil {
 		id = binary.LittleEndian.Uint32(sm.GetKey())
 	}
 	if id != 0 {
-		ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
+		ret := proto.Clone(s.STM.ZBufs[id]).(*metapb.ZBuf)
 		return ret, nil
 	}
 
-	ret := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
-	for _, zb := range s.STM.Zbufs {
+	ret := make([]*metapb.ZBuf, 0, len(s.STM.ZBufs))
+	for _, zb := range s.STM.ZBufs {
 		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
 	}
 	return ret, nil
 }
 
-func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
+func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 	id := string(sm.GetKey())
 	zbuf := new(metapb.ZBuf)
 	err := zbuf.Unmarshal(sm.GetValue())
@@ -295,7 +292,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	}
 
 	var needRepair []string
-	old, ok := s.STM.Zbufs[id]
+	old, ok := s.STM.ZBufs[id]
 	if ok {
 		// TODO handle updateZBuf return
 		needRepair = updateZBuf(old, zbuf)
@@ -311,7 +308,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 		// TODO call method to create offline job
 	}
 
-	s.STM.Zbufs[id] = zbuf
+	s.STM.ZBufs[id] = zbuf
 
 	states := new(keeperpb.ZBufStateResponse)
 	states.State = zbuf.GetState()
@@ -332,7 +329,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 // because the inconsistency may happen between zbuf server & keeper's stm,
 // we must check old states and fix the inconsistency in new one.
 //
-// UpdateZbuf will only updates the elements which new one has.
+// UpdateZBuf will only updates the elements which new one has.
 // If doesn't have, elements in old one will be copied into new one.
 func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) []string {
 
@@ -378,14 +375,14 @@ func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) []string {
 	return needRepair
 }
 
-func (s *ISTM) offlineZbuf(sm *stmpb.Statement) (stm.Result, error) {
+func (s *ISTM) offlineZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
 }
 
-func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {
+func (s *ISTM) removeZBuf(sm *stmpb.Statement) (stm.Result, error) {
 	id := binary.LittleEndian.Uint32(sm.GetKey())
 
-	delete(s.STM.Zbufs, id)
+	delete(s.STM.ZBufs, id)
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
@@ -422,7 +419,7 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 		return ret, nil
 	}
 
-	ret := make([]*metapb.Group, 0, len(s.STM.Zbufs))
+	ret := make([]*metapb.Group, 0, len(s.STM.ZBufs))
 	for _, zb := range s.STM.Groups {
 		ret = append(ret, proto.Clone(zb).(*metapb.Group))
 	}
@@ -513,7 +510,7 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 	zbufID := binary.LittleEndian.Uint32(sm.GetKey()[:4])
 	diskID := binary.LittleEndian.Uint32(sm.GetKey()[4:8])
 
-	delete(s.STM.Zbufs[zbufID].GetDisks(), diskID)
+	delete(s.STM.ZBufs[zbufID].GetDisks(), diskID)
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 

@@ -207,7 +207,7 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeZBuf,
-		Method: MethodZbufGet,
+		Method: MethodZBufsGet,
 		Key:    key,
 	}
 
@@ -229,7 +229,7 @@ func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeZBuf,
-		Method: MethodZbufGet,
+		Method: MethodZBufGet,
 		Key:    xstrconv.ToBytes(id),
 	}
 
@@ -258,7 +258,7 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeZBuf,
-		Method: MethodZbufPut,
+		Method: MethodZBufPut,
 		Key:    xstrconv.ToBytes(zBuf.GetId()),
 		Value:  value,
 	}
@@ -281,10 +281,17 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 	return resp, nil
 }
 
-func (c *Meta) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
+// ---- Implements meta.Grouper ----//
+
+func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, uint32(state))
+
 	sm := &stmpb.Statement{
 		Scope:  ScopeGroup,
-		Method: MethodGroupGet,
+		Method: MethodGroupsGet,
+		Key:    key,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -321,6 +328,8 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
 	return v.(*metapb.Group), nil
 }
+
+// ---- Implements meta.Extenter ----//
 
 func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
 
@@ -486,10 +495,6 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 		CreatedTs:   uint64(tsc.UnixNano()),
 		Stm:         p,
 	}, nil
-}
-
-func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
-	panic("implement me")
 }
 
 func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
