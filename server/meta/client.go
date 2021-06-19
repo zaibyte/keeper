@@ -152,21 +152,18 @@ type Lifecycler interface {
 	// More discussion see: https://g.tesamc.com/IT/keeper/issues/130
 	RemoveCollapse(ctx context.Context, id uint32) error
 
-	// OfflineZBuf sets zBuf instance offline.
+	// Offline sets instance/disk offline.
 	// Return *metapb.OfflineJob if succeed.
 	// If offline job is already existed, return the job too.
-	OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error)
-	// RemoveZBuf removes ZBuf instance.
-	// Only in tombstone state could be removed, if not return an error.
-	RemoveZBuf(ctx context.Context, id string) error
+	// Offline zBuf: pass instanceID, keep diskID empty.
+	// Offline disk: pass instanceID & diskID.
+	Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error)
 
-	// OfflineDisk sets disk offlien.
-	// Return *metapb.OfflineJob if succeed.
-	// If offline job is already existed, return the job too.
-	OfflineDisk(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error)
-	// RemoveDisk removes disk.
+	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
-	RemoveDisk(ctx context.Context, instanceID, diskID string) error
+	// Remove zBuf: pass instanceID, keep diskID empty.
+	// Remove disk: pass instanceID & diskID.
+	Remove(ctx context.Context, instanceID, diskID string) error
 }
 
 type Jober interface {

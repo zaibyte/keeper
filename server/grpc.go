@@ -202,7 +202,7 @@ func (s *Server) RemoveDisk(ctx context.Context, request *keeperpb.DiskRequest) 
 		return nil, err
 	}
 
-	err := s.cluster.RemoveDisk(ctx, request.GetInstanceId(), request.GetDiskId())
+	err := s.cluster.Remove(ctx, request.GetInstanceId(), request.GetDiskId())
 	if err != nil {
 		return nil, err
 	}

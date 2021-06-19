@@ -32,37 +32,8 @@ type Meta struct {
 	nh  *dragonboat.NodeHost
 }
 
-type getZBufsRet struct {
-	zBufs   []*metapb.ZBuf
-	version uint64
-}
-
-func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error) {
-
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, uint32(state))
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
-		Method: MethodZbufGet,
-		Key:    key,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	if v == nil {
-		return nil, 0, orpc.ErrNotFound
-	}
-
-	ret := v.(*getZBufsRet)
-
-	return ret.zBufs, ret.version, nil
-}
-
 func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
+
 	panic("implement me")
 }
 
@@ -248,6 +219,36 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	}
 
 	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
+}
+
+type getZBufsRet struct {
+	zBufs   []*metapb.ZBuf
+	version uint64
+}
+
+func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error) {
+
+	key := make([]byte, 4)
+	binary.LittleEndian.PutUint32(key, uint32(state))
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeZbuf,
+		Method: MethodZbufGet,
+		Key:    key,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	if v == nil {
+		return nil, 0, orpc.ErrNotFound
+	}
+
+	ret := v.(*getZBufsRet)
+
+	return ret.zBufs, ret.version, nil
 }
 
 func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
