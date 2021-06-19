@@ -47,11 +47,6 @@ type Client interface {
 	Grouper
 
 	Lifecycler
-
-	// Dump dumps state machine to binary for migrating to a new state machine.
-	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
-	// new state machine structure.
-	Dump(ctx context.Context) (d *stmpb.Dump, err error)
 }
 
 // Member provides methods to access keeper cluster members.
@@ -142,7 +137,9 @@ type Extenter interface {
 
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.
 type Lifecycler interface {
-	Jober
+	// ListOffline lists offline jobs.
+	ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
+
 	// ListCollapse lists collapse groups.
 	ListCollapse(ctx context.Context) ([]uint32, error)
 	// RemoveCollapse removes collapse group by its id after manual fixing, and these things would be done:
@@ -164,10 +161,9 @@ type Lifecycler interface {
 	// Remove zBuf: pass instanceID, keep diskID empty.
 	// Remove disk: pass instanceID & diskID.
 	Remove(ctx context.Context, instanceID, diskID string) error
-}
 
-type Jober interface {
-	// ListOffline lists offline jobs.
-	ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
-	// TODO I think offline job is enough for tracing.
+	// Dump dumps state machine to binary for migrating to a new state machine.
+	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
+	// new state machine structure.
+	Dump(ctx context.Context) (d *stmpb.Dump, err error)
 }
