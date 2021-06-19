@@ -29,6 +29,38 @@ import (
 	stm "github.com/lni/dragonboat/v3/statemachine"
 )
 
+// Scopes.
+const (
+	ScopeMember = iota
+	ScopeZbuf
+	ScopeGroup
+	ScopeLifeCycle
+)
+
+// Methods.
+const (
+	MethodKeeperAdd = iota
+	MethodKeeperGet
+	MethodKeeperRemove
+
+	MethodZbufGet
+	MethodZbufPut
+	MethodZbufOffline
+	MethodZbufRemove
+
+	MethodGroupGet
+	MethodGroupWritable
+	MethodGroupCollapse
+	MethodGroupCollapseRemove
+	MethodExtentGet
+	MethodExtentPut // Update existed extents.
+	MethodExtentAdd // Adding new extents.
+
+	MethodOfflineGet = iota
+
+	MethodStmDump
+)
+
 // ISTM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
 type ISTM struct {
 	// Protobuf has a hard limit of 2GB, enough for Keeper STM.
@@ -81,7 +113,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	var f func(sm *stmpb.Statement) (stm.Result, error)
 
 	switch scope {
-	case ScopeKeeper:
+	case ScopeMember:
 		switch method {
 		case MethodKeeperAdd:
 			f = s.addKeeper
@@ -144,7 +176,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		switch method {
 		case MethodVersionGet:
 		}
-	case ScopeKeeper:
+	case ScopeMember:
 		switch method {
 		case MethodKeeperGet:
 		}
@@ -162,7 +194,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		switch method {
 		case MethodExtentGet:
 		}
-	case ScopeOffline:
+	case ScopeLifeCycle:
 		switch method {
 		case MethodOfflineGet:
 		}
@@ -203,31 +235,9 @@ func (s *ISTM) Close() error {
 	return nil
 }
 
-// Scopes in stmpb.Statement.
-const (
-	ScopeVersion = iota
-	ScopeKeeper
-	ScopeZbuf
-	ScopeGroup
-	ScopeDisk
-	ScopeExtent
-	ScopeOffline
-	ScopeSTM
-)
-
-const (
-	MethodVersionGet = iota
-)
-
 func (s *ISTM) getVersion(_sm *stmpb.Statement) (interface{}, error) {
 	return s.STM.GetVersion(), nil
 }
-
-const (
-	MethodKeeperAdd = iota
-	MethodKeeperGet
-	MethodKeeperRemove
-)
 
 func (s *ISTM) getKeepers(_sm *stmpb.Statement) (interface{}, error) {
 
@@ -252,13 +262,6 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	delete(s.STM.Keepers, nodeID)
 	return stm.Result{Value: meta.StmApplied}, nil
 }
-
-const (
-	MethodZbufGet = iota
-	MethodZbufPut
-	MethodZbufOffline
-	MethodZbufRemove
-)
 
 // getZbuf provides abilities of getting single/all zbufs.STM.
 func (s *ISTM) getZbuf(sm *stmpb.Statement) (interface{}, error) {
@@ -408,13 +411,6 @@ func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.Z
 	picker := diskpicker.New(disks, zbufs, params.MinDiskSpace, params.IsolationLevels)
 }
 
-const (
-	MethodGroupGet = iota
-	MethodGroupWritable
-	MethodGroupCollapse
-	MethodGroupCollapseRemove
-)
-
 func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 	var id uint32
 	if sm.GetKey() != nil {
@@ -522,12 +518,6 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 
 const (
 	MethodDiskIDAllocate = iota
-)
-
-const (
-	MethodExtentGet = iota
-	MethodExtentPut // Update existed extents.
-	MethodExtentAdd // Adding new extents.
 )
 
 func (s *ISTM) getExtent(sm *stmpb.Statement) (interface{}, error) {
@@ -679,15 +669,7 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-const (
-	MethodOfflineGet = iota
-)
-
 // TODO stm binary order encoding/decoding
-
-const (
-	MethodStmDump = iota
-)
 
 func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
 	return s.STM.Marshal()

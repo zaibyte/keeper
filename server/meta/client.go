@@ -92,17 +92,13 @@ type ZBufer interface {
 
 // Grouper provides methods to access Group info in Client.
 type Grouper interface {
-	// GetAllGroups gets all *metapb.Group in this box.
+	// GetGroups gets []*metapb.Group in this box.
 	// Any return could be ignored if error is not nil.
-	GetAllGroups(ctx context.Context) ([]*metapb.Group, error)
+	// Using metapb.GroupState_Group_All for getting all groups.
+	GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error)
 	// GetGroup gets *metapb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
-	// GetWritableGroups get writable group_attr:groups.
-	// Any return could be ignored if error is not nil.
-	// If cnt is nil, return all writable groups.
-	// Return group_attr:groups.
-	GetWritableGroups(ctx context.Context, cnt map[uint64]uint32) (map[uint64]*metapb.Groups, error)
 
 	Extenter // Extent is the element of group.
 }

@@ -34,18 +34,35 @@ type Meta struct {
 
 func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, nodeID)
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeMember,
+		Method: MethodKeeperAdd,
+		Key:    key,
+		Value:  []byte(addr),
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
+func (c *Meta) Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
 	panic("implement me")
 }
 
-func (c *Meta) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
-	panic("implement me")
-}
-
-func (c *Meta) OfflineDisk(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
-	panic("implement me")
-}
-
-func (c *Meta) RemoveDisk(ctx context.Context, instanceID, diskID string) error {
+func (c *Meta) Remove(ctx context.Context, instanceID, diskID string) error {
 	panic("implement me")
 }
 
@@ -130,7 +147,7 @@ func (c *Meta) GetLeaderID() (uint64, bool, error) {
 func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeKeeper,
+		Scope:  ScopeMember,
 		Method: MethodKeeperGet,
 	}
 
@@ -174,7 +191,7 @@ func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error 
 	binary.LittleEndian.PutUint64(key, nodeID)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeKeeper,
+		Scope:  ScopeMember,
 		Method: MethodKeeperAdd,
 		Key:    key,
 		Value:  []byte(addr),
@@ -204,7 +221,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
 	sm := &stmpb.Statement{
-		Scope:  ScopeKeeper,
+		Scope:  ScopeMember,
 		Method: MethodKeeperRemove,
 		Key:    key,
 	}
@@ -595,7 +612,7 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 
 func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
 	sm := &stmpb.Statement{
-		Scope:  ScopeOffline,
+		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineGet,
 	}
 
