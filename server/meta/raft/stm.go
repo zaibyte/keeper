@@ -41,20 +41,27 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 	return &ISTM{
 		STM: &stmpb.STM{
+			// All ids start from 1, for checking non-nil value easier.
+			Version: 1,
+
+			BoxId:     clusterID,
 			ClusterId: clusterID,
 			NodeId:    nodeID,
 
-			Keepers:  make(map[uint64]string),
-			Zbufs:    make(map[string]*metapb.ZBuf),
-			Groups:   make(map[uint32]*metapb.Group),
-			Clones:   make(map[uint64]uint32),
-			Offlines: make(map[uint64]*metapb.OfflineJob),
+			Keepers: make(map[uint64]string),
 
-			// All ids start from 1, for checking non-nil value easier.
-			Version:   1,
+			Zbufs: make(map[string]*metapb.ZBuf),
+
+			LastGroupId: 0,
+			NextGroupId: 1,
+			Groups:      make(map[uint32]*metapb.Group),
+
+			Offlines:  make(map[uint64]*metapb.OfflineJob),
+			Clones:    make(map[uint64]uint32),
 			NextJobId: 1,
+			Collapse:  make([]uint32, 0, 16), // 16 is a good beginning, it's rare that collapse groups reaches the capacity.
 
-			Collapse: make([]uint32, 0, 16), // 16 is a good beginning, it's rare that collapse groups reaches the capacity.
+			ExtParams: make(map[uint32]*stmpb.ExtParams),
 		},
 	}
 }
