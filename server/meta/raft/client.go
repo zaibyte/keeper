@@ -32,40 +32,6 @@ type Meta struct {
 	nh  *dragonboat.NodeHost
 }
 
-func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint64(key, nodeID)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeMember,
-		Method: MethodKeeperAdd,
-		Key:    key,
-		Value:  []byte(addr),
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
-	return err
-}
-
-func (c *Meta) Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
-	panic("implement me")
-}
-
-func (c *Meta) Remove(ctx context.Context, instanceID, diskID string) error {
-	panic("implement me")
-}
-
 var _ meta.Client = new(Meta) // Meta should implement meat.Client
 
 // New creates a meta.Client instance which relies on a raft cluster.
@@ -118,30 +84,19 @@ func (c *Meta) Stop() {
 	c.nh.Stop()
 }
 
-func (c *Meta) GetVersion(ctx context.Context) (uint64, error) {
-
-	sm := &stmpb.Statement{
-		Scope: ScopeVersion,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
-	if err != nil {
-		return 0, err
-	}
-	return v.(uint64), nil
-}
+// ---- Implements meta.Member ----//
 
 func (c *Meta) GetClusterID() uint64 {
 	return c.ClusterID
 }
 
-func (c *Meta) GetNodeID() uint64 {
-	return c.NodeID
-}
-
 func (c *Meta) GetLeaderID() (uint64, bool, error) {
 
 	return c.nh.GetLeaderID(c.ClusterID)
+}
+
+func (c *Meta) GetNodeID() uint64 {
+	return c.NodeID
 }
 
 func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
@@ -167,7 +122,7 @@ func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, err
 		return nil, err
 	}
 	if len(m.Removed) != 0 {
-		for id := range m.Removed {
+		for id := range m.Removed { // Avoiding inconsistency between keepers & raft cluster members.
 			delete(kpMem, id)
 		}
 	}
@@ -238,6 +193,8 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
 }
 
+// ---- Implements meta.ZBufer ----//
+
 type getZBufsRet struct {
 	zBufs   []*metapb.ZBuf
 	version uint64
@@ -249,7 +206,7 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 	binary.LittleEndian.PutUint32(key, uint32(state))
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
+		Scope:  ScopeZBuf,
 		Method: MethodZbufGet,
 		Key:    key,
 	}
@@ -268,60 +225,12 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 	return ret.zBufs, ret.version, nil
 }
 
-func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return nil, err
-	}
-
-	key := []byte(zBuf.GetId())
-
-	value, err := zBuf.Marshal()
-	if err != nil {
-		return nil, err
-	}
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
-		Method: MethodZbufPut,
-		Key:    key,
-		Value:  value,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return nil, err
-	}
-
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return nil, err
-	}
-
-	if ret.Value != meta.StmApplied {
-		return nil, orpc.ErrSTMRejected // Must not be ErrSTMNotImplemented.
-	}
-
-	if ret.Data == nil {
-		return nil, nil
-	}
-
-	resp := new(keeperpb.ZBufStateResponse)
-	err = resp.Unmarshal(ret.Data)
-	if err != nil {
-		return nil, err
-	}
-	return resp, nil
-}
-
 func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
-	key := []byte(id)
-
 	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
+		Scope:  ScopeZBuf,
 		Method: MethodZbufGet,
-		Key:    key,
+		Key:    xstrconv.ToBytes(id),
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -336,110 +245,40 @@ func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 	return v.(*metapb.ZBuf), nil
 }
 
-func (c *Meta) OfflineZBuf(ctx context.Context, id string, params *stmpb.OfflineParams) error {
-
-	val, err := params.Marshal()
-	if err != nil {
-		return err
-	}
-
+func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	key := []byte(id)
+	value, err := zBuf.Marshal()
+	if err != nil {
+		return nil, err
+	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
-		Method: MethodZbufOffline,
-		Key:    key,
-		Value:  val,
+		Scope:  ScopeZBuf,
+		Method: MethodZbufPut,
+		Key:    xstrconv.ToBytes(zBuf.GetId()),
+		Value:  value,
 	}
 
 	cmd, err := sm.Marshal()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
-}
-
-func (c *Meta) RemoveZBuf(ctx context.Context, id string) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	key := []byte(id)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeZbuf,
-		Method: MethodZbufRemove,
-		Key:    key,
-	}
-
-	cmd, err := sm.Marshal()
+	resp := new(keeperpb.ZBufStateResponse)
+	err = resp.Unmarshal(ret.Data)
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
-}
-
-func (c *Meta) OfflineDisk(ctx context.Context, diskID string, params *stmpb.OfflineParams) error {
-
-	val, err := params.Marshal()
-	if err != nil {
-		return err
-	}
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := []byte(diskID)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeDisk,
-		Method: MethodDiskOffline,
-		Key:    key,
-		Value:  val,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
-}
-
-func (c *Meta) RemoveDisk(ctx context.Context, diskID string) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-
-	key := []byte(diskID)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeDisk,
-		Method: MethodDiskRemove,
-		Key:    key,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.nh.Propose(session, cmd, 3*time.Second) // It's okay to propose zbuf async.
-	return err
+	return resp, nil
 }
 
 func (c *Meta) GetAllGroups(ctx context.Context) ([]*metapb.Group, error) {
@@ -647,4 +486,42 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 		CreatedTs:   uint64(tsc.UnixNano()),
 		Stm:         p,
 	}, nil
+}
+
+func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
+	panic("implement me")
+}
+
+func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, nodeID)
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeMember,
+		Method: MethodKeeperAdd,
+		Key:    key,
+		Value:  []byte(addr),
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
+func (c *Meta) Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
+	panic("implement me")
+}
+
+func (c *Meta) Remove(ctx context.Context, instanceID, diskID string) error {
+	panic("implement me")
 }

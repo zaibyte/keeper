@@ -32,7 +32,7 @@ import (
 // Scopes.
 const (
 	ScopeMember = iota
-	ScopeZbuf
+	ScopeZBuf
 	ScopeGroup
 	ScopeLifeCycle
 )
@@ -52,6 +52,7 @@ const (
 	MethodGroupWritable
 	MethodGroupCollapse
 	MethodGroupCollapseRemove
+
 	MethodExtentGet
 	MethodExtentPut // Update existed extents.
 	MethodExtentAdd // Adding new extents.
@@ -120,7 +121,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		case MethodKeeperRemove:
 			f = s.removeKeeper
 		}
-	case ScopeZbuf:
+	case ScopeZBuf:
 		switch method {
 		case MethodZbufPut:
 			return s.putZbuf(sm)
@@ -180,7 +181,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		switch method {
 		case MethodKeeperGet:
 		}
-	case ScopeZbuf:
+	case ScopeZBuf:
 		switch method {
 		case MethodZbufGet:
 		}
