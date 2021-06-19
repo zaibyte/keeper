@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/keeper/pkg/zbuf"
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/randring"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -34,7 +34,7 @@ type DelQueueFast struct {
 
 	jobs chan delJob // Notify Do to delete oids in group pending. Value is group_id.
 
-	cluster cluster.Cluster
+	cluster meta.Client
 
 	zc zbuf.Client
 }
@@ -45,7 +45,7 @@ type delJob struct {
 }
 
 // NewDelQueueFast creates a DelQueueFast.
-func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, cluster cluster.Cluster) DelQueue {
+func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, cluster meta.Client) DelQueue {
 	return &DelQueueFast{
 		wg:  wg,
 		ctx: ctx,

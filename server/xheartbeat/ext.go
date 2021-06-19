@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -37,22 +37,22 @@ type ExtStream struct {
 	streams        map[uint32]ExtentStream
 	msgCh          chan *keeperpb.ExtentHeartbeatResponse
 	streamCh       chan extStreamUpdate
-	extInfoer      cluster.Extenter
+	extInfoer      meta.Extenter
 	needRun        bool // For test only.
 }
 
 // NewExtStreams creates a new ExtStream which enable background running by default.
-func NewExtStreams(ctx context.Context, boxID, clusterID uint64, extInfoer cluster.Extenter) *ExtStream {
+func NewExtStreams(ctx context.Context, boxID, clusterID uint64, extInfoer meta.Extenter) *ExtStream {
 	return newHbStreams(ctx, boxID, clusterID, extInfoer, true)
 }
 
 // NewTestExtStreams creates a new ExtStream for test purpose only.
 // Please use NewExtStreams for other usage.
-func NewTestExtStreams(ctx context.Context, boxID, clusterID uint64, extInfoer cluster.Extenter, needRun bool) *ExtStream {
+func NewTestExtStreams(ctx context.Context, boxID, clusterID uint64, extInfoer meta.Extenter, needRun bool) *ExtStream {
 	return newHbStreams(ctx, boxID, clusterID, extInfoer, needRun)
 }
 
-func newHbStreams(ctx context.Context, boxID, clusterID uint64, extInfoer cluster.Extenter, needRun bool) *ExtStream {
+func newHbStreams(ctx context.Context, boxID, clusterID uint64, extInfoer meta.Extenter, needRun bool) *ExtStream {
 	hbStreamCtx, hbStreamCancel := context.WithCancel(ctx)
 	hs := &ExtStream{
 		hbStreamCtx:    hbStreamCtx,

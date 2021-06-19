@@ -15,7 +15,7 @@ import (
 	"g.tesamc.com/IT/zaipkg/xlog"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -112,14 +112,14 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	}
 
 	if f == nil {
-		return stm.Result{Value: cluster.StmNotImplemented}, nil
+		return stm.Result{Value: meta.StmNotImplemented}, nil
 	}
 
 	ret, err := f(sm)
 	if err != nil {
 
 	}
-	if ret.Value == cluster.StmApplied {
+	if ret.Value == meta.StmApplied {
 		s.STM.Version += 1
 	}
 
@@ -236,14 +236,14 @@ func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	addr := string(sm.GetValue())
 
 	s.STM.Keepers[nodeID] = addr
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 
 	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
 	delete(s.STM.Keepers, nodeID)
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 const (
@@ -280,7 +280,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 		err = xerrors.WithMessage(orpc.ErrInternalServer,
 			fmt.Sprintf("invalid zbuf: %s", err.Error()))
 		xlog.Error(err.Error())
-		return stm.Result{Value: cluster.StmRejected}, nil
+		return stm.Result{Value: meta.StmRejected}, nil
 	}
 
 	var needRepair []string
@@ -311,7 +311,7 @@ func (s *ISTM) putZbuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	data, _ := states.Marshal()
 
-	return stm.Result{Value: cluster.StmApplied, Data: data}, nil
+	return stm.Result{Value: meta.StmApplied, Data: data}, nil
 }
 
 // updateZBuf updates zbuf state & its disks' states by old states
@@ -375,7 +375,7 @@ func (s *ISTM) removeZbuf(sm *stmpb.Statement) (stm.Result, error) {
 	id := binary.LittleEndian.Uint32(sm.GetKey())
 
 	delete(s.STM.Zbufs, id)
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) offlineDisk(sm *stmpb.Statement) (stm.Result, error) {
@@ -510,7 +510,7 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 	diskID := binary.LittleEndian.Uint32(sm.GetKey()[4:8])
 
 	delete(s.STM.Zbufs[zbufID].GetDisks(), diskID)
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 const (
@@ -573,7 +573,7 @@ func (s *ISTM) putExtent(sm *stmpb.Statement) (stm.Result, error) {
 
 	s.doPutExtents(exts.GetExts())
 
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) doPutExtents(exts []*metapb.Extent) {
@@ -600,7 +600,7 @@ func (s *ISTM) doPutExtents(exts []*metapb.Extent) {
 
 func (s *ISTM) addExtents(sm *stmpb.Statement) (stm.Result, error) {
 	if s.STM.GetVersion() != sm.GetVersion() {
-		return stm.Result{Value: cluster.StmRejected}, nil
+		return stm.Result{Value: meta.StmRejected}, nil
 	}
 	defer func() {
 		s.STM.Version++
@@ -615,7 +615,7 @@ func (s *ISTM) addExtents(sm *stmpb.Statement) (stm.Result, error) {
 
 	s.doAddExtents(exts.GetExts())
 
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) doAddExtents(exts []*metapb.Extent) {
@@ -664,12 +664,12 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 		delete(s.STM.Groups[uint32(gid)].Exts, id)
 	}
 
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 
-	return stm.Result{Value: cluster.StmApplied}, nil
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 const (

@@ -9,7 +9,7 @@ import (
 
 	"github.com/templexxx/tsc"
 
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xraft"
@@ -32,7 +32,7 @@ type Cluster struct {
 	nh  *dragonboat.NodeHost
 }
 
-var _ cluster.Cluster = new(Cluster) // Cluster should implement cluster.Cluster
+var _ meta.Client = new(Cluster) // Cluster should implement cluster.Cluster
 
 // NewRaftCluster creates a RaftCluster instance.
 func NewRaftCluster(cfg *xraft.Config) (*Cluster, error) {
@@ -253,7 +253,7 @@ func (c *Cluster) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBu
 		return nil, err
 	}
 
-	if ret.Value != cluster.StmApplied {
+	if ret.Value != meta.StmApplied {
 		return nil, orpc.ErrSTMRejected // Must not be ErrSTMNotImplemented.
 	}
 

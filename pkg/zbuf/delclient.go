@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/orpc/otcp"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -18,11 +18,11 @@ import (
 // DelClient implements Client Deletion.
 // Others are Nop.
 type DelClient struct {
-	cluster cluster.Cluster
+	cluster meta.Client
 	orpcc   sync.Map // addr:orpc.Client
 }
 
-func NewDelClient(c cluster.Cluster) *DelClient {
+func NewDelClient(c meta.Client) *DelClient {
 	return &DelClient{
 		cluster: c,
 	}

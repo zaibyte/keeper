@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/grpclog"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/keeper/server/cluster"
-	"g.tesamc.com/IT/keeper/server/cluster/raft"
+	"g.tesamc.com/IT/keeper/server/meta"
+	"g.tesamc.com/IT/keeper/server/meta/raft"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 
@@ -34,7 +34,7 @@ type Server struct {
 	mux     cmux.CMux
 	grpcSvr *grpc.Server
 	httpSvr *xhttp.Server
-	cluster cluster.Cluster
+	cluster meta.Client
 
 	delQ DelQueue
 

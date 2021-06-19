@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/keeper/server/cluster"
+	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -447,7 +447,7 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 
 // checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
 // It returns nil if it can't get the ZBuf.
-func checkZBuf(ctx context.Context, rc cluster.Cluster, id uint32) error {
+func checkZBuf(ctx context.Context, rc meta.Client, id uint32) error {
 	zb, err := rc.GetZBuf(ctx, id)
 	if err != nil {
 		return err
