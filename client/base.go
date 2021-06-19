@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"google.golang.org/grpc/encoding/gzip"
+
 	"g.tesamc.com/IT/zaipkg/grpcutil"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -96,7 +98,7 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []
 		maxRetryTimes: maxInitClusterRetries,
 	}
 
-	WithGRPCCallOption(grpc.UseCompressor("gzip"))(c)
+	WithGRPCCallOption(grpc.UseCompressor(gzip.Name))(c)
 
 	for _, opt := range opts {
 		opt(c)
