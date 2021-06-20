@@ -142,6 +142,8 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	case ScopeLifeCycle:
 		switch method {
 		case MethodCollapseRemove:
+		case MethodOfflineExec:
+		case MethodRemove:
 		}
 	default:
 
@@ -153,7 +155,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
 	ret, err = f(sm)
 	if err != nil {
-
+		return ret, err
 	}
 	if ret.Value == meta.StmApplied {
 		s.STM.Version += 1
