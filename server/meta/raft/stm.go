@@ -8,6 +8,8 @@ import (
 	"math"
 	"sort"
 
+	"g.tesamc.com/IT/zaipkg/xstrconv"
+
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -275,22 +277,11 @@ func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 	}, nil
 }
 
-// getZBuf provides abilities of getting single/all zbufs.STM.
 func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
-	var id uint32
-	if sm.GetKey() != nil {
-		id = binary.LittleEndian.Uint32(sm.GetKey())
-	}
-	if id != 0 {
-		ret := proto.Clone(s.STM.ZBufs[id]).(*metapb.ZBuf)
-		return ret, nil
-	}
+	id := xstrconv.ToString(sm.GetKey())
 
-	ret := make([]*metapb.ZBuf, 0, len(s.STM.ZBufs))
-	for _, zb := range s.STM.ZBufs {
-		ret = append(ret, proto.Clone(zb).(*metapb.ZBuf))
-	}
+	ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
 	return ret, nil
 }
 
