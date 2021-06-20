@@ -328,6 +328,40 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 	return v.(*metapb.Group), nil
 }
 
+func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error {
+
+	gps := &metapb.Groups{Groups: groups}
+	value, err := gps.Marshal()
+	if err != nil {
+		return err
+	}
+
+	sm := &stmpb.Statement{
+		Scope:   ScopeGroup,
+		Method:  MethodGroupsAdd,
+		Value:   value,
+		Version: version,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return err
+	}
+	if ret.Value == meta.StmRejected {
+		return orpc.ErrSTMRejected
+	}
+	return nil
+}
+
 // ---- Implements meta.Extenter ----//
 
 func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
@@ -387,40 +421,6 @@ func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID u
 
 func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
 
-	value, err := exts.Marshal()
-	if err != nil {
-		return err
-	}
-
-	method := uint32(MethodExtentsUpdate)
-	if version != 0 {
-		method = MethodExtentsAdd
-	}
-
-	sm := &stmpb.Statement{
-		Scope:   ScopeGroup,
-		Method:  method,
-		Value:   value,
-		Version: version,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return err
-	}
-	if ret.Value == meta.StmRejected {
-		return orpc.ErrSTMRejected
-	}
-	return nil
 }
 
 // ---- Implements meta.Lifecycler ----//

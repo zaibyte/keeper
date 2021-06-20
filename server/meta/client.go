@@ -100,6 +100,9 @@ type Grouper interface {
 	// GetGroup gets *metapb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
+	// AddGroups adds new groups.
+	// group_id will be assigned inside stm, any group_id in params will be ignored.
+	AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error
 
 	Extenter // Extent is the element of group.
 }
@@ -123,17 +126,13 @@ type Extenter interface {
 	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
 	// 4. If extID, diskID, instanceID are all zero, return all extents.
 	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
-	// PutExtents adds/updates new/old extents.
-	// exts could be in different groups.
-	// If it's new extents, version must be non-zero,
-	// extent_id will be assigned inside stm, any extent_id in params will be ignored.
-	//
-	// If update old extents, version must be zero.
-	PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error
+
+	// UpdateExts updates extents.
+	UpdateExts(ctx context.Context, exts []*metapb.Extent) error
 }
 
 type OfflinePrepareRet struct {
-	Job     *metapb.OfflineJob
+	Job     *metapb.OfflineJob // If there is an existed job for the scope..
 	ZBufs   []*metapb.ZBuf
 	Exts    []*metapb.Extents
 	Version uint64
