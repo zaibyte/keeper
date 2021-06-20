@@ -131,6 +131,13 @@ type Extenter interface {
 	PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error
 }
 
+type OfflinePrepareRet struct {
+	Job     *metapb.OfflineJob
+	ZBufs   []*metapb.ZBuf
+	Exts    []*metapb.Extents
+	Version uint64
+}
+
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.
 type Lifecycler interface {
 	// ListOffline lists offline jobs.
@@ -147,21 +154,18 @@ type Lifecycler interface {
 
 	// OfflinePrepare prepares offline job by getting necessary states & stm version.
 	// If offline job is already existed, return the job & nil error.
-	// Offline zBuf: pass instanceID, keep diskID empty.
-	// Offline disk: pass instanceID & diskID.
+	// Default is offline disk, otherwise isZBuf = ture.
 	// The return extents are extents belong to zBuf/disk should be offline.
-	OfflinePrepare(ctx context.Context, instanceID, diskID string) (
-		job *metapb.OfflineJob, zBufs []*metapb.ZBuf, exts []*metapb.Extents, version uint64, err error)
-
+	OfflinePrepare(ctx context.Context, instanceID, diskID string, isZBuf bool) (
+		ret *OfflinePrepareRet, err error)
 	// OfflineExec executes offline job.
 	// job_id & extent_id will be assigned inside stm.
-	OfflineExec(ctx context.Context, job *metapb.OfflineJob, exts []*metapb.Extents, version uint64) (err error)
+	OfflineExec(ctx context.Context, params *keeperpb.OfflineExecParams) (err error)
 
 	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
-	// Remove zBuf: pass instanceID, keep diskID empty.
-	// Remove disk: pass instanceID & diskID.
-	Remove(ctx context.Context, instanceID, diskID string) error
+	// Default is remove disk, otherwise isZBuf = ture.
+	Remove(ctx context.Context, instanceID, diskID string, isZBuf bool) error
 
 	// Dump dumps state machine to binary for migrating to a new state machine.
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with

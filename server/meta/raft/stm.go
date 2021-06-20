@@ -51,10 +51,17 @@ const (
 	MethodGroupGet
 	MethodExtentParamsPut
 	MethodExtentGet
-	MethodExtentPut // Update existed extents.
-	MethodExtentAdd // Adding new extents.
+	MethodExtentsUpdate // Update existed extents.
+	MethodExtentsAdd    // Adding new extents.
 
-	MethodOfflineGet = iota
+	MethodOfflineList
+	MethodCollapseList
+	MethodCollapseRemove
+	MethodOfflineZBuf
+	MethodOfflineDisk
+	MethodOfflineExec
+	MethodRemoveZBuf
+	MethodRemoveDisk
 
 	MethodStmDump
 )
@@ -141,9 +148,9 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		}
 	case ScopeExtent:
 		switch method {
-		case MethodExtentPut:
+		case MethodExtentsUpdate:
 			return s.putExtent(sm)
-		case MethodExtentAdd:
+		case MethodExtentsAdd:
 			return s.addExtents(sm)
 		}
 	}
@@ -194,7 +201,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		}
 	case ScopeLifeCycle:
 		switch method {
-		case MethodOfflineGet:
+		case MethodOfflineList:
 		}
 	case ScopeSTM:
 		switch method {
@@ -500,11 +507,6 @@ func (g groups) Less(i, j int) bool {
 func (g groups) Swap(i, j int) {
 	g[i], g[j] = g[j], g[i]
 }
-
-const (
-	MethodDiskRemove = iota
-	MethodDiskOffline
-)
 
 func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 	zbufID := binary.LittleEndian.Uint32(sm.GetKey()[:4])

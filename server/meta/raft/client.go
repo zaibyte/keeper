@@ -392,9 +392,9 @@ func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uin
 		return err
 	}
 
-	method := uint32(MethodExtentPut)
+	method := uint32(MethodExtentsUpdate)
 	if version != 0 {
-		method = MethodExtentAdd
+		method = MethodExtentsAdd
 	}
 
 	sm := &stmpb.Statement{
@@ -423,11 +423,31 @@ func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uin
 	return nil
 }
 
+// ---- Implements meta.Lifecycler ----//
+
+func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	sm := &stmpb.Statement{
+		Scope:  ScopeLifeCycle,
+		Method: MethodOfflineList,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.OfflineJob), nil
+}
+
 func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
-		Method: MethodGroupCollapse,
+		Scope:  ScopeLifeCycle,
+		Method: MethodCollapseList,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -443,17 +463,13 @@ func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 }
 
 func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
 
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, id)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
-		Action: MethodGroupCollapseRemove,
+		Scope:  ScopeLifeCycle,
+		Method: MethodCollapseRemove,
 		Key:    key,
 	}
 
@@ -462,14 +478,32 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 		return err
 	}
 
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
 }
 
-func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+func (c *Meta) OfflinePrepare(ctx context.Context, instanceID, diskID string, isZBuf bool) (
+	ret *meta.OfflinePrepareRet, err error) {
+
+	var method uint32
+	var key []byte
+
+	if isZBuf {
+		method = MethodOfflineZBuf
+		key = xstrconv.ToBytes(instanceID)
+	} else {
+		method = MethodOfflineDisk
+		key = xstrconv.ToBytes(diskID)
+	}
+
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
-		Method: MethodOfflineGet,
+		Method: method,
+		Key:    key,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -477,16 +511,70 @@ func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
 		return nil, err
 	}
 
-	if v == nil {
-		return nil, orpc.ErrNotFound
+	return v.(*meta.OfflinePrepareRet), nil
+}
+
+func (c *Meta) OfflineExec(ctx context.Context, params *keeperpb.OfflineExecParams) (err error) {
+
+	key, err := params.Marshal()
+	if err != nil {
+		return err
 	}
 
-	return v.([]*metapb.OfflineJob), nil
+	sm := &stmpb.Statement{
+		Scope:  ScopeLifeCycle,
+		Method: MethodOfflineExec,
+		Key:    key,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
+func (c *Meta) Remove(ctx context.Context, instanceID, diskID string, isZBuf bool) error {
+
+	var method uint32
+	var key []byte
+
+	if isZBuf {
+		method = MethodRemoveZBuf
+		key = xstrconv.ToBytes(instanceID)
+	} else {
+		method = MethodRemoveDisk
+		key = xstrconv.ToBytes(diskID)
+	}
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeLifeCycle,
+		Method: method,
+		Key:    key,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
 }
 
 func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 	sm := &stmpb.Statement{
-		Scope:  ScopeSTM,
+		Scope:  ScopeLifeCycle,
 		Method: MethodStmDump,
 	}
 
@@ -503,12 +591,4 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 		CreatedTs:   uint64(tsc.UnixNano()),
 		Stm:         p,
 	}, nil
-}
-
-func (c *Meta) Offline(ctx context.Context, instanceID, diskID string, params *stmpb.OfflineParams) (off *metapb.OfflineJob, err error) {
-	panic("implement me")
-}
-
-func (c *Meta) Remove(ctx context.Context, instanceID, diskID string) error {
-	panic("implement me")
 }
