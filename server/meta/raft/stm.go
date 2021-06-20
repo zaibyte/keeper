@@ -8,22 +8,18 @@ import (
 	"math"
 	"sort"
 
-	"g.tesamc.com/IT/zaipkg/xstrconv"
-
-	"g.tesamc.com/IT/keeper/pkg/diskpicker"
-
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-
-	"g.tesamc.com/IT/zaipkg/xlog"
-
 	"g.tesamc.com/IT/keeper/pkg/config"
+	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zaipkg/xerrors"
+	"g.tesamc.com/IT/zaipkg/xlog"
+	"g.tesamc.com/IT/zaipkg/xstrconv"
 	"g.tesamc.com/IT/zaipkg/zbufutil"
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
@@ -417,27 +413,24 @@ func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.Z
 
 func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
 
-	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
+	state := metapb.GroupState(binary.LittleEndian.Uint32(sm.Key))
 
-	zBufs := make([]*metapb.Group, 0, len(s.STM.Zbufs))
-	target := func(zBuf *metapb.ZBuf) bool {
+	groups := make([]*metapb.Group, 0, len(s.STM.Groups))
+	target := func(group *metapb.Group) bool {
 		return true
 	}
-	if state != metapb.ZBufState_ZBuf_All {
-		target = func(zBuf *metapb.ZBuf) bool {
-			return zBuf.GetState() == state
+	if state != metapb.GroupState_Group_All {
+		target = func(group *metapb.Group) bool {
+			return group.GetState() == state
 		}
 	}
-	for _, zBuf := range s.STM.Zbufs {
-		if target(zBuf) {
-			zBufs = append(zBufs, zBuf)
+	for _, group := range s.STM.Groups {
+		if target(group) {
+			groups = append(groups, group)
 		}
 	}
 
-	return &getZBufsRet{
-		zBufs:   zBufs,
-		version: s.STM.Version,
-	}, nil
+	return groups, nil
 }
 
 func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
@@ -513,23 +506,6 @@ func (s *ISTM) getGroupWritable(sm *stmpb.Statement) (interface{}, error) {
 	}
 
 	return ret, nil
-}
-
-type groups []*metapb.Group
-
-func (g groups) Len() int {
-	return len(g)
-}
-
-func (g groups) Less(i, j int) bool {
-	if g[i].Avail > g[j].Avail {
-		return true
-	}
-	return false
-}
-
-func (g groups) Swap(i, j int) {
-	g[i], g[j] = g[j], g[i]
 }
 
 func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
