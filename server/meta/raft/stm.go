@@ -127,6 +127,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	case ScopeGroup:
 		switch method {
 		case MethodGroupsGet:
+			return s.getGroup(sm)
 		case MethodGroupGet:
 		case MethodExtentGet:
 		}
@@ -412,6 +413,31 @@ func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.Z
 	}
 
 	picker := diskpicker.New(disks, zbufs, params.MinDiskSpace, params.IsolationLevels)
+}
+
+func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
+
+	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
+
+	zBufs := make([]*metapb.Group, 0, len(s.STM.Zbufs))
+	target := func(zBuf *metapb.ZBuf) bool {
+		return true
+	}
+	if state != metapb.ZBufState_ZBuf_All {
+		target = func(zBuf *metapb.ZBuf) bool {
+			return zBuf.GetState() == state
+		}
+	}
+	for _, zBuf := range s.STM.Zbufs {
+		if target(zBuf) {
+			zBufs = append(zBufs, zBuf)
+		}
+	}
+
+	return &getZBufsRet{
+		zBufs:   zBufs,
+		version: s.STM.Version,
+	}, nil
 }
 
 func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
