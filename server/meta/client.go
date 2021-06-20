@@ -12,11 +12,12 @@ import (
 )
 
 // These codes are propose state-machine result value.
+// Start from 1, 0 is reserved.
 const (
-	StmApplied = 0
+	StmApplied = 1
 	// StmRejected was returned when STM rejects committed request because the version is not matched.
 	// It's behavior inside the STM, won't break the rules controlled by consensus algorithm.
-	StmRejected = 1
+	StmRejected = 2
 )
 
 var (
@@ -154,18 +155,16 @@ type Lifecycler interface {
 
 	// OfflinePrepare prepares offline job by getting necessary states & stm version.
 	// If offline job is already existed, return the job & nil error.
-	// Default is offline disk, otherwise isZBuf = ture.
-	// The return extents are extents belong to zBuf/disk should be offline.
-	OfflinePrepare(ctx context.Context, instanceID, diskID string, isZBuf bool) (
+	// The return extents are extents belong to zBuf/disk.
+	OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepareParams) (
 		ret *OfflinePrepareRet, err error)
 	// OfflineExec executes offline job.
 	// job_id & extent_id will be assigned inside stm.
-	OfflineExec(ctx context.Context, params *keeperpb.OfflineExecParams) (err error)
+	OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error)
 
 	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
-	// Default is remove disk, otherwise isZBuf = ture.
-	Remove(ctx context.Context, instanceID, diskID string, isZBuf bool) error
+	Remove(ctx context.Context, params *metapb.RemoveParams) error
 
 	// Dump dumps state machine to binary for migrating to a new state machine.
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with

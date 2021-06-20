@@ -49,19 +49,20 @@ const (
 
 	MethodGroupsGet
 	MethodGroupGet
+
 	MethodExtentParamsPut
 	MethodExtentGet
 	MethodExtentsUpdate // Update existed extents.
 	MethodExtentsAdd    // Adding new extents.
 
-	MethodOfflineList
 	MethodCollapseList
 	MethodCollapseRemove
-	MethodOfflineZBuf
-	MethodOfflineDisk
+
+	MethodOfflineList
+	MethodOfflinePrepare
 	MethodOfflineExec
-	MethodRemoveZBuf
-	MethodRemoveDisk
+
+	MethodRemove
 
 	MethodStmDump
 )
@@ -87,11 +88,12 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 			Keepers: make(map[uint64]string),
 
-			ZBufs: make(map[string]*metapb.ZBuf),
+			Zbufs: make(map[string]*metapb.ZBuf),
 
-			LastGroupId: 0,
-			NextGroupId: 1,
-			Groups:      make(map[uint32]*metapb.Group),
+			LastGroupId:    0, // Means there is no group_id has been used.
+			NextGroupId:    1,
+			GroupIdsBitmap: make([]uint64, 1024),
+			Groups:         make(map[uint32]*metapb.Group),
 
 			Offlines:  make(map[uint64]*metapb.OfflineJob),
 			Clones:    make(map[uint64]uint32),
@@ -128,38 +130,28 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	case ScopeZBuf:
 		switch method {
 		case MethodZBufPut:
-			return s.putZBuf(sm)
-		case MethodZBufOffline:
-			return s.offlineZBuf(sm)
-		case MethodZBufRemove:
-			return s.removeZBuf(sm)
+			f = s.putZBuf
 		}
 	case ScopeGroup:
 		switch method {
-		case MethodGroupCollapseRemove:
-			return s.removeCollapse(sm)
-		}
-	case ScopeDisk:
-		switch method {
-		case MethodDiskRemove:
-			return s.removeDisk(sm)
-		case MethodDiskOffline:
-			return s.offlineDisk(sm)
-		}
-	case ScopeExtent:
-		switch method {
+		case MethodExtentParamsPut:
 		case MethodExtentsUpdate:
-			return s.putExtent(sm)
 		case MethodExtentsAdd:
-			return s.addExtents(sm)
+
 		}
+	case ScopeLifeCycle:
+		switch method {
+		case MethodCollapseRemove:
+		}
+	default:
+
 	}
 
 	if f == nil {
 		return stm.Result{Value: meta.StmNotImplemented}, nil
 	}
 
-	ret, err := f(sm)
+	ret, err = f(sm)
 	if err != nil {
 
 	}

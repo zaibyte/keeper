@@ -486,23 +486,17 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 	return err
 }
 
-func (c *Meta) OfflinePrepare(ctx context.Context, instanceID, diskID string, isZBuf bool) (
+func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepareParams) (
 	ret *meta.OfflinePrepareRet, err error) {
 
-	var method uint32
-	var key []byte
-
-	if isZBuf {
-		method = MethodOfflineZBuf
-		key = xstrconv.ToBytes(instanceID)
-	} else {
-		method = MethodOfflineDisk
-		key = xstrconv.ToBytes(diskID)
+	key, err := params.Marshal()
+	if err != nil {
+		return nil, err
 	}
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
-		Method: method,
+		Method: MethodOfflinePrepare,
 		Key:    key,
 	}
 
@@ -514,7 +508,7 @@ func (c *Meta) OfflinePrepare(ctx context.Context, instanceID, diskID string, is
 	return v.(*meta.OfflinePrepareRet), nil
 }
 
-func (c *Meta) OfflineExec(ctx context.Context, params *keeperpb.OfflineExecParams) (err error) {
+func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error) {
 
 	key, err := params.Marshal()
 	if err != nil {
@@ -540,22 +534,16 @@ func (c *Meta) OfflineExec(ctx context.Context, params *keeperpb.OfflineExecPara
 	return err
 }
 
-func (c *Meta) Remove(ctx context.Context, instanceID, diskID string, isZBuf bool) error {
+func (c *Meta) Remove(ctx context.Context, params *metapb.RemoveParams) error {
 
-	var method uint32
-	var key []byte
-
-	if isZBuf {
-		method = MethodRemoveZBuf
-		key = xstrconv.ToBytes(instanceID)
-	} else {
-		method = MethodRemoveDisk
-		key = xstrconv.ToBytes(diskID)
+	key, err := params.Marshal()
+	if err != nil {
+		return err
 	}
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
-		Method: method,
+		Method: MethodRemove,
 		Key:    key,
 	}
 
