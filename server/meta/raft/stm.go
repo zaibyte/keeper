@@ -101,6 +101,43 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 	}
 }
 
+func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
+	sm := i.(*stmpb.Statement)
+
+	scope := sm.GetScope()
+	method := sm.GetMethod()
+
+	switch scope {
+
+	case ScopeMember:
+		switch method {
+		case MethodKeeperGet:
+			return s.getKeeper(sm)
+		}
+
+	case ScopeZBuf:
+		switch method {
+		case MethodZBufsGet:
+		case MethodZBufGet:
+		}
+	case ScopeGroup:
+		switch method {
+		case MethodGroupsGet:
+		case MethodGroupGet:
+		case MethodExtentGet:
+		}
+	case ScopeLifeCycle:
+		switch method {
+		case MethodCollapseList:
+		case MethodOfflineList:
+		case MethodOfflinePrepare:
+		case MethodStmDump:
+		}
+	}
+
+	return nil, nil
+}
+
 func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
 	var ret stm.Result
@@ -160,42 +197,6 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	return ret, err
 }
 
-func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
-	sm := i.(*stmpb.Statement)
-
-	scope := sm.GetScope()
-	method := sm.GetMethod()
-
-	switch scope {
-
-	case ScopeMember:
-		switch method {
-		case MethodKeeperGet:
-		}
-
-	case ScopeZBuf:
-		switch method {
-		case MethodZBufsGet:
-		case MethodZBufGet:
-		}
-	case ScopeGroup:
-		switch method {
-		case MethodGroupsGet:
-		case MethodGroupGet:
-		case MethodExtentGet:
-		}
-	case ScopeLifeCycle:
-		switch method {
-		case MethodCollapseList:
-		case MethodOfflineList:
-		case MethodOfflinePrepare:
-		case MethodStmDump:
-		}
-	}
-
-	return nil, nil
-}
-
 func (s *ISTM) SaveSnapshot(writer io.Writer, collection stm.ISnapshotFileCollection, i <-chan struct{}) error {
 
 	d, err := s.STM.Marshal()
@@ -223,11 +224,7 @@ func (s *ISTM) Close() error {
 	return nil
 }
 
-func (s *ISTM) getVersion(_sm *stmpb.Statement) (interface{}, error) {
-	return s.STM.GetVersion(), nil
-}
-
-func (s *ISTM) getKeepers(_sm *stmpb.Statement) (interface{}, error) {
+func (s *ISTM) getKeeper(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make(map[uint64]string)
 	for id, addr := range s.STM.Keepers {
