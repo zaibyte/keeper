@@ -50,8 +50,7 @@ const (
 	MethodGroupsAdd
 	MethodExtentParamsPut
 	MethodExtentGet
-	MethodExtentsUpdate // Update existed extents.
-	MethodExtentsAdd    // Adding new extents.
+	MethodExtentsUpdate
 
 	MethodCollapseList
 	MethodCollapseRemove
@@ -171,7 +170,6 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		switch method {
 		case MethodExtentParamsPut:
 		case MethodExtentsUpdate:
-		case MethodExtentsAdd:
 
 		}
 	case ScopeLifeCycle:

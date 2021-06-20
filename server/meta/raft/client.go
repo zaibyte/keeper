@@ -419,8 +419,37 @@ func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID u
 	return v.([]*metapb.Extent), nil
 }
 
-func (c *Meta) PutExtents(ctx context.Context, exts *metapb.Extents, version uint64) error {
+func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {
 
+	es := &metapb.Extents{Exts: exts}
+	value, err := es.Marshal()
+	if err != nil {
+		return err
+	}
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeGroup,
+		Method: MethodExtentsUpdate,
+		Value:  value,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return err
+	}
+	if ret.Value == meta.StmRejected {
+		return orpc.ErrSTMRejected
+	}
+	return nil
 }
 
 // ---- Implements meta.Lifecycler ----//

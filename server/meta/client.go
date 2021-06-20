@@ -127,8 +127,8 @@ type Extenter interface {
 	// 4. If extID, diskID, instanceID are all zero, return all extents.
 	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
 
-	// UpdateExts updates extents.
-	UpdateExts(ctx context.Context, exts []*metapb.Extent) error
+	// UpdateExtents updates extents.
+	UpdateExtents(ctx context.Context, exts []*metapb.Extent) error
 }
 
 type OfflinePrepareRet struct {
