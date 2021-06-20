@@ -118,7 +118,9 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	case ScopeZBuf:
 		switch method {
 		case MethodZBufsGet:
+			return s.getZBufs(sm)
 		case MethodZBufGet:
+			return s.getZBuf(sm)
 		}
 	case ScopeGroup:
 		switch method {
@@ -246,6 +248,31 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
 	delete(s.STM.Keepers, nodeID)
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
+
+	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
+
+	zBufs := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
+	target := func(zBuf *metapb.ZBuf) bool {
+		return true
+	}
+	if state != metapb.ZBufState_ZBuf_All {
+		target = func(zBuf *metapb.ZBuf) bool {
+			return zBuf.GetState() == state
+		}
+	}
+	for _, zBuf := range s.STM.Zbufs {
+		if target(zBuf) {
+			zBufs = append(zBufs, zBuf)
+		}
+	}
+
+	return &getZBufsRet{
+		zBufs:   zBufs,
+		version: s.STM.Version,
+	}, nil
 }
 
 // getZBuf provides abilities of getting single/all zbufs.STM.
