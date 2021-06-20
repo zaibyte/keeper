@@ -153,12 +153,9 @@ type Lifecycler interface {
 	OfflinePrepare(ctx context.Context, instanceID, diskID string) (
 		job *metapb.OfflineJob, zBufs []*metapb.ZBuf, exts []*metapb.Extents, version uint64, err error)
 
-	// Offline sets instance/disk offline.
-	// Return *metapb.OfflineJob if succeed.
-	// If offline job is already existed, return the job too.
-	// Offline zBuf: pass instanceID, keep diskID empty.
-	// Offline disk: pass instanceID & diskID.
-	Offline(ctx context.Context, instanceID, diskID string, reason metapb.OfflineReason) (off *metapb.OfflineJob, err error)
+	// OfflineExec executes offline job.
+	// job_id & extent_id will be assigned inside stm.
+	OfflineExec(ctx context.Context, job *metapb.OfflineJob, exts []*metapb.Extents, version uint64) (err error)
 
 	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
