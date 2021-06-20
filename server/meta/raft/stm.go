@@ -49,7 +49,6 @@ const (
 
 	MethodGroupsGet
 	MethodGroupGet
-
 	MethodExtentParamsPut
 	MethodExtentGet
 	MethodExtentsUpdate // Update existed extents.
@@ -57,13 +56,10 @@ const (
 
 	MethodCollapseList
 	MethodCollapseRemove
-
 	MethodOfflineList
 	MethodOfflinePrepare
 	MethodOfflineExec
-
 	MethodRemove
-
 	MethodStmDump
 )
 
@@ -171,36 +167,29 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	method := sm.GetMethod()
 
 	switch scope {
-	case ScopeVersion:
-		switch method {
-		case MethodVersionGet:
-		}
+
 	case ScopeMember:
 		switch method {
 		case MethodKeeperGet:
 		}
+
 	case ScopeZBuf:
 		switch method {
+		case MethodZBufsGet:
 		case MethodZBufGet:
 		}
 	case ScopeGroup:
 		switch method {
+		case MethodGroupsGet:
 		case MethodGroupGet:
-		case MethodGroupWritable:
-		case MethodGroupCollapse:
-		}
-	case ScopeExtent:
-		switch method {
 		case MethodExtentGet:
 		}
 	case ScopeLifeCycle:
 		switch method {
+		case MethodCollapseList:
 		case MethodOfflineList:
-		}
-	case ScopeSTM:
-		switch method {
+		case MethodOfflinePrepare:
 		case MethodStmDump:
-			return s.dump(sm)
 		}
 	}
 
