@@ -167,6 +167,15 @@ func (c *Meta) AddNode(ctx context.Context, nodeID uint64, addr string) error {
 
 func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 
+	// Remove raft cluster node first, because in get keepers process
+	// stm will check raft cluster node and won't return removed raft node.
+	// Which means even the next propose failed(removing keeper member),
+	// keeper node will still being removed.
+	err := c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
+	if err != nil {
+		return err
+	}
+
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
 	sm := &stmpb.Statement{
@@ -188,7 +197,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 
-	return c.nh.SyncRequestDeleteNode(ctx, c.ClusterID, nodeID, 0)
+	return nil
 }
 
 // ---- Implements meta.ZBufer ----//

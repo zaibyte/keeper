@@ -116,6 +116,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		case MethodZBufGet:
 			return s.getZBuf(sm)
 		}
+
 	case ScopeGroup:
 		switch method {
 		case MethodGroupsGet:
@@ -123,6 +124,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		case MethodGroupGet:
 			return s.getGroup(sm)
 		}
+
 	case ScopeLifeCycle:
 		switch method {
 		case MethodOfflineList:
@@ -161,25 +163,30 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		case MethodKeeperRemove:
 			f = s.removeKeeper
 		}
+
 	case ScopeZBuf:
 		switch method {
 		case MethodZBufPut:
 			f = s.putZBuf
 		}
+
 	case ScopeGroup:
 		switch method {
 		case MethodExtentParamsPut:
+			f = s.putExtParams
 		case MethodExtentsUpdate:
-
+			f = s.updateExt
 		}
+
 	case ScopeLifeCycle:
 		switch method {
 		case MethodCollapseRemove:
+			f = s.removeCollapse
 		case MethodOfflineExec:
+			f = s.execOffline
 		case MethodRemove:
+			f = s.remove
 		}
-	default:
-
 	}
 
 	if f == nil {
@@ -231,21 +238,6 @@ func (s *ISTM) getKeeper(_sm *stmpb.Statement) (interface{}, error) {
 		ret[id] = addr
 	}
 	return ret, nil
-}
-
-func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
-	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
-	addr := string(sm.GetValue())
-
-	s.STM.Keepers[nodeID] = addr
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
-func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
-
-	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
-	delete(s.STM.Keepers, nodeID)
-	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
@@ -681,4 +673,17 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-// TODO stm binary order encoding/decoding
+func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
+	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
+	addr := string(sm.GetValue())
+
+	s.STM.Keepers[nodeID] = addr
+	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
+
+	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
+	delete(s.STM.Keepers, nodeID)
+	return stm.Result{Value: meta.StmApplied}, nil
+}
