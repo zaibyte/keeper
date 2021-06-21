@@ -433,19 +433,9 @@ func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
 }
 
 func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
-	var id uint32
-	if sm.GetKey() != nil {
-		id = binary.LittleEndian.Uint32(sm.GetKey())
-	}
-	if id != 0 {
-		ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
-		return ret, nil
-	}
 
-	ret := make([]*metapb.Group, 0, len(s.STM.Groups))
-	for _, zb := range s.STM.Groups {
-		ret = append(ret, proto.Clone(zb).(*metapb.Group))
-	}
+	id := binary.LittleEndian.Uint32(sm.GetKey())
+	ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
 	return ret, nil
 }
 
