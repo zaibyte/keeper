@@ -89,7 +89,6 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			Offlines:  make(map[uint64]*metapb.OfflineJob),
 			Clones:    make(map[uint64]uint32),
 			NextJobId: 1,
-			Collapse:  make([]uint32, 0, 16), // 16 is a good beginning, it's rare that collapse groups reaches the capacity.
 
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
 		},
@@ -123,12 +122,11 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 			return s.getGroups(sm)
 		case MethodGroupGet:
 			return s.getGroup(sm)
-		case MethodExtentGet:
-			return s.getExtent(sm)
 		}
 	case ScopeLifeCycle:
 		switch method {
 		case MethodCollapseList:
+			return s.listCollapse(sm)
 		case MethodOfflineList:
 		case MethodOfflinePrepare:
 		case MethodStmDump:
@@ -563,6 +561,19 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 	}
 
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
+
+	ret := make([]uint32, 0, 16) // 16 is enough as beginning.
+
+	for _, group := range s.STM.Groups {
+		if group.GetState() == metapb.GroupState_Group_Collapse {
+			ret = append(ret, group.GetId())
+		}
+	}
+
+	return ret, nil
 }
 
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
