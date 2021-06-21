@@ -125,9 +125,10 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		}
 	case ScopeLifeCycle:
 		switch method {
+		case MethodOfflineList:
+			return s.listOfflie(sm)
 		case MethodCollapseList:
 			return s.listCollapse(sm)
-		case MethodOfflineList:
 		case MethodOfflinePrepare:
 		case MethodStmDump:
 		}
@@ -561,6 +562,17 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 	}
 
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
+
+	ret := make([]*metapb.OfflineJob, 0, 16) // 16 is enough as beginning.
+
+	for _, job := range s.STM.Offlines {
+		ret = append(ret, proto.Clone(job).(*metapb.OfflineJob))
+	}
+
+	return ret, nil
 }
 
 func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
