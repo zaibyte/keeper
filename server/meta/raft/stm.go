@@ -6,9 +6,7 @@ import (
 	"io"
 	"io/ioutil"
 	"math"
-	"sort"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
@@ -123,8 +121,9 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	case ScopeGroup:
 		switch method {
 		case MethodGroupsGet:
-			return s.getGroup(sm)
+			return s.getGroups(sm)
 		case MethodGroupGet:
+			return s.getGroup(sm)
 		case MethodExtentGet:
 		}
 	case ScopeLifeCycle:
@@ -451,50 +450,6 @@ func (s *ISTM) genNextGroupID() (uint32, error) {
 		return id, nil
 	}
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
-}
-
-func (s *ISTM) getGroupWritable(sm *stmpb.Statement) (interface{}, error) {
-
-	cnt := make(map[uint64]uint32)
-
-	key := sm.GetKey()
-	i := len(key) / 12
-
-	for j := 0; j < i; j++ {
-		attr := binary.LittleEndian.Uint64(key[j*12 : j*12+8])
-		c := binary.LittleEndian.Uint32(key[i*12+8 : i*12+12])
-		cnt[attr] = c
-	}
-
-	ret := make(map[uint64]*metapb.Groups)
-	for k, c := range cnt {
-		ret[k] = new(metapb.Groups)
-		ret[k].Groups = make([]*metapb.Group, 0, c)
-	}
-
-	for _, g := range s.STM.Groups {
-		if g.GetState() != metapb.GroupState_Group_ReadWrite {
-			continue
-		}
-		attr := config.MakeGroupAttr(g.GetVersion(), uint32(g.GetPreferDisk()))
-		if _, ok := cnt[attr]; ok {
-
-			ret[attr].Groups = append(ret[attr].Groups, proto.Clone(g).(*metapb.Group))
-		}
-	}
-
-	for attr, r := range ret {
-		sort.Sort(groups(r.Groups))
-		c := int(cnt[attr])
-		n := c
-		if c > len(r.Groups) {
-			n = len(r.Groups)
-		}
-		gs := r.Groups[:n]
-		r.Groups = gs
-	}
-
-	return ret, nil
 }
 
 func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
