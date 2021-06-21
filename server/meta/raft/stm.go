@@ -47,7 +47,6 @@ const (
 	MethodGroupGet
 	MethodGroupsAdd
 	MethodExtentParamsPut
-	MethodExtentGet
 	MethodExtentsUpdate
 
 	MethodCollapseList
@@ -125,6 +124,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		case MethodGroupGet:
 			return s.getGroup(sm)
 		case MethodExtentGet:
+			return s.getExtent(sm)
 		}
 	case ScopeLifeCycle:
 		switch method {
@@ -458,49 +458,6 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 
 	delete(s.STM.ZBufs[zbufID].GetDisks(), diskID)
 	return stm.Result{Value: meta.StmApplied}, nil
-}
-
-const (
-	MethodDiskIDAllocate = iota
-)
-
-func (s *ISTM) getExtent(sm *stmpb.Statement) (interface{}, error) {
-
-	key := sm.GetKey()
-	instanceID := binary.LittleEndian.Uint32(key[:4])
-	diskID := binary.LittleEndian.Uint32(key[4:8])
-	extID := binary.LittleEndian.Uint32(key[8:12])
-
-	if extID != 0 {
-		return []*metapb.Extent{proto.Clone(s.STM.Extents[extID]).(*metapb.Extent)}, nil
-	}
-
-	var ret []*metapb.Extent
-	if diskID != 0 {
-		ret = make([]*metapb.Extent, 0, 64) // 256 is big enough for a disk.
-		for _, ext := range s.STM.Extents {
-			if ext.DiskId == diskID {
-				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
-			}
-		}
-		return ret, nil
-	}
-	if instanceID != 0 {
-		ret = make([]*metapb.Extent, 0, 256) // 256 is big enough for a zbuf server.
-		for _, ext := range s.STM.Extents {
-			if ext.InstanceId == instanceID {
-				ret = append(ret, proto.Clone(ext).(*metapb.Extent))
-			}
-		}
-		return ret, nil
-	}
-
-	ret = make([]*metapb.Extent, 0, 2048) // 2048 is a good start for all extents.STM.
-	for _, ext := range s.STM.Extents {
-		ret = append(ret, proto.Clone(ext).(*metapb.Extent))
-	}
-
-	return ret, nil
 }
 
 // putExtent updates existed extent.

@@ -11,7 +11,6 @@ import (
 
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"g.tesamc.com/IT/zaipkg/xstrconv"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
@@ -392,31 +391,6 @@ func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmp
 	}
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
-}
-
-func (c *Meta) GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error) {
-
-	key := make([]byte, uid.InstanceIDLen+uid.DiskIDLen+4)
-	copy(key[:uid.InstanceIDLen], xstrconv.ToBytes(instanceID))
-	copy(key[uid.InstanceIDLen:uid.InstanceIDLen+uid.DiskIDLen], xstrconv.ToBytes(diskID))
-	binary.LittleEndian.PutUint32(key[uid.InstanceIDLen+uid.DiskIDLen:], extID)
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
-		Method: MethodExtentGet,
-		Key:    key,
-	}
-
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
-	if err != nil {
-		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
-	}
-
-	return v.([]*metapb.Extent), nil
 }
 
 func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {

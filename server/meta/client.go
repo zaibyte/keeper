@@ -120,13 +120,6 @@ type Extenter interface {
 	// if the config is empty, the default params in extutil.DefaultExtParams will be used.
 	PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error
 
-	// GetExtent gets extents from Client, params' priority:
-	// 1. extID, if non-zero, searching extent by extID.
-	// 2. diskID, if non-zero, searching extents on this disk.
-	// 3. instanceID, if non-zero, searching extents on this zbuf instance.
-	// 4. If extID, diskID, instanceID are all zero, return all extents.
-	GetExtent(ctx context.Context, instanceID, diskID string, extID uint32) ([]*metapb.Extent, error)
-
 	// UpdateExtents updates extents.
 	UpdateExtents(ctx context.Context, exts []*metapb.Extent) error
 }
