@@ -425,7 +425,7 @@ func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
 	}
 	for _, group := range s.STM.Groups {
 		if target(group) {
-			groups = append(groups, group)
+			groups = append(groups, proto.Clone(group).(*metapb.Group))
 		}
 	}
 
