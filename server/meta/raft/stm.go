@@ -132,6 +132,7 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		case MethodOfflinePrepare:
 			return s.prepareOffline(sm)
 		case MethodStmDump:
+			return s.dump(sm)
 		}
 	}
 
@@ -671,13 +672,13 @@ func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
 	return nil
 }
 
+func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
+	return s.STM.Marshal()
+}
+
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 // TODO stm binary order encoding/decoding
-
-func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
-	return s.STM.Marshal()
-}
