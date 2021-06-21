@@ -442,7 +442,7 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 		return ret, nil
 	}
 
-	ret := make([]*metapb.Group, 0, len(s.STM.ZBufs))
+	ret := make([]*metapb.Group, 0, len(s.STM.Groups))
 	for _, zb := range s.STM.Groups {
 		ret = append(ret, proto.Clone(zb).(*metapb.Group))
 	}
