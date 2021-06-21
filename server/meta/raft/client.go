@@ -492,7 +492,7 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepareParams) (
 	ret *meta.OfflinePrepareRet, err error) {
 
-	key, err := params.Marshal()
+	val, err := params.Marshal()
 	if err != nil {
 		return nil, err
 	}
@@ -500,7 +500,7 @@ func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepare
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
 		Method: MethodOfflinePrepare,
-		Key:    key,
+		Value:  val,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -537,9 +537,9 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 	return err
 }
 
-func (c *Meta) Remove(ctx context.Context, params *metapb.RemoveParams) error {
+func (c *Meta) Remove(ctx context.Context, scope *metapb.DeviceScope) error {
 
-	key, err := params.Marshal()
+	key, err := scope.Marshal()
 	if err != nil {
 		return err
 	}

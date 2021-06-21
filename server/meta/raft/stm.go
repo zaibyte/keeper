@@ -126,10 +126,11 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	case ScopeLifeCycle:
 		switch method {
 		case MethodOfflineList:
-			return s.listOfflie(sm)
+			return s.listOffline(sm)
 		case MethodCollapseList:
 			return s.listCollapse(sm)
 		case MethodOfflinePrepare:
+			return s.prepareOffline(sm)
 		case MethodStmDump:
 		}
 	}
@@ -250,6 +251,14 @@ func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 
 	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
 
+	return &getZBufsRet{
+		zBufs:   s.getZBufsByState(state),
+		version: s.getVersion(),
+	}, nil
+}
+
+func (s *ISTM) getZBufsByState(state metapb.ZBufState) []*metapb.ZBuf {
+
 	zBufs := make([]*metapb.ZBuf, 0, len(s.STM.Zbufs))
 	target := func(zBuf *metapb.ZBuf) bool {
 		return true
@@ -265,10 +274,11 @@ func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 		}
 	}
 
-	return &getZBufsRet{
-		zBufs:   zBufs,
-		version: s.STM.Version,
-	}, nil
+	return zBufs
+}
+
+func (s *ISTM) getVersion() uint64 {
+	return s.STM.Version
 }
 
 func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
@@ -586,6 +596,79 @@ func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
 	}
 
 	return ret, nil
+}
+
+func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
+
+	var params metapb.OfflinePrepareParams
+	err := params.Unmarshal(sm.Value)
+	if err != nil {
+		return nil, err
+	}
+
+	job := s.getOfflineJob(params.GetScope(), params.GetScopeId())
+	if job != nil {
+		return &meta.OfflinePrepareRet{
+			Job:     proto.Clone(job).(*metapb.OfflineJob),
+			ZBufs:   nil,
+			Exts:    nil,
+			Version: 0,
+		}, nil
+	}
+
+	return &meta.OfflinePrepareRet{
+		Job:     nil,
+		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
+		Exts:    nil,
+		Version: s.getVersion(),
+	}, nil
+}
+
+func (s *ISTM) searchExts(scope *metapb.DeviceScope) []*metapb.Extent {
+
+	if scope.Name == metapb.DeviceName_Device_Disk {
+
+		ret := make([]*metapb.Extent, 0, 32) // 32 is enough for a 8TB disk.
+
+		diskID := scope.GetDeviceId()
+
+		for _, group := range s.STM.Groups {
+			for _, ext := range group.GetExts() {
+				if ext.GetDiskId() == diskID {
+					ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+				}
+			}
+		}
+
+		return ret
+	} else {
+		ret := make([]*metapb.Extent, 0, 32*16)
+
+		insID := scope.GetDeviceId()
+
+		for _, group := range s.STM.Groups {
+			for _, ext := range group.GetExts() {
+				if ext.GetInstanceId() == insID {
+					ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+				}
+			}
+		}
+
+		return ret
+	}
+}
+
+func (s *ISTM) getOfflineJob(scope metapb.OfflineScope, id string) *metapb.OfflineJob {
+
+	for _, job := range s.STM.Offlines {
+		if job.Params.GetScope() == scope {
+			if job.Params.GetScopeId() == id {
+				return job // Ignore reason here, because broken/offline will trigger the same action.
+			}
+		}
+	}
+
+	return nil
 }
 
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {

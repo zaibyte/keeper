@@ -156,7 +156,7 @@ type Lifecycler interface {
 
 	// Remove removes zBuf/disk.
 	// Only in tombstone state could be removed, if not return an error.
-	Remove(ctx context.Context, params *metapb.RemoveParams) error
+	Remove(ctx context.Context, scope *metapb.DeviceScope) error
 
 	// Dump dumps state machine to binary for migrating to a new state machine.
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
