@@ -263,7 +263,7 @@ func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 	}
 	for _, zBuf := range s.STM.Zbufs {
 		if target(zBuf) {
-			zBufs = append(zBufs, zBuf)
+			zBufs = append(zBufs, proto.Clone(zBuf).(*metapb.ZBuf))
 		}
 	}
 
