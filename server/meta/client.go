@@ -127,7 +127,7 @@ type Extenter interface {
 type OfflinePrepareRet struct {
 	Job     *metapb.OfflineJob // If there is an existed job for the scope..
 	ZBufs   []*metapb.ZBuf
-	Exts    []*metapb.Extents
+	Exts    []*metapb.Extent
 	Version uint64
 }
 

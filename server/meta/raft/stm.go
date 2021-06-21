@@ -606,7 +606,7 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 		return nil, err
 	}
 
-	job := s.getOfflineJob(params.GetScope(), params.GetScopeId())
+	job := s.getOfflineJob(params.GetDevice())
 	if job != nil {
 		return &meta.OfflinePrepareRet{
 			Job:     proto.Clone(job).(*metapb.OfflineJob),
@@ -619,7 +619,7 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 	return &meta.OfflinePrepareRet{
 		Job:     nil,
 		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
-		Exts:    nil,
+		Exts:    s.searchExts(params.GetDevice()),
 		Version: s.getVersion(),
 	}, nil
 }
@@ -658,11 +658,11 @@ func (s *ISTM) searchExts(scope *metapb.DeviceScope) []*metapb.Extent {
 	}
 }
 
-func (s *ISTM) getOfflineJob(scope metapb.OfflineScope, id string) *metapb.OfflineJob {
+func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
 
 	for _, job := range s.STM.Offlines {
-		if job.Params.GetScope() == scope {
-			if job.Params.GetScopeId() == id {
+		if job.Params.GetDevice().GetName() == device.GetName() {
+			if job.Params.GetDevice().GetDeviceId() == device.GetDeviceId() {
 				return job // Ignore reason here, because broken/offline will trigger the same action.
 			}
 		}
