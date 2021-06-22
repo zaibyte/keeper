@@ -136,7 +136,7 @@ func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*me
 	var d0, d1 *metapb.Disk
 
 	if diskType == metapb.DiskType_Disk_NVMe {
-		for {
+		for i := 0; i < len(r.disksNVMe); i++ {
 			d0 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
 			if !filter.IsAvailForExt(d0, r.minDiskSpace) {
 				continue
@@ -147,7 +147,7 @@ func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*me
 			}
 			break
 		}
-		for {
+		for i := 0; i < len(r.disksNVMe); i++ {
 			d1 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
 			if !filter.IsAvailForExt(d0, r.minDiskSpace) {
 				continue
@@ -158,6 +158,14 @@ func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*me
 			}
 			break
 		}
+	}
+
+	if d0 == nil || d1 == nil {
+		return r.PickOne(settings.ExtV1, diskType, coLocationDisks)
+	}
+
+	if d0.GetId() == d1.GetId() {
+		return r.PickOne(settings.ExtV1, diskType, coLocationDisks)
 	}
 
 	if filter.SpaceScore(d0) > filter.SpaceScore(d1) {

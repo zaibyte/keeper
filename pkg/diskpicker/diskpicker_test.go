@@ -4,6 +4,12 @@ import (
 	"fmt"
 	"testing"
 
+	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
+
+	"g.tesamc.com/IT/zaipkg/xtest"
+
+	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -11,20 +17,79 @@ import (
 	"gonum.org/v1/gonum/stat"
 )
 
+// As the normal result shows:
+// PickOneFast is balanced enough.
+// PickOneRand is not so good, the max-min is quite large, cannot use it.
+// PickOne which filter all disk is the best.
+//
+// With rand testing shows (start with a imbalanced cluster which has different usage disks):
+// Only PickOne could work, others are too weak.
+
 func TestLoadBalancePickOne(t *testing.T) {
-	testLoadBalancePickOne(t, false)
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickOne, false)
 }
 
 func TestLoadBalancePickOneFast(t *testing.T) {
-	testLoadBalancePickOne(t, true)
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickFast, false)
 }
 
-func testLoadBalancePickOne(t *testing.T, isFast bool) {
+func TestLoadBalancePickOneRand(t *testing.T) {
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickRand, false)
+}
+
+func TestLoadBalancePickOneRandUsed(t *testing.T) {
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickOne, true)
+}
+
+func TestLoadBalancePickOneFastRandUsed(t *testing.T) {
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickFast, true)
+}
+
+func TestLoadBalancePickOneRandRandUsed(t *testing.T) {
+	if !xtest.IsPropEnabled() {
+		t.Skip("skip property testing")
+	}
+
+	testLoadBalancePickOne(t, pickRand, true)
+}
+
+const (
+	pickOne = iota
+	pickFast
+	pickRand
+)
+
+// randUsed indicates a cluster start with imbalanced disk usage.
+func testLoadBalancePickOne(t *testing.T, method int, randUsed bool) {
 	zbuf := 128
 	diskPerIns := 16
-	dSize := 100
+	// For each pick cost 3, means about 80 times picking (extents) much bigger than real world extents number
+	// on per disk. Enough big for observing the imbalance.
+	dSize := 256
 
 	zBufs := make([]*metapb.ZBuf, zbuf)
+
+	var totalAvail uint64
 
 	for i := 0; i < zbuf; i++ {
 		insID := uid.GenRandInstanceID()
@@ -34,11 +99,22 @@ func testLoadBalancePickOne(t *testing.T, isFast bool) {
 
 			dt := metapb.DiskType_Disk_NVMe
 
+			var used uint64 = 0
+			if randUsed {
+				used = uint64(xrand.Int63n(int64(dSize)))
+			}
+			if used > uint64(0.7*float64(dSize)) {
+				used = uint64(0.7 * float64(dSize))
+			}
+
+			totalAvail += uint64(dSize) - 4 - used
+
 			diskID := uid.GenRandDiskID()
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
 				Id:         diskID,
 				Size_:      uint64(dSize),
+				Used:       used,
 				InstanceId: insID,
 				SN:         "",
 				Type:       dt,
@@ -56,39 +132,66 @@ func testLoadBalancePickOne(t *testing.T, isFast bool) {
 
 	dp := New(zBufs, 4, []string{settings.DefaultIsolationLevel})
 
-	cnt := int(float64(zbuf) * float64(diskPerIns) * float64(dSize) / 3 * 0.1)
+	cnt := int(float64(totalAvail) / 3 * 0.1)
 
-	for i := 1; i < 10; i += 1 {
+	for k := 1; k < 10; k += 1 {
 
-		rate := 0.1 * float64(i)
+		rate := 0.1 * float64(k)
 		for j := 0; j < cnt; j++ {
-			if isFast {
+			if method == pickFast {
 				pd := dp.PickOneFast(metapb.DiskType_Disk_NVMe, nil)
 				if pd != nil {
 					pd.Used += 3
 				}
-			} else {
+			} else if method == pickOne {
 				pd := dp.PickOne(settings.ExtV1, metapb.DiskType_Disk_NVMe, nil)
+				if pd != nil {
+					pd.Used += 3
+				}
+			} else {
+				pd := dp.pickOneRand(metapb.DiskType_Disk_NVMe, nil)
 				if pd != nil {
 					pd.Used += 3
 				}
 			}
 		}
 
-		useds := make([]float64, 0, zbuf*diskPerIns)
-
-		for _, zBuf := range zBufs {
-			for _, zd := range zBuf.Disks {
-				useds = append(useds, float64(zd.GetUsed()))
-			}
+		printResult := true
+		if randUsed && k < 5 {
+			printResult = false
 		}
 
-		fmt.Println(fmt.Sprintf("used_percent: %.2f, exp_used: %.2f", rate, float64(cnt)*float64(i)*3/float64(zbuf*diskPerIns)))
-		fmt.Println(fmt.Sprintf("std_dev: %.2f", stat.StdDev(useds, nil)))
-		v, c := stat.Mode(useds, nil)
-		fmt.Println(fmt.Sprintf("mode, val: %.2f, cnt: %.2f", v, c))
-		fmt.Println(fmt.Sprintf("avg: %.2f", stat.Mean(useds, nil)))
-		fmt.Println("--------------")
+		if printResult {
+			useds := make([]float64, 0, zbuf*diskPerIns)
+
+			for _, zBuf := range zBufs {
+				for _, zd := range zBuf.Disks {
+					useds = append(useds, float64(zd.GetUsed()))
+				}
+			}
+
+			fmt.Println(fmt.Sprintf("used_percent: %.2f", rate))
+			fmt.Println(fmt.Sprintf("std_dev: %.2f", stat.StdDev(useds, nil)))
+			v, c := stat.Mode(useds, nil)
+			fmt.Println(fmt.Sprintf("mode val: %.2f, cnt: %.2f", v, c))
+
+			var min, max, total float64
+			min = float64(dSize)
+			max = 0
+			for _, u := range useds {
+				total += u
+				if u < min {
+					min = u
+				}
+				if u > max {
+					max = u
+				}
+			}
+
+			fmt.Println(fmt.Sprintf("avg: %.2f, min: %.2f, max: %.2f, max-min: %.2f",
+				total/float64(len(useds)), min, max, max-min))
+			fmt.Println("--------------")
+		}
 	}
 }
 
@@ -220,4 +323,34 @@ func benchDiskPicker_PickOne(b *testing.B, zbuf, diskPerIns int, isFast bool) {
 			_ = dp.PickOneFast(metapb.DiskType_Disk_NVMe, nil)
 		}
 	}
+}
+
+func (r *DiskPicker) pickOneRand(diskType metapb.DiskType, coLocationDisks []*metapb.Disk) *metapb.Disk {
+
+	var coInsID0, coInsID1 string
+
+	if len(coLocationDisks) != 0 {
+		coInsID0 = coLocationDisks[0].GetInstanceId()
+		if len(coLocationDisks) > 1 { // 3 replicas.
+			coInsID1 = coLocationDisks[1].GetInstanceId()
+		}
+	}
+
+	var d0 *metapb.Disk
+
+	if diskType == metapb.DiskType_Disk_NVMe {
+		for {
+			d0 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
+			insID := d0.GetInstanceId()
+			if insID == coInsID0 || insID == coInsID1 {
+				continue
+			}
+			if !filter.IsAvailForExt(d0, r.minDiskSpace) {
+				continue
+			}
+			break
+		}
+	}
+
+	return d0
 }
