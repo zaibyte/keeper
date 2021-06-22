@@ -71,6 +71,22 @@ func (c *Candidates) PickLast() *metapb.Disk {
 	return c.Disks[len(c.Disks)-1]
 }
 
+func (c *Candidates) PickMaxScore() *metapb.Disk {
+	if len(c.Disks) == 0 {
+		return nil
+	}
+
+	var max float64 = 0
+	idx := 0
+	for i, d := range c.Disks {
+		if SpaceScore(d) > max {
+			max = SpaceScore(d)
+			idx = i
+		}
+	}
+	return c.Disks[idx]
+}
+
 // RandomPick returns a random disk from the list.
 func (c *Candidates) RandomPick() *metapb.Disk {
 	if len(c.Disks) == 0 {

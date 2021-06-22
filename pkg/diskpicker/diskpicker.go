@@ -109,8 +109,7 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 
 	disk := filter.NewCandidates(disks).
 		FilterTarget(selected, fs...).
-		Sort(filter.DiskScoreComparer()). // TODO no need sort, just pick largest
-		PickLast()                        // Score higher, the better.
+		PickMaxScore()
 
 	return disk
 }
