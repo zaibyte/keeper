@@ -1,7 +1,6 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -15,5 +14,14 @@ func NewDiskThresholdFilter(min uint64) Filter {
 }
 
 func (f *diskThresholdFilter) Target(disk *metapb.Disk) bool {
-	return (*vdisk.SyncMeta)(disk).IsAvailForExt(f.minSpace)
+	return IsAvailForExt(disk, f.minSpace)
+}
+
+// IsAvailForExt checks if the disk has enough space for making a new extent.
+func IsAvailForExt(d *metapb.Disk, minSpace uint64) bool {
+	avail := d.GetSize_() - d.GetUsed()
+	if avail < minSpace {
+		return false
+	}
+	return true
 }

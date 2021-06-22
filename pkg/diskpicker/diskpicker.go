@@ -16,6 +16,8 @@ type DiskPicker struct {
 
 	zBufVers        []byte
 	isolationLevels []string
+
+	minDiskSpace uint64
 }
 
 // New creates a new DiskPicker. zBufs should be got from Cluster.GetZBufs with ZBuf_Up state.
@@ -58,6 +60,7 @@ func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *D
 		disksSATA:       sata,
 		zBufVers:        verExec[:off],
 		isolationLevels: isolationLevels,
+		minDiskSpace:    minDiskSpace,
 	}
 }
 
@@ -86,6 +89,8 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 			Exp:       extVersion,
 			Exception: r.zBufVers,
 		},
+		// We still need to filter space, because we may use the same zBufs for picking up disk several rounds.
+		filter.NewDiskThresholdFilter(r.minDiskSpace),
 	}
 
 	if len(extraFilters) > 0 {
@@ -133,6 +138,9 @@ func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*me
 	if diskType == metapb.DiskType_Disk_NVMe {
 		for {
 			d0 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
+			if !filter.IsAvailForExt(d0, r.minDiskSpace) {
+				continue
+			}
 			insID := d0.GetInstanceId()
 			if insID == coInsID0 || insID == coInsID1 {
 				continue
@@ -141,6 +149,9 @@ func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*me
 		}
 		for {
 			d1 = r.disksNVMe[xrand.Int63n(int64(len(r.disksNVMe)))]
+			if !filter.IsAvailForExt(d0, r.minDiskSpace) {
+				continue
+			}
 			insID := d1.GetInstanceId()
 			if insID == coInsID0 || insID == coInsID1 {
 				continue
