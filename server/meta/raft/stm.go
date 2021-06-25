@@ -173,6 +173,8 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
 	case ScopeGroup:
 		switch method {
+		case MethodGroupsAdd:
+			f = s.addGroups
 		case MethodExtentParamsPut:
 			f = s.putExtParams
 		case MethodExtentsUpdate:
@@ -187,6 +189,8 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 			f = s.execOffline
 		case MethodRemove:
 			f = s.remove
+		case MethodClean:
+			f = s.clean
 		}
 	}
 
