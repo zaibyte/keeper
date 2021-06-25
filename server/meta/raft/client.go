@@ -592,3 +592,27 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 		Stm:         p,
 	}, nil
 }
+
+func (c *Meta) Clean(ctx context.Context, expiration time.Duration) error {
+
+	key := make([]byte, 8)
+	binary.LittleEndian.PutUint64(key, uint64(expiration))
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeLifeCycle,
+		Method: MethodClean,
+		Key:    key,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}

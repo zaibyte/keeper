@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"time"
 
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
@@ -162,4 +163,7 @@ type Lifecycler interface {
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
 	// new state machine structure.
 	Dump(ctx context.Context) (d *stmpb.Dump, err error)
+
+	// Clean cleans expired data by expiration.
+	Clean(ctx context.Context, expiration time.Duration) error
 }

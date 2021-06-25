@@ -56,6 +56,7 @@ const (
 	MethodOfflineExec
 	MethodRemove
 	MethodStmDump
+	MethodClean
 )
 
 // ISTM implements IStateMachine, a standard state machine which supports concurrency under RWMutex protection.
