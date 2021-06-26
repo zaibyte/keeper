@@ -183,14 +183,14 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		switch method {
 		case MethodZBufPut:
 			f = s.putZBuf
+		case MethodZBufParamsPut:
+			f = s.putZBufParams
 		}
 
 	case ScopeGroup:
 		switch method {
 		case MethodGroupsAdd:
 			f = s.addGroups
-		case MethodExtentParamsPut:
-			f = s.putExtParams
 		case MethodExtentsUpdate:
 			f = s.updateExt
 		}
@@ -392,59 +392,6 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
 	return s.STM.Marshal()
-}
-
-// updateZBuf updates zbuf state & its disks' states by old states
-// & returns disks which need to be repaired.
-//
-// Call it before changing zbuf in state machine, avoiding polluting zbuf meta,
-// because the inconsistency may happen between zbuf server & keeper's stm,
-// we must check old states and fix the inconsistency in new one.
-//
-// UpdateZBuf will only updates the elements which new one has.
-// If doesn't have, elements in old one will be copied into new one.
-func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) []string {
-
-	needRepair := make([]string, 0, len(old.GetDisks()))
-
-	(*zbufutil.SyncMeta)(old).SetState(new.GetState())
-	new.State = old.GetState()
-
-	for id, disk := range old.GetDisks() {
-		ndisk, ok := new.GetDisks()[id]
-		// Remain "disappeared" disk until we send to remove order to ISTM or zBuf set disk broken by itself.
-		// It may caused by file system silent data corruption.
-		// Details: https://g.tesamc.com/IT/zbuf/issues/280
-		if !ok {
-			new.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
-			continue
-		}
-
-		sd := (*vdisk.SyncMeta)(disk)
-		_, oldState := sd.SetState(ndisk.GetState())
-		newState := sd.GetState()
-		ndisk.State = newState
-
-		if vdisk.NeedRepair(oldState, newState) {
-			needRepair = append(needRepair, id)
-		}
-	}
-
-	for id, disk := range new.GetDisks() {
-		_, ok := old.GetDisks()[id]
-		if !ok {
-			// New added disks should be read_write.
-			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
-				needRepair = append(needRepair, id)
-			}
-		}
-	}
-
-	if new.GetSupportedVersions() == nil { // Just in case.
-		copy(new.SupportedVersions, old.SupportedVersions)
-	}
-
-	return needRepair
 }
 
 func (s *ISTM) offlineZBuf(sm *stmpb.Statement) (stm.Result, error) {
@@ -678,37 +625,22 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	id := string(sm.GetKey())
-	zbuf := new(metapb.ZBuf)
-	err := zbuf.Unmarshal(sm.GetValue())
+	zBuf := new(metapb.ZBuf)
+	err := zBuf.Unmarshal(sm.GetValue())
 	if err != nil {
-		err = xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid zbuf: %s", err.Error()))
-		xlog.Error(err.Error())
-		return stm.Result{Value: meta.StmRejected}, nil
+		return stm.Result{Value: meta.StmRejected}, err
 	}
 
-	var needRepair []string
-	old, ok := s.STM.ZBufs[id]
+	old, ok := s.STM.Zbufs[id]
 	if ok {
-		// TODO handle updateZBuf return
-		needRepair = updateZBuf(old, zbuf)
-	} else {
-		for did, disk := range zbuf.GetDisks() {
-			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
-				needRepair = append(needRepair, did)
-			}
-		}
+		updateZBuf(old, zBuf)
 	}
 
-	if len(needRepair) != 0 {
-		// TODO call method to create offline job
-	}
-
-	s.STM.ZBufs[id] = zbuf
+	s.STM.Zbufs[id] = zBuf
 
 	states := new(keeperpb.ZBufStateResponse)
-	states.State = zbuf.GetState()
-	for _, disk := range zbuf.Disks {
+	states.State = zBuf.GetState()
+	for _, disk := range zBuf.Disks {
 		ds := disk.GetState()
 		states.DiskStates[disk.GetId()] = ds
 	}
@@ -716,4 +648,48 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 	data, _ := states.Marshal()
 
 	return stm.Result{Value: meta.StmApplied, Data: data}, nil
+}
+
+// updateZBuf updates zBuf & its disks' states by new states.
+//
+// Call it before changing zBuf in state machine, avoiding polluting zBuf meta,
+// because the inconsistency may happen between zBuf server & keeper's stm,
+// we must check old states and fix the inconsistency in new one.
+//
+// UpdateZBuf will only updates the elements which new one has.
+// If doesn't have, elements in old one will be copied into new one,
+// zBuf server will find it loses disks after receiving the response
+// which brings disks it doesn't have.
+func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
+
+	(*zbufutil.SyncMeta)(old).SetState(new.GetState())
+	new.State = old.GetState()
+
+	if len(new.GetAddress()) == 0 {
+		new.Address = make([]string, len(old.GetAddress()))
+		copy(new.Address, old.GetAddress())
+	}
+	if len(new.SupportedVersions) == 0 {
+		new.SupportedVersions = make([]uint32, len(old.GetSupportedVersions()))
+		copy(new.SupportedVersions, old.GetSupportedVersions())
+	}
+	if new.GetLastHeartbeat() == 0 {
+		new.LastHeartbeat = old.GetLastHeartbeat()
+	}
+
+	for id, disk := range old.GetDisks() {
+		ndisk, ok := new.GetDisks()[id]
+		// Remain "disappeared" disk until we send to remove order to ISTM or zBuf set disk broken by itself.
+		// It may caused by file system silent data corruption.
+		// Details: https://g.tesamc.com/IT/zbuf/issues/280
+		if !ok {
+			new.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
+			continue
+		}
+
+		sd := (*vdisk.SyncMeta)(disk)
+		sd.SetState(ndisk.GetState())
+		newState := sd.GetState()
+		ndisk.State = newState
+	}
 }
