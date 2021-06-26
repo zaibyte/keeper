@@ -7,6 +7,8 @@ import (
 	"io/ioutil"
 	"math"
 
+	"g.tesamc.com/IT/zaipkg/config/settings"
+
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
@@ -93,6 +95,7 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			NextJobId: 1,
 
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
+			Replicas:  settings.DefaultReplicas,
 		},
 	}
 }
@@ -117,6 +120,8 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 			return s.getZBufs(sm)
 		case MethodZBufGet:
 			return s.getZBuf(sm)
+		case MethodZBufParamsGet:
+			return s.getZBufParams(sm)
 		}
 
 	case ScopeGroup:
@@ -294,6 +299,16 @@ func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
 	ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
 	return ret, nil
+}
+
+func (s *ISTM) getZBufParams(_sm *stmpb.Statement) (interface{}, error) {
+
+	ret := &stmpb.ZBufParams{
+		Replicas:   s.STM.GetReplicas(),
+		ExtsParams: s.STM.GetExtParams(),
+	}
+
+	return proto.Clone(ret).(*stmpb.ZBufParams), nil
 }
 
 // updateZBuf updates zbuf state & its disks' states by old states
