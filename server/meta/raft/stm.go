@@ -151,6 +151,13 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
 	}
 
+	version := sm.GetVersion()
+	if version != 0 {
+		if version != s.getVersion() {
+			return stm.Result{Value: meta.StmRejected}, nil
+		}
+	}
+
 	scope := sm.GetScope()
 	method := sm.GetMethod()
 
@@ -165,6 +172,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 			f = s.removeKeeper
 		}
 
+		// TODO cursor
 	case ScopeZBuf:
 		switch method {
 		case MethodZBufPut:
@@ -285,48 +293,6 @@ func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
 	ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
 	return ret, nil
-}
-
-func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
-	id := string(sm.GetKey())
-	zbuf := new(metapb.ZBuf)
-	err := zbuf.Unmarshal(sm.GetValue())
-	if err != nil {
-		err = xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid zbuf: %s", err.Error()))
-		xlog.Error(err.Error())
-		return stm.Result{Value: meta.StmRejected}, nil
-	}
-
-	var needRepair []string
-	old, ok := s.STM.ZBufs[id]
-	if ok {
-		// TODO handle updateZBuf return
-		needRepair = updateZBuf(old, zbuf)
-	} else {
-		for did, disk := range zbuf.GetDisks() {
-			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
-				needRepair = append(needRepair, did)
-			}
-		}
-	}
-
-	if len(needRepair) != 0 {
-		// TODO call method to create offline job
-	}
-
-	s.STM.ZBufs[id] = zbuf
-
-	states := new(keeperpb.ZBufStateResponse)
-	states.State = zbuf.GetState()
-	for _, disk := range zbuf.Disks {
-		ds := disk.GetState()
-		states.DiskStates[disk.GetId()] = ds
-	}
-
-	data, _ := states.Marshal()
-
-	return stm.Result{Value: meta.StmApplied, Data: data}, nil
 }
 
 // updateZBuf updates zbuf state & its disks' states by old states
@@ -691,4 +657,47 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
 	delete(s.STM.Keepers, nodeID)
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
+
+	id := string(sm.GetKey())
+	zbuf := new(metapb.ZBuf)
+	err := zbuf.Unmarshal(sm.GetValue())
+	if err != nil {
+		err = xerrors.WithMessage(orpc.ErrInternalServer,
+			fmt.Sprintf("invalid zbuf: %s", err.Error()))
+		xlog.Error(err.Error())
+		return stm.Result{Value: meta.StmRejected}, nil
+	}
+
+	var needRepair []string
+	old, ok := s.STM.ZBufs[id]
+	if ok {
+		// TODO handle updateZBuf return
+		needRepair = updateZBuf(old, zbuf)
+	} else {
+		for did, disk := range zbuf.GetDisks() {
+			if vdisk.NeedRepair(metapb.DiskState_Disk_ReadWrite, disk.GetState()) {
+				needRepair = append(needRepair, did)
+			}
+		}
+	}
+
+	if len(needRepair) != 0 {
+		// TODO call method to create offline job
+	}
+
+	s.STM.ZBufs[id] = zbuf
+
+	states := new(keeperpb.ZBufStateResponse)
+	states.State = zbuf.GetState()
+	for _, disk := range zbuf.Disks {
+		ds := disk.GetState()
+		states.DiskStates[disk.GetId()] = ds
+	}
+
+	data, _ := states.Marshal()
+
+	return stm.Result{Value: meta.StmApplied, Data: data}, nil
 }
