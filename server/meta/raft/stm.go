@@ -311,6 +311,89 @@ func (s *ISTM) getZBufParams(_sm *stmpb.Statement) (interface{}, error) {
 	return proto.Clone(ret).(*stmpb.ZBufParams), nil
 }
 
+func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
+
+	state := metapb.GroupState(binary.LittleEndian.Uint32(sm.Key))
+
+	groups := make([]*metapb.Group, 0, len(s.STM.Groups))
+	target := func(group *metapb.Group) bool {
+		return true
+	}
+	if state != metapb.GroupState_Group_All {
+		target = func(group *metapb.Group) bool {
+			return group.GetState() == state
+		}
+	}
+	for _, group := range s.STM.Groups {
+		if target(group) {
+			groups = append(groups, proto.Clone(group).(*metapb.Group))
+		}
+	}
+
+	return groups, nil
+}
+
+func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
+
+	id := binary.LittleEndian.Uint32(sm.GetKey())
+	ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
+	return ret, nil
+}
+
+func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
+
+	ret := make([]*metapb.OfflineJob, 0, 16) // 16 is enough as beginning.
+
+	for _, job := range s.STM.Offlines {
+		ret = append(ret, proto.Clone(job).(*metapb.OfflineJob))
+	}
+
+	return ret, nil
+}
+
+func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
+
+	ret := make([]uint32, 0, 16) // 16 is enough as beginning.
+
+	for _, group := range s.STM.Groups {
+		if group.GetState() == metapb.GroupState_Group_Collapse {
+			ret = append(ret, group.GetId())
+		}
+	}
+
+	return ret, nil
+}
+
+func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
+
+	var params metapb.OfflinePrepareParams
+	err := params.Unmarshal(sm.Value)
+	if err != nil {
+		return nil, err
+	}
+
+	job := s.getOfflineJob(params.GetDevice())
+	if job != nil {
+		return &meta.OfflinePrepareRet{
+			Job:     proto.Clone(job).(*metapb.OfflineJob),
+			ZBufs:   nil,
+			Exts:    nil,
+			Version: 0,
+		}, nil
+	}
+
+	return &meta.OfflinePrepareRet{
+		Job:     nil,
+		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
+		Exts:    s.searchExts(params.GetDevice()),
+		Version: s.getVersion(),
+	}, nil
+}
+
+func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
+	return s.STM.Marshal()
+}
+
 // updateZBuf updates zbuf state & its disks' states by old states
 // & returns disks which need to be repaired.
 //
@@ -396,35 +479,6 @@ func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.Z
 	}
 
 	picker := diskpicker.New(disks, zbufs, params.MinDiskSpace, params.IsolationLevels)
-}
-
-func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
-
-	state := metapb.GroupState(binary.LittleEndian.Uint32(sm.Key))
-
-	groups := make([]*metapb.Group, 0, len(s.STM.Groups))
-	target := func(group *metapb.Group) bool {
-		return true
-	}
-	if state != metapb.GroupState_Group_All {
-		target = func(group *metapb.Group) bool {
-			return group.GetState() == state
-		}
-	}
-	for _, group := range s.STM.Groups {
-		if target(group) {
-			groups = append(groups, proto.Clone(group).(*metapb.Group))
-		}
-	}
-
-	return groups, nil
-}
-
-func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
-
-	id := binary.LittleEndian.Uint32(sm.GetKey())
-	ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
-	return ret, nil
 }
 
 // genNextGroupID generates next avail group id.
@@ -554,56 +608,6 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
-
-	ret := make([]*metapb.OfflineJob, 0, 16) // 16 is enough as beginning.
-
-	for _, job := range s.STM.Offlines {
-		ret = append(ret, proto.Clone(job).(*metapb.OfflineJob))
-	}
-
-	return ret, nil
-}
-
-func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
-
-	ret := make([]uint32, 0, 16) // 16 is enough as beginning.
-
-	for _, group := range s.STM.Groups {
-		if group.GetState() == metapb.GroupState_Group_Collapse {
-			ret = append(ret, group.GetId())
-		}
-	}
-
-	return ret, nil
-}
-
-func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
-
-	var params metapb.OfflinePrepareParams
-	err := params.Unmarshal(sm.Value)
-	if err != nil {
-		return nil, err
-	}
-
-	job := s.getOfflineJob(params.GetDevice())
-	if job != nil {
-		return &meta.OfflinePrepareRet{
-			Job:     proto.Clone(job).(*metapb.OfflineJob),
-			ZBufs:   nil,
-			Exts:    nil,
-			Version: 0,
-		}, nil
-	}
-
-	return &meta.OfflinePrepareRet{
-		Job:     nil,
-		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
-		Exts:    s.searchExts(params.GetDevice()),
-		Version: s.getVersion(),
-	}, nil
-}
-
 func (s *ISTM) searchExts(scope *metapb.DeviceScope) []*metapb.Extent {
 
 	if scope.Name == metapb.DeviceName_Device_Disk {
@@ -649,10 +653,6 @@ func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
 	}
 
 	return nil
-}
-
-func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
-	return s.STM.Marshal()
 }
 
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
