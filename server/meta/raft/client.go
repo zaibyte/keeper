@@ -288,6 +288,32 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 	return resp, nil
 }
 
+func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error {
+
+	val, err := params.Marshal()
+	if err != nil {
+		return err
+	}
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeZBuf,
+		Method: MethodZBufParamsPut,
+		Value:  val,
+	}
+
+	cmd, err := sm.Marshal()
+	if err != nil {
+		return err
+	}
+
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	return err
+}
+
 // ---- Implements meta.Grouper ----//
 
 func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
@@ -368,38 +394,6 @@ func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version ui
 		return orpc.ErrSTMRejected
 	}
 	return nil
-}
-
-// ---- Implements meta.Extenter ----//
-
-func (c *Meta) PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error {
-
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, extVersion)
-
-	val, err := params.Marshal()
-	if err != nil {
-		return err
-	}
-
-	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
-		Method: MethodExtentParamsPut,
-		Key:    key,
-		Value:  val,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
-	return err
 }
 
 func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {

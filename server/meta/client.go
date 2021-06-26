@@ -90,6 +90,20 @@ type ZBufer interface {
 	// If already existed, the infos of zBuf will be updated.
 	// Return the newest states after being applied to stm. Invoker may need the newest states.
 	PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error)
+
+	// PutZBufParams puts zBuf params, including:
+	// replicas & extents creating params.
+	// Cannot be changed in the whole lifecycle in the same box.
+	//
+	// Each version will only have one set of params.
+	// Return non-nil error when:
+	// 1. Reject propose by raft framework.
+	// 2. Params existed but not as same as old one.
+	//
+	// This method will be invoked only when:
+	// Keeper server invokes this at starting with its config,
+	// if the config is empty, the default params in extutil.DefaultExtParams will be used.
+	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error
 }
 
 // Grouper provides methods to access Group info in Client.
@@ -104,22 +118,6 @@ type Grouper interface {
 	// AddGroups adds new groups.
 	// group_id will be assigned inside stm, any group_id in params will be ignored.
 	AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error
-
-	Extenter // Extent is the element of group.
-}
-
-// Extenter provides methods to access Extent (include Group which is a replica-set of extents) info in Client.
-type Extenter interface {
-	// PutExtParams puts extent creating params.
-	// Each version will only have one set of params, and cannot be changed in the whole lifecycle in the same box.
-	// Return non-nil error when:
-	// 1. Reject propose by raft framework.
-	// 2. Params existed but not as same as old one.
-	//
-	// This method will be invoked only when:
-	// Keeper server invokes this at starting with its config,
-	// if the config is empty, the default params in extutil.DefaultExtParams will be used.
-	PutExtParams(ctx context.Context, extVersion uint32, params *stmpb.ExtParams) error
 
 	// UpdateExtents updates extents.
 	UpdateExtents(ctx context.Context, exts []*metapb.Extent) error

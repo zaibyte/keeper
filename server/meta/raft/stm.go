@@ -42,11 +42,11 @@ const (
 	MethodZBufsGet
 	MethodZBufGet
 	MethodZBufPut
+	MethodZBufParamsPut
 
 	MethodGroupsGet
 	MethodGroupGet
 	MethodGroupsAdd
-	MethodExtentParamsPut
 	MethodExtentsUpdate
 
 	MethodCollapseList
