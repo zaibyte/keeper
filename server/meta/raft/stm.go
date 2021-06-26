@@ -7,6 +7,8 @@ import (
 	"io/ioutil"
 	"math"
 
+	"g.tesamc.com/IT/zaipkg/bitmap"
+
 	"g.tesamc.com/IT/zaipkg/config/settings"
 
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
@@ -85,9 +87,8 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 			Zbufs: make(map[string]*metapb.ZBuf),
 
-			LastGroupId:    0, // Means there is no group_id has been used.
-			NextGroupId:    1,
-			GroupIdsBitmap: make([]uint64, 1024),
+			LastGroupId:    0,
+			GroupIdsBitmap: bitmap.New(65536),
 			Groups:         make(map[uint32]*metapb.Group),
 
 			Offlines:  make(map[uint64]*metapb.OfflineJob),
@@ -95,7 +96,7 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			NextJobId: 1,
 
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
-			Replicas:  settings.DefaultReplicas,
+			Replicas:  0,
 		},
 	}
 }
@@ -648,6 +649,96 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 	data, _ := states.Marshal()
 
 	return stm.Result{Value: meta.StmApplied, Data: data}, nil
+}
+
+func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
+
+	params := new(stmpb.ZBufParams)
+	err := params.Unmarshal(sm.GetValue())
+	if err != nil {
+		return stm.Result{Value: meta.StmRejected}, err
+	}
+
+	if params.GetReplicas() != 0 {
+		if s.STM.GetReplicas() == 0 {
+			s.STM.Replicas = params.GetReplicas()
+		}
+	}
+
+	if len(params.GetExtsParams()) != 0 {
+		for ver, p := range params.GetExtsParams() {
+			if _, ok := s.STM.GetExtParams()[ver]; !ok {
+				s.STM.GetExtParams()[ver] = proto.Clone(p).(*stmpb.ExtParams)
+			}
+		}
+	}
+
+	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
+
+	gps := new(metapb.Groups)
+	err := gps.Unmarshal(sm.GetValue())
+	if err != nil {
+		return stm.Result{Value: meta.StmRejected}, err
+	}
+
+	ids := make([]uint32, len(gps.GetGroups()))
+
+	lastID := s.STM.GetLastGroupId()
+	nextID := lastID + 1
+	bm := bitmap.Bitmap(s.STM.GetGroupIdsBitmap())
+
+	for i := range ids {
+
+		var id uint32
+		for j := nextID; j <= settings.MaxGroupID; j++ {
+			if !bm.Get(int(j)) {
+				id = j
+				nextID++
+				break
+			}
+		}
+		if id == 0 {
+			for j := uint32(1); j < nextID; j++ {
+				if !bm.Get(int(j)) {
+					id = j
+					break
+				}
+			}
+		}
+		if id == 0 {
+			d := new(keeperpb.Error)
+			d.Code = uint32(orpc.ErrBoxFull)
+			data, _ := d.Marshal()
+
+			return stm.Result{Value: meta.StmRejected, Data: data}, nil
+		}
+
+		ids[i] = id
+		lastID = id
+	}
+
+	for i, gp := range gps.GetGroups() {
+		gID := ids[i]
+		gp.Id = ids[i]
+		for j := range gp.GetExts() {
+			gp.GetExts()[uid.MakeExtID(uint16(gID), uint16(j))] = gp.GetExts()[j]
+			delete(gp.GetExts(), j)
+		}
+
+		s.STM.Groups[gID] = gp
+	}
+	// We won't update disk usage here, because I think it's better to use different logic to handle different scope
+	// if we could.
+
+	s.STM.LastGroupId = lastID
+	for _, id := range ids {
+		bm.Set(int(id), true)
+	}
+
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 // updateZBuf updates zBuf & its disks' states by new states.

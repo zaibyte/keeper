@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/xerrors"
+
 	"g.tesamc.com/IT/zaipkg/xdigest"
 
 	"github.com/templexxx/tsc"
@@ -410,9 +412,23 @@ func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version ui
 		return err
 	}
 	if ret.Value == meta.StmRejected {
+		if ret.Data != nil {
+
+			return getErrInData(ret.Data)
+		}
 		return orpc.ErrSTMRejected
 	}
 	return nil
+}
+
+func getErrInData(d []byte) error {
+	err := new(keeperpb.Error)
+	err2 := err.Unmarshal(d)
+	if err2 != nil {
+		return err2
+	}
+
+	return xerrors.WithMessage(orpc.Errno(err.Code), err.Msg)
 }
 
 func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {

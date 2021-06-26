@@ -16,7 +16,8 @@ import (
 // Start from 1, 0 is reserved.
 const (
 	StmApplied = 1
-	// StmRejected was returned when STM rejects committed request because the version is not matched.
+	// StmRejected was returned when STM rejects committed request because the version is not matched or
+	// there was unexpected error happened.
 	// It's behavior inside the STM, won't break the rules controlled by consensus algorithm.
 	StmRejected = 2
 )
@@ -119,6 +120,7 @@ type Grouper interface {
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
 	// AddGroups adds new groups.
 	// group_id will be assigned inside stm, any group_id in params will be ignored.
+	// ext_id must be assigned its seq_id in caller side.
 	AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error
 
 	// UpdateExtents updates extents.
