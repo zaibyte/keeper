@@ -7,9 +7,9 @@ import (
 	"io/ioutil"
 	"math"
 
-	"g.tesamc.com/IT/zaipkg/bitmap"
+	"g.tesamc.com/IT/zaipkg/grouputil"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
+	"g.tesamc.com/IT/zaipkg/bitmap"
 
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/server/meta"
@@ -451,62 +451,6 @@ func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-// putExtent updates existed extent.
-func (s *ISTM) putExtent(sm *stmpb.Statement) (stm.Result, error) {
-	exts := new(metapb.Extents)
-	err := exts.Unmarshal(sm.GetValue())
-	if err != nil {
-		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid extent: %s", err.Error()))
-	}
-
-	s.doPutExtents(exts.GetExts())
-
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
-func (s *ISTM) doPutExtents(exts []*metapb.Extent) {
-
-	for _, ext := range exts {
-		extID := ext.GetId()
-
-		if old, ok := s.STM.Extents[extID]; ok {
-			_, groupSealed, _ := (*extutil.SyncExt)(old).SetState(ext.State)
-			ext.State = old.GetState()
-			ext.PreferDisk = old.GetPreferDisk() // There maybe no preferDisk from heartbeat.
-			s.STM.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
-			if ext.Avail < s.STM.Groups[uint32(uid.GetGroupID(extID))].GetAvail() {
-				s.STM.Groups[uint32(uid.GetGroupID(extID))].Avail = ext.Avail
-			}
-			if groupSealed {
-				s.STM.Groups[uint32(uid.GetGroupID(extID))].State = metapb.GroupState_Group_Sealed
-			}
-		} else {
-			continue // Just ignore non-existed extent.
-		}
-	}
-}
-
-func (s *ISTM) addExtents(sm *stmpb.Statement) (stm.Result, error) {
-	if s.STM.GetVersion() != sm.GetVersion() {
-		return stm.Result{Value: meta.StmRejected}, nil
-	}
-	defer func() {
-		s.STM.Version++
-	}()
-
-	exts := new(metapb.Extents)
-	err := exts.Unmarshal(sm.GetValue())
-	if err != nil {
-		return stm.Result{}, xerrors.WithMessage(orpc.ErrInternalServer,
-			fmt.Sprintf("invalid extent: %s", err.Error()))
-	}
-
-	s.doAddExtents(exts.GetExts())
-
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
 func (s *ISTM) doAddExtents(exts []*metapb.Extent) {
 
 	for _, ext := range exts {
@@ -693,7 +637,7 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 	for i := range ids {
 
 		var id uint32
-		for j := nextID; j <= settings.MaxGroupID; j++ {
+		for j := nextID; j <= uid.MaxGroupID; j++ {
 			if !bm.Get(int(j)) {
 				id = j
 				nextID++
@@ -739,6 +683,88 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 	}
 
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
+	exts := new(metapb.Extents)
+	err := exts.Unmarshal(sm.GetValue())
+	if err != nil {
+		return stm.Result{Value: meta.StmRejected}, err
+	}
+
+	afterUpdate := s.doUpdateExt(exts.GetExts())
+	ae := &metapb.Extents{Exts: afterUpdate}
+	data, err := ae.Marshal()
+	if err != nil {
+		return stm.Result{Value: meta.StmRejected}, err
+	}
+
+	return stm.Result{Value: meta.StmApplied, Data: data}, nil
+}
+
+func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
+
+	afterUpdate := make([]*metapb.Extent, 0, len(exts))
+
+	for _, ext := range exts {
+		extID := ext.GetId()
+
+		groupID := uid.GetGroupID(extID)
+
+		gp, ok := s.STM.Groups[uint32(groupID)]
+		if !ok {
+			continue // Just ignore wrong ext. zBuf can't receive the extent response will remove it.
+		}
+
+		gpExts := gp.GetExts()
+
+		old, ok := gpExts[extID]
+		if !ok {
+			continue
+		}
+
+		if !isValidExt(old, ext) {
+			continue
+		}
+
+		extutil.SetState(old, ext.GetState())
+		ext.State = old.GetState()
+		if ext.State == metapb.ExtentState_Extent_Broken {
+			delete(gpExts, extID) // Remove broken extent.
+			continue
+		}
+
+		gpExts[extID] = ext
+
+		minAvail := ext.GetSize_()
+		for _, e := range gpExts {
+			if e.GetAvail() < minAvail {
+				minAvail = e.GetAvail()
+			}
+
+		}
+		gp.Avail = minAvail
+
+		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
+
+		afterUpdate = append(afterUpdate, ext)
+	}
+	return afterUpdate
+}
+
+// isValidExt checks the new extent is valid or not by comparing the infos with the one in keeper.
+// We may use the same logic id (e.g., ext_id, group_id after removed broken/collapse one),
+// but the origin broken machine doesn't know what have happened still tries to report.
+// If return false, we should ignore the updating.
+func isValidExt(kpOne, new *metapb.Extent) bool {
+	// location labels in keeper must be the truth.
+	if new.GetDiskId() != kpOne.GetDiskId() {
+		return false
+	}
+	if new.GetInstanceId() != kpOne.GetInstanceId() {
+		return false
+	}
+	return true
 }
 
 // updateZBuf updates zBuf & its disks' states by new states.

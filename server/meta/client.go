@@ -123,8 +123,9 @@ type Grouper interface {
 	// ext_id must be assigned its seq_id in caller side.
 	AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error
 
-	// UpdateExtents updates extents.
-	UpdateExtents(ctx context.Context, exts []*metapb.Extent) error
+	// UpdateExtents updates existed extents by heartbeat.
+	// Return extents after updating in stm.
+	UpdateExtents(ctx context.Context, exts []*metapb.Extent) (afterUpdate *metapb.Extents, err error)
 }
 
 type OfflinePrepareRet struct {
@@ -155,6 +156,8 @@ type Lifecycler interface {
 		ret *OfflinePrepareRet, err error)
 	// OfflineExec executes offline job.
 	// job_id & extent_id will be assigned inside stm.
+	// Leave the clone_job's dst ext_id's seq_id 0, only group_id is needed,
+	// the seq_id will be allocated inside stm.
 	OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error)
 
 	// Remove removes zBuf/disk.

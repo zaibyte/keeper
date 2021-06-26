@@ -431,12 +431,12 @@ func getErrInData(d []byte) error {
 	return xerrors.WithMessage(orpc.Errno(err.Code), err.Msg)
 }
 
-func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {
+func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metapb.Extents, error) {
 
 	es := &metapb.Extents{Exts: exts}
 	value, err := es.Marshal()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	sm := &stmpb.Statement{
@@ -447,21 +447,25 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) error {
 
 	cmd, err := sm.Marshal()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ret, err := c.nh.SyncPropose(ctx, session, cmd)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if ret.Value == meta.StmRejected {
-		return orpc.ErrSTMRejected
+		return nil, orpc.ErrSTMRejected
 	}
-	return nil
+
+	afterUpdate := new(metapb.Extents)
+	_ = afterUpdate.Unmarshal(ret.Data)
+
+	return afterUpdate, nil
 }
 
 // ---- Implements meta.Lifecycler ----//
