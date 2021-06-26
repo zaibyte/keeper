@@ -314,6 +314,25 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 	return err
 }
 
+func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error) {
+
+	sm := &stmpb.Statement{
+		Scope:  ScopeZBuf,
+		Method: MethodZBufParamsGet,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.(*stmpb.ZBufParams), nil
+}
+
 // ---- Implements meta.Grouper ----//
 
 func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {

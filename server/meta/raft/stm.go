@@ -43,6 +43,7 @@ const (
 	MethodZBufGet
 	MethodZBufPut
 	MethodZBufParamsPut
+	MethodZBufParamsGet
 
 	MethodGroupsGet
 	MethodGroupGet

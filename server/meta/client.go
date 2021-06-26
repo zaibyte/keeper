@@ -104,6 +104,8 @@ type ZBufer interface {
 	// Keeper server invokes this at starting with its config,
 	// if the config is empty, the default params in extutil.DefaultExtParams will be used.
 	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error
+
+	GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error)
 }
 
 // Grouper provides methods to access Group info in Client.
