@@ -718,11 +718,16 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
+func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
+
+}
+
 func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 	afterUpdate := make([]*metapb.Extent, 0, len(exts))
 
 	for _, ext := range exts {
+
 		extID := ext.GetId()
 
 		groupID := uid.GetGroupID(extID)
@@ -740,6 +745,11 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 		}
 
 		if !isValidExt(old, ext) {
+			continue
+		}
+
+		if ext.GetLastUpdate() < old.GetLastUpdate() {
+			afterUpdate = append(afterUpdate, proto.Clone(old).(*metapb.Extent))
 			continue
 		}
 
