@@ -781,6 +781,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 						if e.GetId() == extID {
 							continue
 						}
+						if e.GetState() != metapb.ExtentState_Extent_Sealed {
+							continue
+						}
 						scj := e.GetCloneJob()
 						if scj != nil {
 							if scj.GetIsSource() {
