@@ -345,7 +345,7 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
 
-	ret := make([]*metapb.DeviceScope, 0, 16)
+	ret := make([]meta.OfflineDevice, 0, 16)
 
 }
 
@@ -672,7 +672,10 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 		if device.Name == metapb.DeviceName_Device_ZBuf {
 			s.STM.Zbufs[device.GetDeviceId()].State = metapb.ZBufState_ZBuf_Offline
 		} else {
-			s.STM.Zbufs[device.GetInstanceId()].Disks[device.GetDeviceId()].State = metapb.DiskState_Disk_Offline
+			odisk := s.STM.Zbufs[device.GetInstanceId()].Disks[device.GetDeviceId()]
+			if odisk.GetState() != metapb.DiskState_Disk_Broken {
+				odisk.State = metapb.DiskState_Disk_Offline
+			}
 		}
 
 		s.STM.NextJobId++
