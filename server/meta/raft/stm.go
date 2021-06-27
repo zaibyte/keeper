@@ -11,7 +11,6 @@ import (
 
 	"g.tesamc.com/IT/zaipkg/bitmap"
 
-	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
@@ -398,40 +397,6 @@ func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
 	return s.STM.Marshal()
 }
 
-func (s *ISTM) offlineZBuf(sm *stmpb.Statement) (stm.Result, error) {
-
-}
-
-func (s *ISTM) removeZBuf(sm *stmpb.Statement) (stm.Result, error) {
-	id := binary.LittleEndian.Uint32(sm.GetKey())
-
-	delete(s.STM.ZBufs, id)
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
-func (s *ISTM) offlineDisk(sm *stmpb.Statement) (stm.Result, error) {
-
-}
-
-// 256GB extents in 8TB disk. A good start.
-const defaultMaxExtCntInDisk = 8 * 1024 / 256
-
-// doOffline creates extent clone job for offDisk.
-func (s *ISTM) doOffline(offDisk uint32, disks []*metapb.Disk, zbufs []*metapb.ZBuf, params *stmpb.OfflineParams) {
-
-	offExts := make([]*metapb.Extent, 0, defaultMaxExtCntInDisk)
-
-	for _, group := range s.STM.Groups {
-		for _, ext := range group.Exts {
-			if ext.GetDiskId() == offDisk {
-				offExts = append(offExts, ext)
-			}
-		}
-	}
-
-	picker := diskpicker.New(disks, zbufs, params.MinDiskSpace, params.IsolationLevels)
-}
-
 // genNextGroupID generates next avail group id.
 func (s *ISTM) genNextGroupID() (uint32, error) {
 
@@ -444,63 +409,6 @@ func (s *ISTM) genNextGroupID() (uint32, error) {
 		return id, nil
 	}
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
-}
-
-func (s *ISTM) removeDisk(sm *stmpb.Statement) (stm.Result, error) {
-	zbufID := binary.LittleEndian.Uint32(sm.GetKey()[:4])
-	diskID := binary.LittleEndian.Uint32(sm.GetKey()[4:8])
-
-	delete(s.STM.ZBufs[zbufID].GetDisks(), diskID)
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
-func (s *ISTM) doAddExtents(exts []*metapb.Extent) {
-
-	for _, ext := range exts {
-		groupID := ext.GetId() // Extent waiting for adding should get its id inside STM.
-		group, ok := s.STM.Groups[groupID]
-		if !ok {
-			group = &metapb.Group{
-				Version:    ext.GetVersion(),
-				Id:         groupID,
-				Exts:       make(map[uint32]*metapb.Extent),
-				State:      metapb.GroupState_Group_ReadWrite,
-				PreferDisk: ext.GetPreferDisk(),
-				Avail:      ext.GetAvail(),
-			}
-		}
-
-		var extID uint32
-		for i := uint16(0); i <= 32768; i++ { // There maybe temp extents in a group caused by clone jobs(the dst keep being broken), but won't that many :D
-
-			extID = uid.MakeExtID(uint16(groupID), i)
-			if has := group.Exts[extID]; has {
-				continue
-			} else {
-				break
-			}
-		}
-		ext.Id = extID
-		s.STM.Extents[extID] = proto.Clone(ext).(*metapb.Extent)
-		group.Exts[extID] = true
-	}
-}
-
-func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
-
-	key := sm.GetKey()
-	ids := make([]uint32, len(key)/4)
-	for i := range ids {
-		ids[i] = binary.LittleEndian.Uint32(key[i*4 : i*4+4])
-	}
-
-	for _, id := range ids {
-		delete(s.STM.Extents, id)
-		gid := uid.GetGroupID(id)
-		delete(s.STM.Groups[uint32(gid)].Exts, id)
-	}
-
-	return stm.Result{Value: meta.StmApplied}, nil
 }
 
 func (s *ISTM) searchExtGroups(scope *metapb.DeviceScope) ([]*metapb.Extent, map[uint32]*metapb.Group) {
