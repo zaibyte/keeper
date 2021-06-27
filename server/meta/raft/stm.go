@@ -383,10 +383,13 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 		}, nil
 	}
 
+	exts, groups := s.searchExtGroups(params.GetDevice())
+
 	return &meta.OfflinePrepareRet{
 		Job:     nil,
 		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
-		Exts:    s.searchExts(params.GetDevice()),
+		Exts:    exts,
+		Groups:  groups,
 		Version: s.getVersion(),
 	}, nil
 }
@@ -500,25 +503,32 @@ func (s *ISTM) removeExtent(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-func (s *ISTM) searchExts(scope *metapb.DeviceScope) []*metapb.Extent {
+func (s *ISTM) searchExtGroups(scope *metapb.DeviceScope) ([]*metapb.Extent, map[uint32]*metapb.Group) {
 
 	if scope.Name == metapb.DeviceName_Device_Disk {
 
-		ret := make([]*metapb.Extent, 0, 32) // 32 is enough for a 8TB disk.
+		exts := make([]*metapb.Extent, 0, 32) // 32 is enough for a 8TB disk.
+		groups := make(map[uint32]*metapb.Group)
 
 		diskID := scope.GetDeviceId()
 
 		for _, group := range s.STM.Groups {
 			for _, ext := range group.GetExts() {
 				if ext.GetDiskId() == diskID {
-					ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+					exts = append(exts, proto.Clone(ext).(*metapb.Extent))
+					groupID := uint32(uid.GetGroupID(ext.GetId()))
+					if _, ok := groups[groupID]; !ok {
+						groups[groupID] = proto.Clone(ext).(*metapb.Group)
+					}
 				}
+
 			}
 		}
 
-		return ret
+		return exts, groups
 	} else {
 		ret := make([]*metapb.Extent, 0, 32*16)
+		groups := make(map[uint32]*metapb.Group)
 
 		insID := scope.GetDeviceId()
 
@@ -526,11 +536,15 @@ func (s *ISTM) searchExts(scope *metapb.DeviceScope) []*metapb.Extent {
 			for _, ext := range group.GetExts() {
 				if ext.GetInstanceId() == insID {
 					ret = append(ret, proto.Clone(ext).(*metapb.Extent))
+					groupID := uint32(uid.GetGroupID(ext.GetId()))
+					if _, ok := groups[groupID]; !ok {
+						groups[groupID] = proto.Clone(ext).(*metapb.Group)
+					}
 				}
 			}
 		}
 
-		return ret
+		return ret, groups
 	}
 }
 
