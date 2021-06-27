@@ -547,11 +547,6 @@ func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
 	return nil
 }
 
-func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
-
-	return stm.Result{Value: meta.StmApplied}, nil
-}
-
 func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
 	addr := string(sm.GetValue())
@@ -702,6 +697,30 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied, Data: data}, nil
 }
 
+func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
+
+	gid := binary.LittleEndian.Uint32(sm.Key)
+
+	g, ok := s.STM.Groups[gid]
+	if !ok {
+		return stm.Result{Value: meta.StmRejected}, nil
+	}
+
+	if g.GetState() != metapb.GroupState_Group_Collapse {
+		return stm.Result{Value: meta.StmRejected}, nil
+	}
+
+	for _, ext := range g.GetExts() {
+		cj := ext.GetCloneJob()
+		if cj == nil {
+			continue
+		}
+		if cj.GetState()
+	}
+
+	return stm.Result{Value: meta.StmApplied}, nil
+}
+
 func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 	afterUpdate := make([]*metapb.Extent, 0, len(exts))
@@ -727,6 +746,36 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 			continue
 		}
 
+		cjUndone := false
+		ocj := ext.GetCloneJob()
+		if ocj != nil {
+			ocjState := ocj.GetState()
+			if ocjState != metapb.CloneJobState_CloneJob_Done {
+				cjUndone = true
+			}
+		}
+
+		cj := ext.GetCloneJob()
+		if cj != nil {
+			if cj.GetState() == metapb.CloneJobState_CloneJob_Done && cjUndone {
+
+				off := s.STM.Offlines[cj.GetParentId()]	// It must be disk.
+				off.SonDone++
+				off.LastUpdate = ext.LastUpdate
+				if off.SonDone == off.SonTotal {
+					off.State = metapb.OfflineState_Offline_Done
+					if off.GetParentJobId()	!= 0 { // Has instance offline job.
+						poff := s.STM.Offlines[off.GetParentJobId()]
+						poff.SonDone++
+						if poff.SonDone == poff.SonTotal {
+							poff.State = metapb.OfflineState_Offline_Done
+						}
+						poff.LastUpdate = ext.LastUpdate
+					}
+				}
+			}
+		}
+
 		extutil.SetState(old, ext.GetState())
 		ext.State = old.GetState()
 		if ext.State == metapb.ExtentState_Extent_Broken {
@@ -747,7 +796,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
 
-		afterUpdate = append(afterUpdate, ext)
+		if gp.GetState() != metapb.GroupState_Group_Collapse {
+			afterUpdate = append(afterUpdate, ext)
+		} 
 	}
 	return afterUpdate
 }
