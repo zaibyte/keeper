@@ -578,6 +578,7 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 			return stm.Result{Value: meta.StmRejected}, nil
 		}
 
+		// new LastHeartbeat may equal to old one, when we want to set zBuf disconnected.
 		updateZBuf(old, zBuf)
 	}
 
@@ -846,7 +847,15 @@ func isValidExt(kpOne, new *metapb.Extent) bool {
 // which brings disks it doesn't have.
 func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 
-	(*zbufutil.SyncMeta)(old).SetState(new.GetState())
+	if new.GetState() == metapb.ZBufState_ZBuf_Disconnected {
+		if old.GetState() == metapb.ZBufState_ZBuf_Up {
+			old.State = metapb.ZBufState_ZBuf_Disconnected
+			new = proto.Clone(old).(*metapb.ZBuf)
+			return
+		}
+	}
+
+	zbufutil.SetState(old, new.GetState())
 	new.State = old.GetState()
 
 	if len(new.GetAddress()) == 0 {
@@ -856,9 +865,6 @@ func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 	if len(new.SupportedVersions) == 0 {
 		new.SupportedVersions = make([]uint32, len(old.GetSupportedVersions()))
 		copy(new.SupportedVersions, old.GetSupportedVersions())
-	}
-	if new.GetLastHeartbeat() == 0 {
-		new.LastHeartbeat = old.GetLastHeartbeat()
 	}
 
 	for id, disk := range old.GetDisks() {
