@@ -180,7 +180,6 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 			f = s.removeKeeper
 		}
 
-		// TODO cursor
 	case ScopeZBuf:
 		switch method {
 		case MethodZBufPut:
