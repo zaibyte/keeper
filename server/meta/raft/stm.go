@@ -573,6 +573,11 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	old, ok := s.STM.Zbufs[id]
 	if ok {
+
+		if zBuf.LastHeartbeat < old.LastHeartbeat {
+			return stm.Result{Value: meta.StmRejected}, nil
+		}
+
 		updateZBuf(old, zBuf)
 	}
 
@@ -768,7 +773,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 				off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
 				off.SonDone++
-				off.LastUpdate = ext.LastUpdate
+				if ext.LastUpdate > off.LastUpdate {
+					off.LastUpdate = ext.LastUpdate
+				}
 				if off.SonDone == off.SonTotal {
 					off.State = metapb.OfflineState_Offline_Done
 					if off.GetParentJobId() != 0 { // Has instance offline job.
@@ -777,7 +784,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 						if poff.SonDone == poff.SonTotal {
 							poff.State = metapb.OfflineState_Offline_Done
 						}
-						poff.LastUpdate = ext.LastUpdate
+						if ext.LastUpdate > poff.LastUpdate {
+							poff.LastUpdate = ext.LastUpdate
+						}
 					}
 				}
 			}
