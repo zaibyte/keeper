@@ -765,11 +765,15 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Exten
 					}
 					if off.SonDone == off.SonTotal {
 						off.State = metapb.OfflineState_Offline_Done
+						s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].Disks[off.Params.GetDevice().DeviceId].State =
+							metapb.DiskState_Disk_Tombstone
 						if off.GetParentJobId() != 0 { // Has instance offline job.
 							poff := s.STM.Offlines[off.GetParentJobId()]
 							poff.SonDone++
 							if poff.SonDone == poff.SonTotal {
 								poff.State = metapb.OfflineState_Offline_Done
+								s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].State =
+									metapb.ZBufState_ZBuf_Tombstone
 							}
 							if ext.LastUpdate > poff.LastUpdate {
 								poff.LastUpdate = ext.LastUpdate
