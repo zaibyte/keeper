@@ -465,7 +465,7 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 
 // ---- Implements meta.Lifecycler ----//
 
-func (c *Meta) ListOffline(ctx context.Context) ([]meta.OfflineDevice, error) {
+func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineDevice, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineList,
@@ -480,7 +480,7 @@ func (c *Meta) ListOffline(ctx context.Context) ([]meta.OfflineDevice, error) {
 		return nil, orpc.ErrNotFound
 	}
 
-	return v.([]meta.OfflineDevice), nil
+	return v.([]*metapb.OfflineDevice), nil
 }
 
 func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error) {

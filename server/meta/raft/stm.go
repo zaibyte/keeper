@@ -338,13 +338,13 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
 
-	ret := make([]meta.OfflineDevice, 0, 16)
+	ret := make([]*metapb.OfflineDevice, 0, 16)
 
-	brokenDisks := make([]meta.OfflineDevice, 0, 16)
+	brokenDisks := make([]*metapb.OfflineDevice, 0, 16)
 	for _, zBuf := range s.STM.Zbufs {
 		for _, disk := range zBuf.GetDisks() {
 			if disk.GetState() == metapb.DiskState_Disk_Broken {
-				brokenDisks = append(brokenDisks, meta.OfflineDevice{
+				brokenDisks = append(brokenDisks, &metapb.OfflineDevice{
 					Device: &metapb.DeviceScope{
 						Name:       metapb.DeviceName_Device_Disk,
 						DeviceId:   disk.GetId(),
@@ -357,7 +357,7 @@ func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
 	}
 
 	for _, job := range s.STM.Offlines {
-		ret = append(ret, meta.OfflineDevice{
+		ret = append(ret, &metapb.OfflineDevice{
 			Device: proto.Clone(job.Params.GetDevice()).(*metapb.DeviceScope),
 			Reason: job.Params.GetReason(),
 		})

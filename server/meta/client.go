@@ -136,17 +136,12 @@ type OfflinePrepareRet struct {
 	Version uint64
 }
 
-type OfflineDevice struct {
-	Device *metapb.DeviceScope
-	Reason metapb.OfflineReason
-}
-
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.
 type Lifecycler interface {
 	// ListOffline lists devices in offline states, includes:
 	// 1. offline (zBuf & disk in offline state)
 	// 2. broken (a kind of offline)
-	ListOffline(ctx context.Context) ([]OfflineDevice, error)
+	ListOffline(ctx context.Context) ([]*metapb.OfflineDevice, error)
 
 	// ListOfflineJob lists offline jobs.
 	ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)
