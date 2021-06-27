@@ -470,10 +470,28 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 
 // ---- Implements meta.Lifecycler ----//
 
-func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error) {
+func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.DeviceScope, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineList,
+	}
+
+	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v.([]*metapb.DeviceScope), nil
+}
+
+func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error) {
+	sm := &stmpb.Statement{
+		Scope:  ScopeLifeCycle,
+		Method: MethodOfflineJobList,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -555,7 +573,7 @@ func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepare
 
 func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error) {
 
-	key, err := params.Marshal()
+	val, err := params.Marshal()
 	if err != nil {
 		return err
 	}
@@ -563,7 +581,7 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineExec,
-		Key:    key,
+		Value:  val,
 	}
 
 	cmd, err := sm.Marshal()

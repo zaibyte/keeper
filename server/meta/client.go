@@ -129,16 +129,27 @@ type Grouper interface {
 }
 
 type OfflinePrepareRet struct {
-	Job     *metapb.OfflineJob // If there is an existed job for the scope..
-	ZBufs   []*metapb.ZBuf
-	Exts    []*metapb.Extent
+	Job     *metapb.OfflineJob       // If there is an existed job for the scope..
+	ZBufs   []*metapb.ZBuf           // zBufs in up state.
+	Exts    []*metapb.Extent         // Extents belong to the offline job.
+	Groups  map[uint32]*metapb.Group // Extents' groups, for searching avail seq_id for new extents.
 	Version uint64
+}
+
+type OfflineDevice struct {
+	Device *metapb.DeviceScope
+	Reason metapb.OfflineReason
 }
 
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.
 type Lifecycler interface {
-	// ListOffline lists offline jobs.
-	ListOffline(ctx context.Context) ([]*metapb.OfflineJob, error)
+	// ListOffline lists devices in offline states, includes:
+	// 1. offline (zBuf & disk in offline state)
+	// 2. broken (a kind of offline)
+	ListOffline(ctx context.Context) ([]OfflineDevice, error)
+
+	// ListOfflineJob lists offline jobs.
+	ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)
 
 	// ListCollapse lists collapse groups.
 	ListCollapse(ctx context.Context) ([]uint32, error)
@@ -156,9 +167,7 @@ type Lifecycler interface {
 	OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepareParams) (
 		ret *OfflinePrepareRet, err error)
 	// OfflineExec executes offline job.
-	// job_id & extent_id will be assigned inside stm.
-	// Leave the clone_job's dst ext_id's seq_id 0, only group_id is needed,
-	// the seq_id will be allocated inside stm.
+	// job_id will be assigned inside stm.
 	OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error)
 
 	// Remove removes zBuf/disk.

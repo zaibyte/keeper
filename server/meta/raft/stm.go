@@ -347,6 +347,43 @@ func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make([]meta.OfflineDevice, 0, 16)
 
+	brokenDisks := make([]meta.OfflineDevice, 0, 16)
+	for _, zBuf := range s.STM.Zbufs {
+		for _, disk := range zBuf.GetDisks() {
+			if disk.GetState() == metapb.DiskState_Disk_Broken {
+				brokenDisks = append(brokenDisks, meta.OfflineDevice{
+					Device: &metapb.DeviceScope{
+						Name:       metapb.DeviceName_Device_Disk,
+						DeviceId:   disk.GetId(),
+						InstanceId: disk.GetInstanceId(),
+					},
+					Reason: metapb.OfflineReason_Offline_Broken,
+				})
+			}
+		}
+	}
+
+	for _, job := range s.STM.Offlines {
+		ret = append(ret, meta.OfflineDevice{
+			Device: proto.Clone(job.Params.GetDevice()).(*metapb.DeviceScope),
+			Reason: job.Params.GetReason(),
+		})
+	}
+
+	for _, bd := range brokenDisks {
+		existed := false
+		for _, off := range ret {
+			if off.Device.DeviceId == bd.Device.DeviceId {
+				existed = true
+				break
+			}
+		}
+		if !existed {
+			ret = append(ret, bd)
+		}
+	}
+
+	return ret, nil
 }
 
 func (s *ISTM) listOfflineJob(_sm *stmpb.Statement) (interface{}, error) {
