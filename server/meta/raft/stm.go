@@ -710,13 +710,10 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, nil
 	}
 
-	for _, ext := range g.GetExts() {
-		cj := ext.GetCloneJob()
-		if cj == nil {
-			continue
-		}
-		if cj.GetState()
-	}
+	bm := bitmap.Bitmap(s.STM.GroupIdsBitmap)
+	bm.Set(int(gid), false)
+
+	delete(s.STM.Groups, gid)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
@@ -759,12 +756,12 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 		if cj != nil {
 			if cj.GetState() == metapb.CloneJobState_CloneJob_Done && cjUndone {
 
-				off := s.STM.Offlines[cj.GetParentId()]	// It must be disk.
+				off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
 				off.SonDone++
 				off.LastUpdate = ext.LastUpdate
 				if off.SonDone == off.SonTotal {
 					off.State = metapb.OfflineState_Offline_Done
-					if off.GetParentJobId()	!= 0 { // Has instance offline job.
+					if off.GetParentJobId() != 0 { // Has instance offline job.
 						poff := s.STM.Offlines[off.GetParentJobId()]
 						poff.SonDone++
 						if poff.SonDone == poff.SonTotal {
@@ -798,7 +795,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 		if gp.GetState() != metapb.GroupState_Group_Collapse {
 			afterUpdate = append(afterUpdate, ext)
-		} 
+		}
 	}
 	return afterUpdate
 }

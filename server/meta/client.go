@@ -143,14 +143,11 @@ type Lifecycler interface {
 	// ListCollapse lists collapse groups.
 	ListCollapse(ctx context.Context) ([]uint32, error)
 	// RemoveCollapse removes collapse group by its id after manual fixing, and these things must be done in the process:
-	// 1. check extent clone job
-	// 2. updating clone job's parent if has
-	// 3. free group & its group_id
-	// More discussion see: https://g.tesamc.com/IT/keeper/issues/130
 	//
 	// The major purpose of RemoveCollapse is to recycle group_id,
 	// in most cases, we don't need to care about it too much,
 	// which means there is no need to return details of the execution.
+	// More discussion see: https://g.tesamc.com/IT/keeper/issues/130
 	RemoveCollapse(ctx context.Context, id uint32) error
 
 	// OfflinePrepare prepares offline job by getting necessary states & stm version.
