@@ -693,7 +693,7 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
 
-	afterUpdate := s.doUpdateExt(exts.GetExts())
+	afterUpdate := s.doUpdateExt(exts.GetExts(), false)
 	ae := &metapb.Extents{Exts: afterUpdate}
 	data, err := ae.Marshal()
 	if err != nil {
@@ -739,7 +739,7 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 		s.STM.NextJobId++
 	}
 
-	s.doUpdateExt(params.GetExts(), false)
+	s.doUpdateExt(params.GetExts(), true)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
