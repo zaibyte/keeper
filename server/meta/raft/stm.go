@@ -867,19 +867,19 @@ func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 		copy(new.SupportedVersions, old.GetSupportedVersions())
 	}
 
-	for id, disk := range old.GetDisks() {
-		ndisk, ok := new.GetDisks()[id]
-		// Remain "disappeared" disk until we send to remove order to ISTM or zBuf set disk broken by itself.
+	for id, oldDisk := range old.GetDisks() {
+		newDisk, ok := new.GetDisks()[id]
+		// Remain "disappeared" disk and set it broken.
+		//
 		// It may caused by file system silent data corruption.
 		// Details: https://g.tesamc.com/IT/zbuf/issues/280
 		if !ok {
-			new.GetDisks()[id] = proto.Clone(disk).(*metapb.Disk)
+			new.GetDisks()[id] = proto.Clone(oldDisk).(*metapb.Disk)
+			new.Disks[id].State = metapb.DiskState_Disk_Broken
 			continue
 		}
 
-		sd := (*vdisk.SyncMeta)(disk)
-		sd.SetState(ndisk.GetState())
-		newState := sd.GetState()
-		ndisk.State = newState
+		vdisk.SetState(oldDisk, newDisk.GetState())
+		newDisk.State = oldDisk.GetState()
 	}
 }
