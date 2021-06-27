@@ -262,10 +262,7 @@ func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 
 	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
 
-	return &getZBufsRet{
-		zBufs:   s.getZBufsByState(state),
-		version: s.getVersion(),
-	}, nil
+	return s.getZBufsByState(state), nil
 }
 
 func (s *ISTM) getZBufsByState(state metapb.ZBufState) []*metapb.ZBuf {

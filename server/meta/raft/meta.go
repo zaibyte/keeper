@@ -204,12 +204,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 // ---- Implements meta.ZBufer ----//
 
-type getZBufsRet struct {
-	zBufs   []*metapb.ZBuf
-	version uint64
-}
-
-func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error) {
+func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, err error) {
 
 	key := make([]byte, 4)
 	binary.LittleEndian.PutUint32(key, uint32(state))
@@ -222,16 +217,16 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	if v == nil {
-		return nil, 0, orpc.ErrNotFound
+		return nil, orpc.ErrNotFound
 	}
 
-	ret := v.(*getZBufsRet)
+	ret := v.([]*metapb.ZBuf)
 
-	return ret.zBufs, ret.version, nil
+	return ret, nil
 }
 
 func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
