@@ -7,12 +7,12 @@ import (
 	"io/ioutil"
 	"math"
 
-	"g.tesamc.com/IT/zaipkg/grouputil"
-
-	"g.tesamc.com/IT/zaipkg/bitmap"
+	"github.com/templexxx/tsc"
 
 	"g.tesamc.com/IT/keeper/server/meta"
+	"g.tesamc.com/IT/zaipkg/bitmap"
 	"g.tesamc.com/IT/zaipkg/extutil"
+	"g.tesamc.com/IT/zaipkg/grouputil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/vdisk"
@@ -59,7 +59,6 @@ const (
 	MethodOfflineJobList
 	MethodOfflinePrepare
 	MethodOfflineExec
-	MethodRemove
 	MethodStmDump
 	MethodClean
 )
@@ -204,8 +203,6 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 			f = s.removeCollapse
 		case MethodOfflineExec:
 			f = s.execOffline
-		case MethodRemove:
-			f = s.remove
 		case MethodClean:
 			f = s.clean
 		}
@@ -226,7 +223,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	return ret, err
 }
 
-func (s *ISTM) SaveSnapshot(writer io.Writer, collection stm.ISnapshotFileCollection, i <-chan struct{}) error {
+func (s *ISTM) SaveSnapshot(writer io.Writer, _collection stm.ISnapshotFileCollection, i <-chan struct{}) error {
 
 	d, err := s.STM.Marshal()
 	if err != nil {
@@ -239,7 +236,7 @@ func (s *ISTM) SaveSnapshot(writer io.Writer, collection stm.ISnapshotFileCollec
 	return err
 }
 
-func (s *ISTM) RecoverFromSnapshot(reader io.Reader, files []stm.SnapshotFile, i <-chan struct{}) error {
+func (s *ISTM) RecoverFromSnapshot(reader io.Reader, _files []stm.SnapshotFile, i <-chan struct{}) error {
 
 	data, err := ioutil.ReadAll(reader)
 	if err != nil {
@@ -397,7 +394,7 @@ func (s *ISTM) listOfflineJob(_sm *stmpb.Statement) (interface{}, error) {
 	return ret, nil
 }
 
-func (s *ISTM) listCollapse(sm *stmpb.Statement) (interface{}, error) {
+func (s *ISTM) listCollapse(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make([]uint32, 0, 16) // 16 is enough as beginning.
 
@@ -721,6 +718,73 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 	s.doUpdateExt(params.GetExts(), true)
 
 	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) clean(sm *stmpb.Statement) (stm.Result, error) {
+
+	expiration := int64(binary.LittleEndian.Uint64(sm.GetKey()))
+
+	s.cleanOffline(expiration)
+
+	s.cleanTombstone(expiration)
+
+	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) cleanOffline(expiration int64) {
+
+	for _, job := range s.STM.GetOfflines() {
+		now := tsc.UnixNano()
+		if now-expiration > job.LastUpdate {
+			if job.State == metapb.OfflineState_Offline_Done {
+				delete(s.STM.Offlines, job.GetId())
+			}
+		}
+	}
+}
+
+func (s *ISTM) cleanTombstone(expiration int64) {
+
+	for _, zBuf := range s.STM.Zbufs {
+		now := tsc.UnixNano()
+		if now-expiration > zBuf.LastHeartbeat {
+
+			zBufDel := false
+			if zBuf.State == metapb.ZBufState_ZBuf_Tombstone {
+				zBufDel = true
+				delete(s.STM.Zbufs, zBuf.GetId())
+
+				exts, _ := s.searchExtGroups(&metapb.DeviceScope{
+					Name:       metapb.DeviceName_Device_ZBuf,
+					DeviceId:   zBuf.GetId(),
+					InstanceId: zBuf.GetId(),
+				})
+
+				for _, ext := range exts {
+					group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
+					delete(group.Exts, ext.GetId())
+				}
+			}
+			if !zBufDel {
+				for _, disk := range zBuf.GetDisks() {
+					if disk.State == metapb.DiskState_Disk_Tombstone {
+						delete(zBuf.Disks, disk.GetId())
+
+						exts, _ := s.searchExtGroups(&metapb.DeviceScope{
+							Name:       metapb.DeviceName_Device_Disk,
+							DeviceId:   disk.GetId(),
+							InstanceId: disk.GetInstanceId(),
+						})
+
+						for _, ext := range exts {
+							group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
+							delete(group.Exts, ext.GetId())
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Extent {

@@ -170,15 +170,12 @@ type Lifecycler interface {
 	// job_id will be assigned inside stm.
 	OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error)
 
-	// Remove removes zBuf/disk.
-	// Only in tombstone state could be removed, if not return an error.
-	Remove(ctx context.Context, scope *metapb.DeviceScope) error
-
 	// Dump dumps state machine to binary for migrating to a new state machine.
 	// We need it to speed up the whole migrating process when we got new implementation of Keeper with
 	// new state machine structure.
 	Dump(ctx context.Context) (d *stmpb.Dump, err error)
 
 	// Clean cleans expired data by expiration.
+	// Tombstone zBuf/disk & extents belong to them, done offline_job etc.
 	Clean(ctx context.Context, expiration time.Duration) error
 }
