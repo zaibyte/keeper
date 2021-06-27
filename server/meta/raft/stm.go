@@ -726,9 +726,25 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 
+	params := new(metapb.OfflineExecParams)
+	err := params.Unmarshal(sm.GetValue())
+	if err != nil {
+		return stm.Result{Value: meta.StmRejected}, err
+	}
+
+	jobs := params.GetJobs()
+	for _, job := range jobs {
+		id := s.STM.NextJobId
+		s.STM.Offlines[id] = job
+		s.STM.NextJobId++
+	}
+
+	s.doUpdateExt(params.GetExts(), false)
+
+	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
+func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Extent {
 
 	afterUpdate := make([]*metapb.Extent, 0, len(exts))
 
@@ -747,6 +763,10 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 		old, ok := gpExts[extID]
 		if !ok {
+			if allowAdd {
+				gpExts[extID] = ext
+				afterUpdate = append(afterUpdate, ext)
+			}
 			continue
 		}
 
@@ -763,8 +783,10 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 		cj := ext.GetCloneJob()
 
 		if ocj == nil {
-			if cj != nil { // Dirty clone_job data in zBuf.
-				ext.CloneJob = nil
+			if cj != nil {
+				if !allowAdd {
+					ext.CloneJob = nil // Dirty clone_job data in zBuf.
+				}
 			}
 			// Both nil, do nothing.
 		} else {
