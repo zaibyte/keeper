@@ -56,6 +56,7 @@ const (
 	MethodCollapseList
 	MethodCollapseRemove
 	MethodOfflineList
+	MethodOfflineJobList
 	MethodOfflinePrepare
 	MethodOfflineExec
 	MethodRemove
@@ -136,6 +137,8 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		switch method {
 		case MethodOfflineList:
 			return s.listOffline(sm)
+		case MethodOfflineJobList:
+			return s.listOfflineJob(sm)
 		case MethodCollapseList:
 			return s.listCollapse(sm)
 		case MethodOfflinePrepare:
@@ -341,6 +344,12 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 }
 
 func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
+
+	ret := make([]*metapb.DeviceScope, 0, 16)
+
+}
+
+func (s *ISTM) listOfflineJob(_sm *stmpb.Statement) (interface{}, error) {
 
 	ret := make([]*metapb.OfflineJob, 0, 16) // 16 is enough as beginning.
 
@@ -658,6 +667,14 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 	for _, job := range jobs {
 		id := s.STM.NextJobId
 		s.STM.Offlines[id] = job
+
+		device := job.Params.GetDevice()
+		if device.Name == metapb.DeviceName_Device_ZBuf {
+			s.STM.Zbufs[device.GetDeviceId()].State = metapb.ZBufState_ZBuf_Offline
+		} else {
+			s.STM.Zbufs[device.GetInstanceId()].Disks[device.GetDeviceId()].State = metapb.DiskState_Disk_Offline
+		}
+
 		s.STM.NextJobId++
 	}
 
