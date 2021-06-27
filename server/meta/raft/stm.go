@@ -759,34 +759,57 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 			continue
 		}
 
-		cjUndone := false
-		ocj := ext.GetCloneJob()
-		if ocj != nil {
-			ocjState := ocj.GetState()
-			if ocjState != metapb.CloneJobState_CloneJob_Done {
-				cjUndone = true
-			}
-		}
-
+		ocj := old.GetCloneJob()
 		cj := ext.GetCloneJob()
-		if cj != nil {
-			if cj.GetState() == metapb.CloneJobState_CloneJob_Done && cjUndone {
 
-				off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
-				off.SonDone++
-				if ext.LastUpdate > off.LastUpdate {
-					off.LastUpdate = ext.LastUpdate
-				}
-				if off.SonDone == off.SonTotal {
-					off.State = metapb.OfflineState_Offline_Done
-					if off.GetParentJobId() != 0 { // Has instance offline job.
-						poff := s.STM.Offlines[off.GetParentJobId()]
-						poff.SonDone++
-						if poff.SonDone == poff.SonTotal {
-							poff.State = metapb.OfflineState_Offline_Done
+		if ocj == nil {
+			if cj != nil { // Dirty clone_job data in zBuf.
+				ext.CloneJob = nil
+			}
+			// Both nil, do nothing.
+		} else {
+			if cj == nil { // zBuf loses its clone_job.
+				// Return job back, zBuf will find it loses clone_job,
+				// then set disk broken.
+				ext.CloneJob = proto.Clone(ocj).(*metapb.CloneJob)
+			} else {
+				if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // old job must not be done if not nil.
+					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite)
+					ext.CloneJob = nil // After clone_job done, no need to keep it.
+
+					for _, e := range gpExts { // Try to set ext (clone job src) read_write.
+						if e.GetId() == extID {
+							continue
 						}
-						if ext.LastUpdate > poff.LastUpdate {
-							poff.LastUpdate = ext.LastUpdate
+						scj := e.GetCloneJob()
+						if scj != nil {
+							if scj.GetIsSource() {
+								if scj.GetId() == cj.GetId() {
+									extutil.SetState(e, metapb.ExtentState_Extent_ReadWrite)
+									e.CloneJob = nil
+								}
+							}
+						}
+					}
+
+					off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
+					off.SonDone++
+					// ext.LastUpdate could <= off.LastUpdate because there are multi extents belong to this offline job.
+					// That no means we should not update the offline job's state.
+					if ext.LastUpdate > off.LastUpdate {
+						off.LastUpdate = ext.LastUpdate
+					}
+					if off.SonDone == off.SonTotal {
+						off.State = metapb.OfflineState_Offline_Done
+						if off.GetParentJobId() != 0 { // Has instance offline job.
+							poff := s.STM.Offlines[off.GetParentJobId()]
+							poff.SonDone++
+							if poff.SonDone == poff.SonTotal {
+								poff.State = metapb.OfflineState_Offline_Done
+							}
+							if ext.LastUpdate > poff.LastUpdate {
+								poff.LastUpdate = ext.LastUpdate
+							}
 						}
 					}
 				}
@@ -795,10 +818,6 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 		extutil.SetState(old, ext.GetState())
 		ext.State = old.GetState()
-		if ext.State == metapb.ExtentState_Extent_Broken {
-			delete(gpExts, extID) // Remove broken extent.
-			continue
-		}
 
 		gpExts[extID] = ext
 
@@ -813,9 +832,8 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 
 		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
 
-		if gp.GetState() != metapb.GroupState_Group_Collapse {
-			afterUpdate = append(afterUpdate, proto.Clone(ext).(*metapb.Extent))
-		}
+		// No matter what happened, if extent existed in stm, we should return its newest states back to zBuf.
+		afterUpdate = append(afterUpdate, proto.Clone(ext).(*metapb.Extent))
 	}
 	return afterUpdate
 }
