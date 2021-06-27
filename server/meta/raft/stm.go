@@ -804,7 +804,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent) []*metapb.Extent {
 		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
 
 		if gp.GetState() != metapb.GroupState_Group_Collapse {
-			afterUpdate = append(afterUpdate, ext)
+			afterUpdate = append(afterUpdate, proto.Clone(ext).(*metapb.Extent))
 		}
 	}
 	return afterUpdate
