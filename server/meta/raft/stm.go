@@ -795,6 +795,11 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 	}
 }
 
+// doUpdateExt does the update extents process.
+// exts are extents waiting for updating the old one in stm.
+// allowAdd indicates exts could be not existed in stm before adding them into.
+//
+// returns extents which updated in stm.
 func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Extent {
 
 	afterUpdate := make([]*metapb.Extent, 0, len(exts))

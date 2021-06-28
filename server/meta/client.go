@@ -126,6 +126,9 @@ type Grouper interface {
 
 	// UpdateExtents updates existed extents by heartbeat.
 	// Return extents after updating in stm.
+	//
+	// It's designed for extent heartbeat only.
+	// Each invoking is for one zBuf server extent heartbeat request.
 	UpdateExtents(ctx context.Context, exts []*metapb.Extent) (afterUpdate *metapb.Extents, err error)
 }
 
