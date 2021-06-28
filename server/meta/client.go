@@ -54,6 +54,7 @@ type Client interface {
 
 // Member provides methods to access keeper cluster members.
 type Member interface {
+	GetBoxID() uint64
 	// GetClusterID gets cluster id.
 	GetClusterID() uint64
 	// GetLeaderID returns the leader node ID of the specified Raft cluster based
@@ -138,10 +139,10 @@ type OfflinePrepareRet struct {
 
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.
 type Lifecycler interface {
-	// ListOffline lists devices in offline states, includes:
-	// 1. offline (zBuf & disk in offline state)
-	// 2. broken (a kind of offline)
-	ListOffline(ctx context.Context) ([]*metapb.OfflineDevice, error)
+	// ListUnhealthy lists devices not healthy, includes:
+	// 1. disconnected zBuf
+	// 2. broken disk (but not already been created as a offline job)
+	ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, error)
 
 	// ListOfflineJob lists offline jobs.
 	ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)

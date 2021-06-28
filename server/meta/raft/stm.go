@@ -55,7 +55,7 @@ const (
 
 	MethodCollapseList
 	MethodCollapseRemove
-	MethodOfflineList
+	MethodUnhealthyList
 	MethodOfflineJobList
 	MethodOfflinePrepare
 	MethodOfflineExec
@@ -134,8 +134,8 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 
 	case ScopeLifeCycle:
 		switch method {
-		case MethodOfflineList:
-			return s.listOffline(sm)
+		case MethodUnhealthyList:
+			return s.listUnhealthy(sm)
 		case MethodOfflineJobList:
 			return s.listOfflineJob(sm)
 		case MethodCollapseList:
@@ -336,43 +336,55 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 	return ret, nil
 }
 
-func (s *ISTM) listOffline(_sm *stmpb.Statement) (interface{}, error) {
+func (s *ISTM) listUnhealthy(_sm *stmpb.Statement) (interface{}, error) {
 
-	ret := make([]*metapb.OfflineDevice, 0, 16)
+	ret := make([]*metapb.UnhealthyDevice, 0, 16)
 
-	brokenDisks := make([]*metapb.OfflineDevice, 0, 16)
 	for _, zBuf := range s.STM.Zbufs {
-		for _, disk := range zBuf.GetDisks() {
-			if disk.GetState() == metapb.DiskState_Disk_Broken {
-				brokenDisks = append(brokenDisks, &metapb.OfflineDevice{
+		if zBuf.GetState() == metapb.ZBufState_ZBuf_Disconnected {
+
+			inOff := false
+			for _, off := range s.STM.Offlines {
+				if off.Params.Device.DeviceId == zBuf.GetId() {
+					inOff = true
+					break
+				}
+			}
+			if !inOff {
+				ret = append(ret, &metapb.UnhealthyDevice{
 					Device: &metapb.DeviceScope{
-						Name:       metapb.DeviceName_Device_Disk,
-						DeviceId:   disk.GetId(),
-						InstanceId: disk.GetInstanceId(),
+						Name:       metapb.DeviceName_Device_ZBuf,
+						DeviceId:   zBuf.GetId(),
+						InstanceId: zBuf.GetId(),
 					},
-					Reason: metapb.OfflineReason_Offline_Broken,
+					Reason: metapb.UnhealthyReason_Disconnected,
 				})
 			}
 		}
-	}
 
-	for _, job := range s.STM.Offlines {
-		ret = append(ret, &metapb.OfflineDevice{
-			Device: proto.Clone(job.Params.GetDevice()).(*metapb.DeviceScope),
-			Reason: job.Params.GetReason(),
-		})
-	}
+		for _, disk := range zBuf.GetDisks() {
 
-	for _, bd := range brokenDisks {
-		existed := false
-		for _, off := range ret {
-			if off.Device.DeviceId == bd.Device.DeviceId {
-				existed = true
-				break
+			if disk.GetState() == metapb.DiskState_Disk_Broken {
+
+				inOff := false
+				for _, off := range s.STM.Offlines {
+					if off.Params.Device.DeviceId == disk.GetId() {
+						inOff = true
+						break
+					}
+				}
+
+				if !inOff {
+					ret = append(ret, &metapb.UnhealthyDevice{
+						Device: &metapb.DeviceScope{
+							Name:       metapb.DeviceName_Device_Disk,
+							DeviceId:   disk.GetId(),
+							InstanceId: disk.GetInstanceId(),
+						},
+						Reason: metapb.UnhealthyReason_Broken,
+					})
+				}
 			}
-		}
-		if !existed {
-			ret = append(ret, bd)
 		}
 	}
 

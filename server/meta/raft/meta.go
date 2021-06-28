@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/uid"
+
 	"g.tesamc.com/IT/zaipkg/xerrors"
 
 	"g.tesamc.com/IT/zaipkg/xdigest"
@@ -25,6 +27,7 @@ import (
 
 // Meta implements meta.Client.
 type Meta struct {
+	BoxID     uint64
 	ClusterID uint64
 	NodeID    uint64
 
@@ -36,14 +39,17 @@ type Meta struct {
 var _ meta.Client = new(Meta) // Meta should implement meat.Client
 
 // New creates a meta.Client instance which relies on a raft cluster.
-func New(cfg *xraft.Config) (meta.Client, error) {
+func New(boxID uint64, instanceID string, cfg *xraft.Config) (meta.Client, error) {
 
 	setLogger() // Using zaipkg/xlog.
 
+	// Keeper will only run in the same IDC, the machine number is enough.
+	nodeID := uid.GetMachineNumFromInstanceID(instanceID)
+
 	// raft config.
 	rc := rconfig.Config{
-		NodeID:                 cfg.RaftNode.NodeID,
-		ClusterID:              cfg.RaftNode.ClusterID,
+		NodeID:                 nodeID,
+		ClusterID:              boxID, // Using boxID as clusterID.
 		CheckQuorum:            cfg.RaftNode.CheckQuorum,
 		ElectionRTT:            cfg.RaftNode.ElectionRTT,
 		HeartbeatRTT:           cfg.RaftNode.HeartbeatRTT,
@@ -67,7 +73,14 @@ func New(cfg *xraft.Config) (meta.Client, error) {
 		return nil, err
 	}
 
-	return &Meta{ClusterID: cfg.RaftNode.ClusterID, NodeID: rc.NodeID, cfg: cfg, rc: rc, nh: nh}, nil
+	return &Meta{
+		BoxID:     boxID,
+		ClusterID: boxID,
+		NodeID:    nodeID,
+		cfg:       cfg,
+		rc:        rc,
+		nh:        nh,
+	}, nil
 }
 
 func (c *Meta) Start() error {
@@ -86,6 +99,10 @@ func (c *Meta) Stop() {
 }
 
 // ---- Implements meta.Member ----//
+
+func (c *Meta) GetBoxID() uint64 {
+	return c.BoxID
+}
 
 func (c *Meta) GetClusterID() uint64 {
 	return c.ClusterID
@@ -465,10 +482,10 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 
 // ---- Implements meta.Lifecycler ----//
 
-func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineDevice, error) {
+func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, error) {
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,
-		Method: MethodOfflineList,
+		Method: MethodUnhealthyList,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -480,7 +497,7 @@ func (c *Meta) ListOffline(ctx context.Context) ([]*metapb.OfflineDevice, error)
 		return nil, orpc.ErrNotFound
 	}
 
-	return v.([]*metapb.OfflineDevice), nil
+	return v.([]*metapb.UnhealthyDevice), nil
 }
 
 func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error) {
