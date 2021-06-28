@@ -34,7 +34,7 @@ type Server struct {
 	mux     cmux.CMux
 	grpcSvr *grpc.Server
 	httpSvr *xhttp.Server
-	cluster meta.Client
+	metaC   meta.Client
 
 	delQ DelQueue
 
@@ -78,7 +78,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	if err != nil {
 		return nil, err
 	}
-	s.cluster = c
+	s.metaC = c
 
 	return s, nil
 }
@@ -100,7 +100,7 @@ func (s *Server) start() error {
 		return nil
 	}
 
-	err := s.cluster.Start()
+	err := s.metaC.Start()
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func (s *Server) Close() {
 
 	s.grpcSvr.GracefulStop()
 	s.httpSvr.Close()
-	s.cluster.Stop()
+	s.metaC.Stop()
 	s.mux.Close()
 
 	xlog.Info("server closed")
