@@ -133,26 +133,23 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 
 func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
 
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
-		return nil, err
-	}
-
-	if err := checkZBuf(ctx, s.metaC, request.GetId()); err != nil {
-		if !errors.Is(err, orpc.ErrNotFound) {
-			return nil, err
-		}
-	}
-
-	err := s.metaC.HandleZBufHeartbeat(request)
+	err := s.validRequest(request.GetHeader())
 	if err != nil {
 		return nil, err
 	}
 
-	return &keeperpb.ZBufHeartbeatResponse{}, nil
+	ctx, cancel := context.WithTimeout(ctx, defaultGRPCTimeout)
+	defer cancel()
+
+	states, err := s.metaC.PutZBuf(ctx, request.GetZbuf())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.ZBufHeartbeatResponse{
+		Header: s.header(),
+		States: states,
+	}, nil
 }
 
 func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetGroupsRequest) (*keeperpb.GetGroupResponse, error) {
