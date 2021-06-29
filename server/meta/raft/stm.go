@@ -96,6 +96,8 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
 			Replicas:  0,
+
+			DeviceExts: make(map[string]*stmpb.ExtentSet),
 		},
 	}
 }
@@ -433,7 +435,8 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 		}, nil
 	}
 
-	exts, groups := s.searchExtGroups(params.GetDevice())
+	exts := s.searchExt(params.GetDevice())
+	groups := s.searchGroupByExt(exts)
 
 	return &meta.OfflinePrepareRet{
 		Job:     nil,
@@ -462,49 +465,19 @@ func (s *ISTM) genNextGroupID() (uint32, error) {
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
 }
 
-func (s *ISTM) searchExtGroups(scope *metapb.DeviceScope) ([]*metapb.Extent, map[uint32]*metapb.Group) {
+func (s *ISTM) searchExt(scope *metapb.DeviceScope) *stmpb.ExtentSet {
+	return proto.Clone(s.STM.DeviceExts[scope.DeviceId]).(*stmpb.ExtentSet)
+}
 
-	if scope.Name == metapb.DeviceName_Device_Disk {
+func (s *ISTM) searchGroupByExt(exts *stmpb.ExtentSet) map[uint32]*metapb.Group {
 
-		exts := make([]*metapb.Extent, 0, 32) // 32 is enough for a 8TB disk.
-		groups := make(map[uint32]*metapb.Group)
-
-		diskID := scope.GetDeviceId()
-
-		for _, group := range s.STM.Groups {
-			for _, ext := range group.GetExts() {
-				if ext.GetDiskId() == diskID {
-					exts = append(exts, proto.Clone(ext).(*metapb.Extent))
-					groupID := uint32(uid.GetGroupID(ext.GetId()))
-					if _, ok := groups[groupID]; !ok {
-						groups[groupID] = proto.Clone(ext).(*metapb.Group)
-					}
-				}
-
-			}
-		}
-
-		return exts, groups
-	} else {
-		ret := make([]*metapb.Extent, 0, 32*16)
-		groups := make(map[uint32]*metapb.Group)
-
-		insID := scope.GetDeviceId()
-
-		for _, group := range s.STM.Groups {
-			for _, ext := range group.GetExts() {
-				if ext.GetInstanceId() == insID {
-					ret = append(ret, proto.Clone(ext).(*metapb.Extent))
-					groupID := uint32(uid.GetGroupID(ext.GetId()))
-					if _, ok := groups[groupID]; !ok {
-						groups[groupID] = proto.Clone(ext).(*metapb.Group)
-					}
-				}
-			}
-		}
-
-		return ret, groups
+	groups := make(map[uint32]*metapb.Group)
+	for id := range exts.Set {
+		gid := uid.GetGroupID(id)
+		group := s.STM.Groups[uint32(gid)]
+		groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
 	}
+	return groups
 }
 
 func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
@@ -762,13 +735,13 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 				zBufDel = true
 				delete(s.STM.Zbufs, zBuf.GetId())
 
-				exts, _ := s.searchExtGroups(&metapb.DeviceScope{
+				exts := s.searchExt(&metapb.DeviceScope{
 					Name:       metapb.DeviceName_Device_ZBuf,
 					DeviceId:   zBuf.GetId(),
 					InstanceId: zBuf.GetId(),
 				})
 
-				for _, ext := range exts {
+				for _, ext := range exts.Set {
 					group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 					delete(group.Exts, ext.GetId())
 				}
@@ -778,13 +751,13 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 					if disk.State == metapb.DiskState_Disk_Tombstone {
 						delete(zBuf.Disks, disk.GetId())
 
-						exts, _ := s.searchExtGroups(&metapb.DeviceScope{
+						exts := s.searchExt(&metapb.DeviceScope{
 							Name:       metapb.DeviceName_Device_Disk,
 							DeviceId:   disk.GetId(),
 							InstanceId: disk.GetInstanceId(),
 						})
 
-						for _, ext := range exts {
+						for _, ext := range exts.Set {
 							group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 							delete(group.Exts, ext.GetId())
 						}
