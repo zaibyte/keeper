@@ -135,7 +135,7 @@ type Grouper interface {
 type OfflinePrepareRet struct {
 	Job     *metapb.OfflineJob       // If there is an existed job for the scope..
 	ZBufs   []*metapb.ZBuf           // zBufs in up state.
-	Exts    *stmpb.ExtentSet         // Extents belong to the offline job.
+	Exts    []*metapb.Extent         // Extents belong to the offline job.
 	Groups  map[uint32]*metapb.Group // Extents' groups, for searching avail seq_id for new extents.
 	Version uint64
 }

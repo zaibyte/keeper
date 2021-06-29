@@ -97,7 +97,7 @@ func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
 			Replicas:  0,
 
-			DeviceExts: make(map[string]*stmpb.ExtentSet),
+			DeviceExts: make(map[string]*stmpb.DiskExtent),
 		},
 	}
 }
@@ -465,15 +465,38 @@ func (s *ISTM) genNextGroupID() (uint32, error) {
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
 }
 
-func (s *ISTM) searchExt(scope *metapb.DeviceScope) *stmpb.ExtentSet {
-	return proto.Clone(s.STM.DeviceExts[scope.DeviceId]).(*stmpb.ExtentSet)
+func (s *ISTM) searchExt(scope *metapb.DeviceScope) []*metapb.Extent {
+
+	isDisk := scope.Name == metapb.DeviceName_Device_Disk
+
+	des := s.STM.DeviceExts[scope.InstanceId].GetExts()
+
+	var ret []*metapb.Extent
+	if isDisk {
+		ret = make([]*metapb.Extent, 0, 32)
+
+		for _, ext := range des[scope.DeviceId].Set {
+			ret = append(ret, ext)
+		}
+
+	} else {
+		ret = make([]*metapb.Extent, 0, 16*32)
+
+		for _, exts := range des {
+			for _, ext := range exts.Set {
+				ret = append(ret, ext)
+			}
+		}
+	}
+
+	return ret
 }
 
-func (s *ISTM) searchGroupByExt(exts *stmpb.ExtentSet) map[uint32]*metapb.Group {
+func (s *ISTM) searchGroupByExt(exts []*metapb.Extent) map[uint32]*metapb.Group {
 
 	groups := make(map[uint32]*metapb.Group)
-	for id := range exts.Set {
-		gid := uid.GetGroupID(id)
+	for _, ext := range exts {
+		gid := uid.GetGroupID(ext.GetId())
 		group := s.STM.Groups[uint32(gid)]
 		groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
 	}
@@ -614,9 +637,15 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 	for i, gp := range gps.GetGroups() {
 		gID := ids[i]
 		gp.Id = ids[i]
-		for j := range gp.GetExts() {
-			gp.GetExts()[uid.MakeExtID(uint16(gID), uint16(j))] = gp.GetExts()[j]
-			delete(gp.GetExts(), j)
+		for j := range gp.GetExts() { // j is seq_id.
+
+			extID := uid.MakeExtID(uint16(gID), uint16(j))
+			ext := gp.Exts[j]
+			gp.Exts[extID] = ext
+
+			s.addExtToDevice(ext)
+
+			delete(gp.GetExts(), j) // Delete exts with only seq_id.
 		}
 
 		s.STM.Groups[gID] = gp
@@ -632,6 +661,24 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
+func (s *ISTM) addExtToDevice(ext *metapb.Extent) {
+
+	diskID := ext.GetDiskId()
+	insID := ext.GetInstanceId()
+
+	_, ok := s.STM.DeviceExts[insID]
+	if !ok {
+		s.STM.DeviceExts[insID] = new(stmpb.DiskExtent)
+	}
+
+	_, ok = s.STM.DeviceExts[insID].Exts[diskID]
+	if !ok {
+		s.STM.DeviceExts[insID].Exts[diskID] = new(stmpb.ExtentSet)
+	}
+
+	s.STM.DeviceExts[insID].Exts[diskID].Set[ext.Id] = ext
+}
+
 func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 	exts := new(metapb.Extents)
 	err := exts.Unmarshal(sm.GetValue())
@@ -639,9 +686,15 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
 
-	afterUpdate := s.doUpdateExt(exts.GetExts(), false)
-	ae := &metapb.Extents{Exts: afterUpdate}
-	data, err := ae.Marshal()
+	s.doUpdateExt(exts.GetExts(), false)
+	zBufExts := s.searchExt(&metapb.DeviceScope{
+		Name:       metapb.DeviceName_Device_ZBuf,
+		DeviceId:   "",
+		InstanceId: exts.Exts[0].GetInstanceId(),
+	})
+
+	newExts := proto.Clone(&metapb.Extents{Exts: zBufExts}).(*metapb.Extents) // Clone before return out.
+	data, err := newExts.Marshal()
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -741,7 +794,7 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 					InstanceId: zBuf.GetId(),
 				})
 
-				for _, ext := range exts.Set {
+				for _, ext := range exts {
 					group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 					delete(group.Exts, ext.GetId())
 				}
@@ -757,7 +810,7 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 							InstanceId: disk.GetInstanceId(),
 						})
 
-						for _, ext := range exts.Set {
+						for _, ext := range exts {
 							group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 							delete(group.Exts, ext.GetId())
 						}
@@ -768,14 +821,19 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 	}
 }
 
-// doUpdateExt does the update extents process.
-// exts are extents waiting for updating the old one in stm.
+// doUpdateExt does the in-place update extents process.
+//
 // allowAdd indicates exts could be not existed in stm before adding them into.
 //
-// returns extents which updated in stm.
-func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Extent {
-
-	afterUpdate := make([]*metapb.Extent, 0, len(exts))
+// For !allowAdd, means it's extent heartbeat:
+// 1. clone job state & its parent
+// 2. extent state & its group
+//
+// For allowAdd:
+// 1. add clone job
+// 2. add extent
+// 3. same as !allowAdd
+func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 
 	for _, ext := range exts {
 
@@ -790,57 +848,68 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Exten
 
 		gpExts := gp.GetExts()
 
-		old, ok := gpExts[extID]
+		stmExt, ok := gpExts[extID]
 		if !ok {
 			if allowAdd {
+				s.addExtToDevice(ext)
 				gpExts[extID] = ext
-				afterUpdate = append(afterUpdate, ext)
 			}
 			continue
 		}
 
-		if !isValidExt(old, ext) {
+		if !isValidExt(stmExt, ext) {
 			continue
 		}
 
-		if ext.GetLastUpdate() < old.GetLastUpdate() {
-			afterUpdate = append(afterUpdate, proto.Clone(old).(*metapb.Extent))
+		if ext.GetLastUpdate() < stmExt.GetLastUpdate() {
 			continue
 		}
 
-		ocj := old.GetCloneJob()
+		stmcj := stmExt.GetCloneJob()
 		cj := ext.GetCloneJob()
 
-		if ocj == nil {
+		if stmcj == nil {
 			if cj != nil {
-				if !allowAdd {
-					ext.CloneJob = nil // Dirty clone_job data in zBuf.
+				if allowAdd {
+					stmExt.CloneJob = proto.Clone(cj).(*metapb.CloneJob)
 				}
 			}
 			// Both nil, do nothing.
-		} else {
+		} else { // Clone job is not nil in state machine.
 			if cj == nil { // zBuf loses its clone_job.
-				// Return job back, zBuf will find it loses clone_job,
-				// then set disk broken.
-				ext.CloneJob = proto.Clone(ocj).(*metapb.CloneJob)
+				// Do nothing, heartbeat will return extent with clone_job.
 			} else {
-				if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // old job must not be done if not nil.
-					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite)
-					ext.CloneJob = nil // After clone_job done, no need to keep it.
-
+				if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // stmExt job must not be done if not nil.
+					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
+					ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
+					stmExt.CloneJob = nil
+					// TODO may have more than one clone job
+					var rwCnt, sealCnt = 0, 0
 					for _, e := range gpExts { // Try to set ext (clone job src) read_write.
-						if e.GetId() == extID {
-							continue
+
+						if e.GetState() == metapb.ExtentState_Extent_ReadWrite {
+							rwCnt++
 						}
-						if e.GetState() != metapb.ExtentState_Extent_Sealed {
-							continue
+						if e.GetState() == metapb.ExtentState_Extent_Sealed {
+							sealCnt++
 						}
-						scj := e.GetCloneJob()
-						if scj != nil {
-							if scj.GetIsSource() {
-								if scj.GetId() == cj.GetId() {
-									extutil.SetState(e, metapb.ExtentState_Extent_ReadWrite)
-									e.CloneJob = nil
+
+					}
+
+					if rwCnt+sealCnt == len(gpExts) { // No clone, no broken, sealed should be readwrite.
+
+						for _, e := range gpExts {
+
+							if !s.isInOffline(e.GetDiskId()) { // If is in offline, still sealed.
+								extutil.SetState(e, metapb.ExtentState_Extent_ReadWrite)
+							}
+
+							scj := e.GetCloneJob() // Try to release clone_job's source.
+							if scj != nil {
+								if scj.GetIsSource() {
+									if scj.GetId() == cj.GetId() {
+										e.CloneJob = nil
+									}
 								}
 							}
 						}
@@ -874,10 +943,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Exten
 			}
 		}
 
-		extutil.SetState(old, ext.GetState())
-		ext.State = old.GetState()
-
-		gpExts[extID] = ext
+		extutil.Copy(stmExt, ext, false)
 
 		minAvail := ext.GetSize_()
 		for _, e := range gpExts {
@@ -890,10 +956,19 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) []*metapb.Exten
 
 		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
 
-		// No matter what happened, if extent existed in stm, we should return its newest states back to zBuf.
-		afterUpdate = append(afterUpdate, proto.Clone(ext).(*metapb.Extent))
 	}
-	return afterUpdate
+}
+
+// isInOffline returns the disk is in the offline process or not.
+func (s *ISTM) isInOffline(diskID string) bool {
+	offJobs := s.STM.Offlines
+
+	for _, job := range offJobs {
+		if job.Params.GetDevice().DeviceId == diskID {
+			return true
+		}
+	}
+	return false
 }
 
 // isValidExt checks the new extent is valid or not by comparing the infos with the one in keeper.
