@@ -630,10 +630,11 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 	}, nil
 }
 
-func (c *Meta) Clean(ctx context.Context, expiration time.Duration) error {
+func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) error {
 
-	key := make([]byte, 8)
+	key := make([]byte, 16)
 	binary.LittleEndian.PutUint64(key, uint64(expiration))
+	binary.LittleEndian.PutUint64(key[8:], uint64(now))
 
 	sm := &stmpb.Statement{
 		Scope:  ScopeLifeCycle,

@@ -7,8 +7,6 @@ import (
 	"io/ioutil"
 	"math"
 
-	"github.com/templexxx/tsc"
-
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/bitmap"
 	"g.tesamc.com/IT/zaipkg/extutil"
@@ -715,10 +713,17 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, nil
 	}
 
-	bm := bitmap.Bitmap(s.STM.GroupIdsBitmap)
-	bm.Set(int(gid), false)
+	for _, ext := range g.Exts {
+		insID := ext.GetInstanceId()
+		diskID := ext.GetDiskId()
+
+		delete(s.STM.DeviceExts[insID].Exts[diskID].Set, ext.GetId())
+	}
 
 	delete(s.STM.Groups, gid)
+
+	bm := bitmap.Bitmap(s.STM.GroupIdsBitmap)
+	bm.Set(int(gid), false)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
@@ -756,19 +761,19 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) clean(sm *stmpb.Statement) (stm.Result, error) {
 
-	expiration := int64(binary.LittleEndian.Uint64(sm.GetKey()))
+	expiration := int64(binary.LittleEndian.Uint64(sm.GetKey()[:8]))
+	now := int64(binary.LittleEndian.Uint64(sm.GetKey()[8:]))
 
-	s.cleanOffline(expiration)
+	s.cleanOffline(expiration, now)
 
-	s.cleanTombstone(expiration)
+	s.cleanTombstone(expiration, now)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
-func (s *ISTM) cleanOffline(expiration int64) {
+func (s *ISTM) cleanOffline(expiration, now int64) {
 
 	for _, job := range s.STM.GetOfflines() {
-		now := tsc.UnixNano()
 		if now-expiration > job.LastUpdate {
 			if job.State == metapb.OfflineState_Offline_Done {
 				delete(s.STM.Offlines, job.GetId())
@@ -777,10 +782,9 @@ func (s *ISTM) cleanOffline(expiration int64) {
 	}
 }
 
-func (s *ISTM) cleanTombstone(expiration int64) {
+func (s *ISTM) cleanTombstone(expiration, now int64) {
 
 	for _, zBuf := range s.STM.Zbufs {
-		now := tsc.UnixNano()
 		if now-expiration > zBuf.LastHeartbeat {
 
 			zBufDel := false
@@ -798,6 +802,8 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 					group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 					delete(group.Exts, ext.GetId())
 				}
+
+				delete(s.STM.DeviceExts, zBuf.GetId())
 			}
 			if !zBufDel {
 				for _, disk := range zBuf.GetDisks() {
@@ -814,6 +820,8 @@ func (s *ISTM) cleanTombstone(expiration int64) {
 							group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
 							delete(group.Exts, ext.GetId())
 						}
+
+						delete(s.STM.DeviceExts[zBuf.GetId()].Exts, disk.GetId())
 					}
 				}
 			}

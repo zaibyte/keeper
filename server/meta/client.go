@@ -176,5 +176,6 @@ type Lifecycler interface {
 
 	// Clean cleans expired data by expiration.
 	// Tombstone zBuf/disk & extents belong to them, done offline_job etc.
-	Clean(ctx context.Context, expiration time.Duration) error
+	// now is unix_nano_timestamp.
+	Clean(ctx context.Context, expiration time.Duration, now int64) error
 }
