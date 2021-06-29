@@ -153,10 +153,68 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 }
 
 func (s *Server) GetGroups(ctx context.Context, request *keeperpb.GetGroupsRequest) (*keeperpb.GetGroupResponse, error) {
-	panic("implement me")
+	err := s.validRequest(request.GetHeader())
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, defaultGRPCTimeout)
+	defer cancel()
+
+	gps, err := s.metaC.GetGroups(ctx, request.GetState())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetGroupResponse{
+		Header: s.header(),
+		Group:  gps,
+	}, nil
 }
 
-func (s *Server) ListOffline(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.ListOfflineResponse, error) {
+func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
+
+	err := s.validRequest(request.GetHeader())
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, defaultGRPCTimeout)
+	defer cancel()
+
+	gp, err := s.metaC.GetGroup(ctx, request.GetId())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetGroupResponse{
+		Header: s.header(),
+		Group:  []*metapb.Group{gp},
+	}, nil
+}
+
+func (s *Server) ExtentHeartbeat(ctx context.Context, request *keeperpb.ExtentHeartbeatRequest) (*keeperpb.ExtentHeartbeatResponse, error) {
+
+	err := s.validRequest(request.GetHeader())
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, defaultGRPCTimeout)
+	defer cancel()
+
+	exts, err := s.metaC.UpdateExtents(ctx, request.GetExtents())
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.ExtentHeartbeatResponse{
+		Header: s.header(),
+		Extent: exts.Exts,
+	}, nil
+}
+
+func (s *Server) ListUnhealthy(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.ListUnhealthyResponse, error) {
 	panic("implement me")
 }
 
@@ -182,202 +240,6 @@ func (s *Server) Dump(ctx context.Context, header *keeperpb.RequestHeader) (*kee
 
 func (s *Server) Clean(ctx context.Context, request *keeperpb.CleanRequest) (*keeperpb.ResponseHeader, error) {
 	panic("implement me")
-}
-
-func (s *Server) RemoveZBuf(ctx context.Context, request *keeperpb.ZbufRequest) (*keeperpb.ResponseHeader, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
-		return nil, err
-	}
-
-	err := s.metaC.RemoveZBuf(ctx, request.GetInstanceId())
-	if err != nil {
-		return nil, err
-	}
-
-	return &keeperpb.ResponseHeader{
-		BoxId:     uint64(s.cfg.App.BoxID),
-		ClusterId: s.metaC.GetClusterID(),
-	}, nil
-}
-
-func (s *Server) AllocateDiskID(ctx context.Context, header *keeperpb.RequestHeader) (*keeperpb.AllocateDiskIDResponse, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(header); err != nil {
-		return nil, err
-	}
-
-	id, err := s.metaC.AllocateDiskID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &keeperpb.AllocateDiskIDResponse{Header: s.header(), DiskId: id}, nil
-}
-
-func (s *Server) RemoveDisk(ctx context.Context, request *keeperpb.DiskRequest) (*keeperpb.ResponseHeader, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
-		return nil, err
-	}
-
-	err := s.metaC.Remove(ctx, request.GetInstanceId(), request.GetDiskId())
-	if err != nil {
-		return nil, err
-	}
-
-	return &keeperpb.ResponseHeader{
-		BoxId:     uint64(s.cfg.App.BoxID),
-		ClusterId: s.metaC.GetClusterID(),
-	}, nil
-}
-
-// heartbeatServer wraps KEEPER_ExtentHeartbeatServer to ensure when any error
-// occurs on Send() or Recv(), both endpoints will be closed.
-type heartbeatServer struct {
-	stream keeperpb.KEEPER_ExtentHeartbeatServer
-	closed int32
-}
-
-func (s *heartbeatServer) Recv() (*keeperpb.ExtentHeartbeatRequest, error) {
-	if atomic.LoadInt32(&s.closed) == 1 {
-		return nil, io.EOF
-	}
-	req, err := s.stream.Recv()
-	if err != nil {
-		atomic.StoreInt32(&s.closed, 1)
-		return nil, err
-	}
-	return req, nil
-}
-
-const heartbeatSendTimeout = 5 * time.Second
-
-var errSendHeartbeatTimeout = errors.New("send extent heartbeat timeout")
-
-func (s *heartbeatServer) Send(m *keeperpb.ExtentHeartbeatResponse) error {
-	if atomic.LoadInt32(&s.closed) == 1 {
-		return io.EOF
-	}
-	done := make(chan error, 1)
-	go func() { done <- s.stream.Send(m) }()
-	select {
-	case err := <-done:
-		if err != nil {
-			atomic.StoreInt32(&s.closed, 1)
-		}
-		return err
-	case <-time.After(heartbeatSendTimeout):
-		atomic.StoreInt32(&s.closed, 1)
-		return errSendHeartbeatTimeout
-	}
-}
-
-func (s *Server) ExtentHeartbeat(stream keeperpb.KEEPER_ExtentHeartbeatServer) error {
-
-	server := &heartbeatServer{stream: stream}
-	ctx := s.metaC
-
-	var lastBind time.Time
-	for {
-		request, err := Recv()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-
-		if s.IsClosed() {
-			return orpc.ErrServiceClosed
-		}
-
-		if err = s.validRequest(request.GetHeader()); err != nil {
-			return err
-		}
-
-		zid := request.GetInstanceId()
-		if time.Since(lastBind) > s.cfg.HeartbeatStreamBindInterval.Duration {
-			s.hbStreams.BindStream(zid, server)
-			lastBind = time.Now()
-		}
-
-		err = ctx.HandleExtentHeartbeat(request)
-		if err != nil {
-			msg := err.Error()
-			s.hbStreams.SendErr(uint32(orpc.ErrInternalServer), msg)
-			continue
-		}
-	}
-}
-
-func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest) (*keeperpb.GetGroupResponse, error) {
-
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
-		return nil, err
-	}
-
-	group, err := s.metaC.GetGroup(ctx, request.GetId())
-	if err != nil {
-		return nil, err
-	}
-
-	return &keeperpb.GetGroupResponse{
-		Header: s.header(),
-		Group:  group,
-	}, nil
-}
-
-func (s *Server) GetAllGroups(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetGroupsResponse, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request); err != nil {
-		return nil, err
-	}
-
-	groups, err := s.metaC.GetAllGroups(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return &keeperpb.GetGroupsResponse{
-		Header: s.header(),
-		Groups: groups,
-	}, nil
-}
-
-func (s *Server) GetWritableGroups(ctx context.Context, request *keeperpb.GetWritableGroupRequest) (*keeperpb.GetWritableGroupResponse, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
-		return nil, err
-	}
-
-	groups, err := s.metaC.GetWritableGroups(ctx, request.GetCnt())
-	if err != nil {
-		return nil, err
-	}
-
-	return &keeperpb.GetWritableGroupResponse{
-		Header: s.header(),
-		Groups: groups,
-	}, nil
 }
 
 func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
@@ -423,6 +285,47 @@ func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHea
 		Header:   s.header(),
 		Policies: ps,
 	}, nil
+}
+
+// heartbeatServer wraps KEEPER_ExtentHeartbeatServer to ensure when any error
+// occurs on Send() or Recv(), both endpoints will be closed.
+type heartbeatServer struct {
+	stream keeperpb.KEEPER_ExtentHeartbeatServer
+	closed int32
+}
+
+func (s *heartbeatServer) Recv() (*keeperpb.ExtentHeartbeatRequest, error) {
+	if atomic.LoadInt32(&s.closed) == 1 {
+		return nil, io.EOF
+	}
+	req, err := s.stream.Recv()
+	if err != nil {
+		atomic.StoreInt32(&s.closed, 1)
+		return nil, err
+	}
+	return req, nil
+}
+
+const heartbeatSendTimeout = 5 * time.Second
+
+var errSendHeartbeatTimeout = errors.New("send extent heartbeat timeout")
+
+func (s *heartbeatServer) Send(m *keeperpb.ExtentHeartbeatResponse) error {
+	if atomic.LoadInt32(&s.closed) == 1 {
+		return io.EOF
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.stream.Send(m) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			atomic.StoreInt32(&s.closed, 1)
+		}
+		return err
+	case <-time.After(heartbeatSendTimeout):
+		atomic.StoreInt32(&s.closed, 1)
+		return errSendHeartbeatTimeout
+	}
 }
 
 func (s *Server) header() *keeperpb.ResponseHeader {
