@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -13,12 +12,17 @@ type isolationFilter struct {
 	constraintSet   [][]string
 }
 
+type DiskLocation struct {
+	DiskID     string
+	InstanceID string
+}
+
 // NewIsolationFilter creates a filter that filters out disks with isolationLevel
 // For example, a group has 3 replicas in d1, d2 and d3 individually.
 // With isolationLevel = disk, if the d1 is down, we need to filter out d2 and d3
 // because these two disks already have one of the group's replicas on them.
 // We need to choose a disk on d1 or d4 to place the new replica to meet the isolationLevel explicitly and forcibly.
-func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
+func NewIsolationFilter(levels []string, disks []DiskLocation) Filter {
 
 	if len(levels) == 0 {
 		return &NopFilter{}
@@ -33,7 +37,7 @@ func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
 	for _, disk := range disks {
 		constraintList := make([]string, 0)
 		for _, l := range levels {
-			constraintList = append(constraintList, (*vdisk.SyncMeta)(disk).GetIsolationValue(l))
+			constraintList = append(constraintList, getIsolationValue(l, disk.DiskID, disk.InstanceID))
 		}
 		f.constraintSet = append(f.constraintSet, constraintList)
 	}
@@ -41,6 +45,7 @@ func NewIsolationFilter(levels []string, disks []*metapb.Disk) Filter {
 }
 
 func (f *isolationFilter) Target(disk *metapb.Disk) bool {
+
 	// No isolation constraint to fit
 	if len(f.constraintSet) <= 0 {
 		return true
@@ -49,7 +54,7 @@ func (f *isolationFilter) Target(disk *metapb.Disk) bool {
 		match := true
 		for idx, constraint := range constrainList {
 			// Check every constraint in constrainList
-			match = getIsolationValue(f.isolationLabels[idx], disk) == constraint && match
+			match = getIsolationValue(f.isolationLabels[idx], disk.Id, disk.InstanceId) == constraint && match
 		}
 		if len(constrainList) > 0 && match {
 			return false
@@ -58,12 +63,12 @@ func (f *isolationFilter) Target(disk *metapb.Disk) bool {
 	return true
 }
 
-func getIsolationValue(label string, d *metapb.Disk) string {
+func getIsolationValue(label, diskID, instanceID string) string {
 	switch label {
 	case settings.IsolationInstance:
-		return d.InstanceId
+		return instanceID
 	case settings.IsolationDisk:
-		return d.Id
+		return diskID
 	case settings.IsolationNone:
 		return ""
 	default:

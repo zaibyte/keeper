@@ -71,8 +71,17 @@ func TestIsolationFilter_Target(t *testing.T) {
 			true},
 	}
 
+	los := make([]DiskLocation, len(disks))
+
+	for i := 0; i < len(los); i++ {
+		los[i] = DiskLocation{
+			DiskID:     disks[i].GetId(),
+			InstanceID: disks[i].GetInstanceId(),
+		}
+	}
+
 	for i, c := range cases {
-		f := NewIsolationFilter(config.MakeIsolationLevels(c.lvl), disks)
+		f := NewIsolationFilter(config.MakeIsolationLevels(c.lvl), los)
 		assert.Equal(t, c.exp, f.Target(c.di), fmt.Sprintf("failed to pass case: %d", i))
 	}
 }

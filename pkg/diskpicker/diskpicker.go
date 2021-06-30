@@ -81,7 +81,7 @@ func isAvailForExt(d *metapb.Disk, minSpace uint64) bool {
 // the extent list with the extent removed as `coLocationDisks`.
 // Meanwhile, we need to provide more constraints to ensure that the isolation
 // level cannot be reduced after replacement.
-func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLocationDisks []*metapb.Disk, extraFilters ...filter.Filter) *metapb.Disk {
+func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLocationDisks []filter.DiskLocation, extraFilters ...filter.Filter) *metapb.Disk {
 
 	fs := []filter.Filter{
 		filter.NewIsolationFilter(r.isolationLevels, coLocationDisks),
@@ -121,14 +121,14 @@ func (r *DiskPicker) PickOne(extVersion uint16, diskType metapb.DiskType, coLoca
 // It relies on two random choice algorithm's power & using default settings for speeding up filter:
 // 1. The isolation level is instance.
 // 2. Assume all instance support ext.v1 which is just what we need
-func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []*metapb.Disk) *metapb.Disk {
+func (r *DiskPicker) PickOneFast(diskType metapb.DiskType, coLocationDisks []filter.DiskLocation) *metapb.Disk {
 
 	var coInsID0, coInsID1 string
 
 	if len(coLocationDisks) != 0 {
-		coInsID0 = coLocationDisks[0].GetInstanceId()
+		coInsID0 = coLocationDisks[0].InstanceID
 		if len(coLocationDisks) > 1 { // 3 replicas.
-			coInsID1 = coLocationDisks[1].GetInstanceId()
+			coInsID1 = coLocationDisks[1].InstanceID
 		}
 	}
 
