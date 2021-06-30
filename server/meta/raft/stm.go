@@ -434,12 +434,14 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 	}
 
 	exts := s.searchExt(params.GetDevice())
-	groups := s.searchGroupByExt(exts)
+	retExts := proto.Clone(&metapb.Extents{Exts: exts}).(*metapb.Extents) // Clone before return out.
+
+	groups := s.searchGroupByExt(retExts.GetExts())
 
 	return &meta.OfflinePrepareRet{
 		Job:     nil,
 		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
-		Exts:    exts,
+		Exts:    retExts.Exts,
 		Groups:  groups,
 		Version: s.getVersion(),
 	}, nil
@@ -497,6 +499,7 @@ func (s *ISTM) searchGroupByExt(exts []*metapb.Extent) map[uint32]*metapb.Group 
 		gid := uid.GetGroupID(ext.GetId())
 		group := s.STM.Groups[uint32(gid)]
 		groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
+		groups[uint32(gid)].GetExts()[ext.GetId()] = ext // Using origin extent point.
 	}
 	return groups
 }
