@@ -739,25 +739,41 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
 
-	jobs := params.GetJobs()
-	for _, job := range jobs {
-		id := s.STM.NextJobId
-		s.STM.Offlines[id] = job
+	zBufJob := params.GetZBuf_Job()
+	var parentID uint64 = 0
+	if zBufJob != nil {
+		zBufJob.Id = s.STM.NextJobId
+		s.STM.Offlines[zBufJob.Id] = zBufJob
+		parentID = zBufJob.Id
+		s.STM.NextJobId++
+		s.STM.Zbufs[zBufJob.Params.Device.GetDeviceId()].State = metapb.ZBufState_ZBuf_Offline
+	}
 
-		device := job.Params.GetDevice()
-		if device.Name == metapb.DeviceName_Device_ZBuf {
-			s.STM.Zbufs[device.GetDeviceId()].State = metapb.ZBufState_ZBuf_Offline
-		} else {
-			odisk := s.STM.Zbufs[device.GetInstanceId()].Disks[device.GetDeviceId()]
-			if odisk.GetState() != metapb.DiskState_Disk_Broken {
-				odisk.State = metapb.DiskState_Disk_Offline
+	diskJob := params.GetDiskJob()
+	for _, job := range diskJob {
+		id := s.STM.NextJobId
+		s.STM.Offlines[id] = job.Job
+		s.STM.NextJobId++
+
+		device := job.Job.Params.Device
+
+		odisk := s.STM.Zbufs[device.GetInstanceId()].Disks[device.GetDeviceId()]
+		if odisk.GetState() != metapb.DiskState_Disk_Broken {
+			odisk.State = metapb.DiskState_Disk_Offline
+		}
+
+		job.Job.ParentJobId = parentID
+
+		for _, ext := range job.Exts {
+			if ext.CloneJob != nil {
+				ext.CloneJob.ParentId = id
+				ext.CloneJob.Id = s.STM.NextJobId
+				s.STM.NextJobId++
 			}
 		}
 
-		s.STM.NextJobId++
+		s.doUpdateExt(job.GetExts(), true)
 	}
-
-	s.doUpdateExt(params.GetExts(), true)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
