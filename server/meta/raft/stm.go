@@ -642,6 +642,9 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 
 			extID := uid.MakeExtID(uint16(gID), uint16(j))
 			ext := gp.Exts[j]
+			if ext.GetSize_() == 0 {
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
+			}
 			gp.Exts[extID] = ext
 
 			s.addExtToDevice(ext)
@@ -769,6 +772,9 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 				ext.CloneJob.ParentId = id
 				ext.CloneJob.Id = s.STM.NextJobId
 				s.STM.NextJobId++
+			}
+			if ext.GetSize_() == 0 {
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
 			}
 		}
 
