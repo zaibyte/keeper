@@ -5,9 +5,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sync"
 	"sync/atomic"
-
-	"g.tesamc.com/IT/keeper/server/xheartbeat"
 
 	"github.com/VictoriaMetrics/metrics"
 	"github.com/julienschmidt/httprouter"
@@ -34,12 +33,12 @@ type Server struct {
 	mux     cmux.CMux
 	grpcSvr *grpc.Server
 	httpSvr *xhttp.Server
-	metaC   meta.Client
 
 	delQ DelQueue
 
-	// For async extent heartbeat.
-	hbStreams *xheartbeat.ExtStream
+	metaC    meta.Client
+	mCache   *metaCache
+	metaLock sync.Mutex
 }
 
 func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
