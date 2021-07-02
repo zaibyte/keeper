@@ -10,7 +10,6 @@ import (
 
 	"g.tesamc.com/IT/keeper/pkg/diskpicker"
 	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -461,25 +460,9 @@ func (s *Server) notBootstrappedHeader() *keeperpb.ResponseHeader {
 	})
 }
 
-// checkZBuf returns an error response if the ZBuf instance exists and is in tombstone state.
-// It returns nil if it can't get the ZBuf.
-func checkZBuf(ctx context.Context, rc meta.Client, id uint32) error {
-	zb, err := rc.GetZBuf(ctx, id)
-	if err != nil {
-		return err
-	}
-	if zb != nil {
-		if zb.GetState() == metapb.ZBufState_ZBuf_Tombstone {
-			return orpc.ErrInstanceTombstone
-		}
-	}
-	return nil
-}
-
 const (
 	maxRequestBytes   = 10 * 1024 * 1024
 	grpcOverheadBytes = 512 * 1024
-	maxStreams        = math.MaxUint32
 	maxSendBytes      = math.MaxInt32
 )
 
@@ -489,7 +472,6 @@ func registerGRPC(s *Server, gopts ...grpc.ServerOption) *grpc.Server {
 
 	opts = append(opts, grpc.MaxRecvMsgSize(maxRequestBytes+grpcOverheadBytes))
 	opts = append(opts, grpc.MaxSendMsgSize(maxSendBytes))
-	opts = append(opts, grpc.MaxConcurrentStreams(maxStreams))
 	// encoding.RegisterCompressor("lz4") we've already registered lz4 in main.go by import lz4 pkg anonymous.
 
 	grpcServer := grpc.NewServer(append(opts, gopts...)...)
