@@ -23,6 +23,8 @@ type BufferConfig struct {
 	// If disk's left space is small than it, no new extent will be created on it.
 	// TODO supports various extent config, in present, it's just ext.v1's default size.
 	MinDiskSpace typeutil.ByteSize `toml:"min_disk_space"`
+
+	ExtV1SegmentSize typeutil.ByteSize `toml:"ext_v_1_segment_size"`
 }
 
 const (
