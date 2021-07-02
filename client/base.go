@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -10,12 +11,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"google.golang.org/grpc/encoding/gzip"
-
 	"g.tesamc.com/IT/zaipkg/grpcutil"
+	"g.tesamc.com/IT/zaipkg/grpcutil/compression/lz4"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-	"github.com/pingcap/errors"
 
 	"google.golang.org/grpc"
 )
@@ -25,7 +24,7 @@ import (
 type baseClient struct {
 	boxID      uint64
 	clusterID  uint64
-	instanceID uint32
+	instanceID string
 
 	urls []string
 
@@ -84,7 +83,7 @@ func WithMaxErrorRetry(count int) ClientOption {
 }
 
 // newBaseClient returns a new baseClient.
-func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []string, opts ...ClientOption) (*baseClient, error) {
+func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []string, opts ...ClientOption) (*baseClient, error) {
 
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
@@ -98,7 +97,7 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID uint32, urls []
 		maxRetryTimes: maxInitClusterRetries,
 	}
 
-	WithGRPCCallOption(grpc.UseCompressor(gzip.Name))(c)
+	WithGRPCCallOption(grpc.UseCompressor(lz4.Name))(c)
 
 	for _, opt := range opts {
 		opt(c)
@@ -227,7 +226,7 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 		return nil, err
 	}
 	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx,
-		&keeperpb.RequestHeader{BoxId: c.boxID, SenderId: uint64(c.instanceID)}, c.gRPCCallOptions...)
+		&keeperpb.RequestHeader{BoxId: c.boxID, SenderId: c.instanceID}, c.gRPCCallOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("error:%s target:%s status:%s", err, cc.Target(), cc.GetState().String())
 	}
