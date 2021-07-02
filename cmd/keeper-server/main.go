@@ -8,14 +8,14 @@ import (
 	"os/signal"
 	"syscall"
 
-	"g.tesamc.com/IT/zaipkg/xruntime"
-
 	scfg "g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/server"
 	"g.tesamc.com/IT/zaipkg/app"
 	"g.tesamc.com/IT/zaipkg/config"
+	_ "g.tesamc.com/IT/zaipkg/grpcutil/compression/lz4"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
+	"g.tesamc.com/IT/zaipkg/xruntime"
 	"g.tesamc.com/IT/zaipkg/xtime/hlc"
 	"g.tesamc.com/IT/zaipkg/xtime/hlc/mhlc"
 	"g.tesamc.com/IT/zaipkg/xtime/systimemon"
