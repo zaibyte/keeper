@@ -68,8 +68,12 @@ type ISTM struct {
 	STM *stmpb.STM
 }
 
-// NewISTM creates stm.IStateMachine which protected by sync.Mutex.
 func NewISTM(clusterID, nodeID uint64) stm.IStateMachine {
+	return newISTM(clusterID, nodeID)
+}
+
+// NewISTM creates stm.IStateMachine which protected by sync.Mutex.
+func newISTM(clusterID, nodeID uint64) *ISTM {
 
 	return &ISTM{
 		STM: &stmpb.STM{
@@ -217,6 +221,8 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	}
 	if ret.Value == meta.StmApplied {
 		s.STM.Version += 1
+	} else if ret.Value == meta.StmRejected {
+		return ret, xerrors.WithMessage(orpc.ErrSTMRejected, err.Error())
 	}
 
 	return ret, err
