@@ -133,11 +133,11 @@ type Grouper interface {
 }
 
 type OfflinePrepareRet struct {
-	Job     *metapb.OfflineJob       // If there is an existed job for the scope..
-	ZBufs   []*metapb.ZBuf           // zBufs in up state.
-	Exts    []*metapb.Extent         // Extents belong to the offline job.
-	Groups  map[uint32]*metapb.Group // Extents' groups, for searching avail seq_id for new extents.
-	Version uint64
+	Job        *metapb.OfflineJob           // If there is an existed job for the scope..
+	ZBufs      []*metapb.ZBuf               // zBufs in up state.
+	DeviceExts map[string]*stmpb.DiskExtent // Extents belong to the offline job.
+	Groups     map[uint32]*metapb.Group     // Extents' groups, for searching avail seq_id for new extents.
+	Version    uint64
 }
 
 // Lifecycler provides methods to control/watch the lifecycle of Keeper elements.

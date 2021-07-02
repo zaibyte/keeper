@@ -426,24 +426,23 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 	job := s.getOfflineJob(params.GetDevice())
 	if job != nil {
 		return &meta.OfflinePrepareRet{
-			Job:     proto.Clone(job).(*metapb.OfflineJob),
-			ZBufs:   nil,
-			Exts:    nil,
-			Version: 0,
+			Job:        proto.Clone(job).(*metapb.OfflineJob),
+			ZBufs:      nil,
+			DeviceExts: nil,
+			Version:    0,
 		}, nil
 	}
 
-	exts := s.searchExt(params.GetDevice())
-	retExts := proto.Clone(&metapb.Extents{Exts: exts}).(*metapb.Extents) // Clone before return out.
+	exts := s.searchExtWithDevice(params.GetDevice())
 
-	groups := s.searchGroupByExt(retExts.GetExts())
+	groups := s.searchGroupByDevExt(exts)
 
 	return &meta.OfflinePrepareRet{
-		Job:     nil,
-		ZBufs:   s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
-		Exts:    retExts.Exts,
-		Groups:  groups,
-		Version: s.getVersion(),
+		Job:        nil,
+		ZBufs:      s.getZBufsByState(metapb.ZBufState_ZBuf_Up),
+		DeviceExts: exts,
+		Groups:     groups,
+		Version:    s.getVersion(),
 	}, nil
 }
 
@@ -463,6 +462,33 @@ func (s *ISTM) genNextGroupID() (uint32, error) {
 		return id, nil
 	}
 	return 0, xerrors.WithMessage(orpc.ErrBoxFull, "group_id run out of")
+}
+
+// searchExtWithDevice searches extents return with their devices.
+func (s *ISTM) searchExtWithDevice(scope *metapb.DeviceScope) map[string]*stmpb.DiskExtent {
+
+	devExts := make(map[string]*stmpb.DiskExtent)
+
+	isDisk := scope.Name == metapb.DeviceName_Device_Disk
+
+	insExts := s.STM.DeviceExts[scope.InstanceId]
+
+	if isDisk {
+
+		devExts[scope.InstanceId] = &stmpb.DiskExtent{
+			Exts: map[string]*stmpb.ExtentSet{
+				scope.DeviceId: proto.Clone(insExts.Exts[scope.DeviceId]).(*stmpb.ExtentSet),
+			},
+		}
+
+		return devExts
+
+	} else {
+
+		devExts[scope.InstanceId] = proto.Clone(insExts).(*stmpb.DiskExtent)
+
+		return devExts
+	}
 }
 
 func (s *ISTM) searchExt(scope *metapb.DeviceScope) []*metapb.Extent {
@@ -490,6 +516,22 @@ func (s *ISTM) searchExt(scope *metapb.DeviceScope) []*metapb.Extent {
 	}
 
 	return ret
+}
+
+func (s *ISTM) searchGroupByDevExt(exts map[string]*stmpb.DiskExtent) map[uint32]*metapb.Group {
+
+	groups := make(map[uint32]*metapb.Group)
+	for _, diskExts := range exts {
+		for _, extSet := range diskExts.Exts {
+			for _, ext := range extSet.Set {
+				gid := uid.GetGroupID(ext.GetId())
+				group := s.STM.Groups[uint32(gid)]
+				groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
+				groups[uint32(gid)].GetExts()[ext.GetId()] = ext // Using origin extent point.
+			}
+		}
+	}
+	return groups
 }
 
 func (s *ISTM) searchGroupByExt(exts []*metapb.Extent) map[uint32]*metapb.Group {
@@ -644,6 +686,9 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 			ext := gp.Exts[j]
 			if ext.GetSize_() == 0 {
 				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
+				if ext.GetAvail() == 0 {
+					ext.Avail = ext.Size_
+				}
 			}
 			gp.Exts[extID] = ext
 
@@ -775,6 +820,9 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 			}
 			if ext.GetSize_() == 0 {
 				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
+				if ext.GetAvail() == 0 {
+					ext.Avail = ext.Size_
+				}
 			}
 		}
 
@@ -894,8 +942,10 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 			continue
 		}
 
-		if ext.GetLastUpdate() < stmExt.GetLastUpdate() {
-			continue
+		if !allowAdd { // !allowAdd means heartbeat. When allowAdd == true, we want 100% succeed when stm.Version is ok.
+			if ext.GetLastUpdate() < stmExt.GetLastUpdate() {
+				continue
+			}
 		}
 
 		stmcj := stmExt.GetCloneJob()
