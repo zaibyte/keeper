@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/zbuf"
+	"g.tesamc.com/IT/keeper/pkg/zbc"
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/randring"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -36,7 +36,7 @@ type DelQueueFast struct {
 
 	cluster meta.Client
 
-	zc zbuf.Client
+	zc zbc.Client
 }
 
 type delJob struct {
@@ -54,7 +54,7 @@ func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, cluster meta.Clien
 
 		jobs: make(chan delJob, 256),
 
-		zc: zbuf.NewDelClient(cluster),
+		zc: zbc.NewDelClient(cluster),
 	}
 }
 

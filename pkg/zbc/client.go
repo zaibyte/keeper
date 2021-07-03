@@ -1,8 +1,8 @@
-package zbuf
+package zbc
 
 import "time"
 
-// Client provides abilities to access ZBuf server with the box meta in cluster.Cluster.
+// Client provides abilities to access ZBuf server with the box meta in meta.Client.
 type Client interface {
 	PutObj(reqid uint64, oid uint64, objData []byte, timeout time.Duration) error
 	// GetObj gets object from the ZBuf node which Client connected.
