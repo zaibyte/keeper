@@ -505,12 +505,20 @@ func (s *Server) offline(ctx context.Context, params *metapb.OfflinePrepareParam
 
 	now := tsc.UnixNano()
 
-	// Actually we should jump over the offline device (which
+	// Actually we should jump over the offline device.
 	picker := diskpicker.New(zBufs, uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels)
+
+	excluded := make(map[string]struct{})
 
 	insID := params.Device.GetInstanceId()
 
 	disksExts := prepareRet.DeviceExts[params.Device.GetInstanceId()]
+
+	for diskID := range disksExts.Exts {
+		excluded[diskID] = struct{}{}
+	}
+
+	exf := filter.NewExcludedFilter(excluded)
 
 	diskJob := make([]*metapb.OfflineDiskExecParams, 0, len(disksExts.Exts))
 
@@ -551,7 +559,7 @@ func (s *Server) offline(ctx context.Context, params *metapb.OfflinePrepareParam
 				}
 			}
 
-			pDisk := picker.PickOne(uint16(g.GetVersion()), g.GetPreferDisk(), coDisks)
+			pDisk := picker.PickOne(uint16(g.GetVersion()), g.GetPreferDisk(), coDisks, exf)
 			if pDisk == nil {
 				err = xerrors.WithMessage(orpc.ErrBoxFull, "no avail disk for new extent")
 				return nil, err

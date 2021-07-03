@@ -7,7 +7,7 @@ import (
 	"io/ioutil"
 	"math"
 
-	"g.tesamc.com/IT/keeper/server/meta"
+	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/zaipkg/bitmap"
 	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/grouputil"

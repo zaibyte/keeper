@@ -12,7 +12,7 @@ import (
 
 	"github.com/templexxx/tsc"
 
-	"g.tesamc.com/IT/keeper/server/meta"
+	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xraft"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"

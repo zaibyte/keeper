@@ -45,6 +45,9 @@ type Client interface {
 	Grouper
 
 	Lifecycler
+
+	Start() error
+	Stop()
 }
 
 // Member provides methods to access keeper cluster members.

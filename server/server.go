@@ -8,19 +8,18 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/VictoriaMetrics/metrics"
-	"github.com/julienschmidt/httprouter"
-
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/grpclog"
+	"g.tesamc.com/IT/keeper/pkg/meta/raft"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/keeper/server/meta"
-	"g.tesamc.com/IT/keeper/server/meta/raft"
+	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 
+	"github.com/VictoriaMetrics/metrics"
+	"github.com/julienschmidt/httprouter"
 	"github.com/soheilhy/cmux"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/grpclog"
 )
 
 type Server struct {
@@ -62,7 +61,7 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	})
 
 	if len(builders) != 0 {
-		err = xhandle.registerHandler(ctx, s, builders...)
+		err = registerHandler(ctx, s, builders...)
 		if err != nil {
 			return nil, err
 		}
@@ -70,10 +69,10 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 
 	grpclog.SetLoggerV2(xlog.GetGRPCLoggerV2()) // Using my own log.
 
-	gs := xhandle.registerGRPC(s)
+	gs := registerGRPC(s)
 	s.grpcSvr = gs
 
-	c, err := raft.New(&cfg.Raft)
+	c, err := raft.New(uint64(cfg.App.BoxID), cfg.App.InstanceID, &cfg.Raft)
 	if err != nil {
 		return nil, err
 	}

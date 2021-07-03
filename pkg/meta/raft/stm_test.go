@@ -205,7 +205,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		groups = append(groups, &metapb.Group{
 			Version: uint32(settings.ExtV1),
-			State:   metapb.GroupState_Group_Read,
+			State:   metapb.GroupState_Group_ReadWrite,
 			Exts: map[uint32]*metapb.Extent{
 				1: &metapb.Extent{
 					DiskId:     strconv.Itoa(i),
@@ -224,6 +224,10 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 	}
 
 	for i := 0; i < 3; i++ {
+		assert.Equal(t, metapb.GroupState_Group_ReadWrite, s.STM.Groups[uint32(i)+1].State)
+	}
+
+	for i := 0; i < 3; i++ {
 		sm, _ = makeStatement(MethodGroupGet, &uintm{uint64(i + 1)}, nil, 0)
 		vi, err := s.getGroup(sm)
 		if err != nil {
@@ -231,13 +235,18 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 		}
 		g := vi.(*metapb.Group)
 
+		assert.Equal(t, metapb.GroupState_Group_ReadWrite, g.State)
+
 		exts[i] = g.Exts[uid.MakeExtID(uint16(g.Id), 1)]
 		exts[i] = proto.Clone(exts[i]).(*metapb.Extent)
 		exts[i].LastUpdate = 1
 		exts[i].Avail = 1
+		exts[i].State = metapb.ExtentState_Extent_Full
 	}
 
 	sm, _ = makeStatement(MethodExtentsUpdate, nil, &metapb.Extents{Exts: exts}, 0)
+
+	s.STM.Replicas = 1
 
 	v, err = s.updateExt(sm)
 	if err != nil {
@@ -253,6 +262,10 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 	for i := range ret.Exts {
 		assert.Equal(t, int64(1), ret.Exts[i].LastUpdate)
 		assert.Equal(t, uint64(1), ret.Exts[i].Avail)
+	}
+
+	for i := 0; i < 3; i++ {
+		assert.Equal(t, metapb.GroupState_Group_Read, s.STM.Groups[uint32(i)+1].State)
 	}
 }
 
@@ -300,4 +313,17 @@ func TestISTM_Collapse(t *testing.T) {
 	}
 
 	assert.Equal(t, 0, len(s.STM.DeviceExts["1"].Exts["1"].Set))
+}
+
+func TestISTM_Offline(t *testing.T) {
+
+	// s := newISTM(1, 1)
+	//
+	// sm, _ := makeStatement(MethodOfflinePrepare, nil, &metapb.OfflinePrepareParams{
+	// 	Device:               nil,
+	// 	Reason:               0,
+	// 	XXX_NoUnkeyedLiteral: struct{}{},
+	// 	XXX_unrecognized:     nil,
+	// 	XXX_sizecache:        0,
+	// }, 0)
 }
