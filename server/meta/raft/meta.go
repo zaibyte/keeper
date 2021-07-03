@@ -152,11 +152,7 @@ func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error 
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	_, err = c.syncUpdate(ctx, cmd)
 	return err
 }
 
@@ -186,11 +182,8 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 	_, err = c.nh.Propose(session, cmd, 3*time.Second)
-	if err != nil {
-		return err
-	}
 
-	return nil
+	return err
 }
 
 // ---- Implements meta.ZBufer ----//
@@ -228,17 +221,13 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 		return nil, err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return nil, err
-	}
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	data, err := c.syncUpdate(ctx, cmd)
 	if err != nil {
 		return nil, err
 	}
 
 	resp := new(keeperpb.ZBufStateResponse)
-	err = resp.Unmarshal(ret.Data)
+	err = resp.Unmarshal(data)
 	if err != nil {
 		return nil, err
 	}
@@ -252,11 +241,7 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	_, err = c.syncUpdate(ctx, cmd)
 	return err
 }
 
@@ -305,32 +290,8 @@ func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version ui
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return err
-	}
-	if ret.Value == meta.StmRejected {
-		if ret.Data != nil {
-
-			return getErrInData(ret.Data)
-		}
-		return orpc.ErrSTMRejected
-	}
-	return nil
-}
-
-func getErrInData(d []byte) error {
-	err := new(keeperpb.Error)
-	err2 := err.Unmarshal(d)
-	if err2 != nil {
-		return err2
-	}
-
-	return xerrors.WithMessage(orpc.Errno(err.Code), err.Msg)
+	_, err = c.syncUpdate(ctx, cmd)
+	return err
 }
 
 func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metapb.Extents, error) {
@@ -340,20 +301,13 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 		return nil, err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	data, err := c.syncUpdate(ctx, cmd)
 	if err != nil {
 		return nil, err
-	}
-	ret, err := c.nh.SyncPropose(ctx, session, cmd)
-	if err != nil {
-		return nil, err
-	}
-	if ret.Value == meta.StmRejected {
-		return nil, orpc.ErrSTMRejected
 	}
 
 	afterUpdate := new(metapb.Extents)
-	_ = afterUpdate.Unmarshal(ret.Data)
+	_ = afterUpdate.Unmarshal(data)
 
 	return afterUpdate, nil
 }
@@ -403,11 +357,7 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	_, err = c.syncUpdate(ctx, cmd)
 	return err
 }
 
@@ -434,11 +384,7 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.SyncPropose(ctx, session, cmd)
+	_, err = c.syncUpdate(ctx, cmd)
 	return err
 }
 
@@ -485,4 +431,33 @@ func (c *Meta) syncRead(ctx context.Context, sm *stmpb.Statement) (v interface{}
 	}
 
 	return v, nil
+}
+
+func (c *Meta) syncUpdate(ctx context.Context, cmd []byte) (data []byte, err error) {
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	ret, err := c.nh.SyncPropose(ctx, session, cmd)
+	if err != nil {
+		return nil, err
+	}
+	if ret.Value == meta.StmRejected {
+		if ret.Data != nil {
+
+			return nil, getErrInData(ret.Data)
+		}
+		return nil, orpc.ErrSTMRejected
+	}
+	return ret.Data, nil
+}
+
+func getErrInData(d []byte) error {
+	err := new(keeperpb.Error)
+	err2 := err.Unmarshal(d)
+	if err2 != nil {
+		return err2
+	}
+
+	return xerrors.WithMessage(orpc.Errno(err.Code), err.Msg)
 }
