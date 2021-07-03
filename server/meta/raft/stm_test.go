@@ -4,12 +4,15 @@ import (
 	"strconv"
 	"testing"
 
+	"g.tesamc.com/IT/zaipkg/uid"
+
 	"g.tesamc.com/IT/zaipkg/config/settings"
 
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
+	"github.com/gogo/protobuf/proto"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -163,10 +166,91 @@ func TestISTM_GroupAddGet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assert.Equal(t, uint32(i+1), v.(*metapb.Group).Id)
+		g := v.(*metapb.Group)
+		assert.Equal(t, uint32(i+1), g.Id)
+		assert.Equal(t, 1, len(g.Exts))
 	}
 
 	for i := 0; i < 3; i++ {
 		assert.Equal(t, 1, len(s.STM.DeviceExts[strconv.Itoa(i)].Exts[strconv.Itoa(i)].Set))
+	}
+}
+
+func TestISTM_ExtentsUpdate(t *testing.T) {
+	s := newISTM(1, 1)
+
+	exts := make([]*metapb.Extent, 3)
+	for i := 0; i < 3; i++ {
+		exts[i] = &metapb.Extent{
+			Id:         uid.MakeExtID(uint16(i+1), 1),
+			DiskId:     strconv.Itoa(i),
+			InstanceId: strconv.Itoa(i),
+			Size_:      1,
+		}
+	}
+
+	sm, _ := makeStatement(MethodExtentsUpdate, nil, &metapb.Extents{Exts: exts}, 0)
+
+	v, err := s.updateExt(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if v.Data != nil {
+		t.Fatal("should be nil because don't allow adding non-existed extent in update")
+	}
+
+	groups := make([]*metapb.Group, 0, 3)
+	for i := 0; i < 3; i++ {
+		groups = append(groups, &metapb.Group{
+			Version: uint32(settings.ExtV1),
+			State:   metapb.GroupState_Group_Read,
+			Exts: map[uint32]*metapb.Extent{
+				1: &metapb.Extent{
+					DiskId:     strconv.Itoa(i),
+					InstanceId: strconv.Itoa(i),
+					Size_:      1,
+				},
+			},
+		})
+	}
+
+	sm, _ = makeStatement(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, 1)
+
+	_, err = s.addGroups(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 3; i++ {
+		sm, _ = makeStatement(MethodGroupGet, &uintm{uint64(i + 1)}, nil, 0)
+		vi, err := s.getGroup(sm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := vi.(*metapb.Group)
+
+		exts[i] = g.Exts[uid.MakeExtID(uint16(g.Id), 1)]
+		exts[i] = proto.Clone(exts[i]).(*metapb.Extent)
+		exts[i].LastUpdate = 1
+		exts[i].Avail = 1
+	}
+
+	sm, _ = makeStatement(MethodExtentsUpdate, nil, &metapb.Extents{Exts: exts}, 0)
+
+	v, err = s.updateExt(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ret := new(metapb.Extents)
+	err = ret.Unmarshal(v.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range ret.Exts {
+		assert.Equal(t, int64(1), ret.Exts[i].LastUpdate)
+		assert.Equal(t, uint64(1), ret.Exts[i].Avail)
 	}
 }
