@@ -3,17 +3,12 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+	"g.tesamc.com/IT/keeper/pkg/meta"
 
-	"g.tesamc.com/IT/keeper/pkg/diskpicker"
-	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-	"g.tesamc.com/IT/zaipkg/extutil"
 	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -501,146 +496,13 @@ func (s *Server) offline(ctx context.Context, params *metapb.OfflinePrepareParam
 		return prepareRet.Job, nil
 	}
 
-	zBufs := prepareRet.ZBufs
-
-	now := tsc.UnixNano()
-
-	// Actually we should jump over the offline device.
-	picker := diskpicker.New(zBufs, uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels)
-
-	excluded := make(map[string]struct{})
-
-	insID := params.Device.GetInstanceId()
-
-	disksExts := prepareRet.DeviceExts[params.Device.GetInstanceId()]
-
-	for diskID := range disksExts.Exts {
-		excluded[diskID] = struct{}{}
+	execParams, err := meta.GenOfflineExecParams(params, prepareRet,
+		uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels, int(s.cfg.ZBuf.Replicas.Replicas))
+	if err != nil {
+		return nil, err
 	}
 
-	exf := filter.NewExcludedFilter(excluded)
-
-	diskJob := make([]*metapb.OfflineDiskExecParams, 0, len(disksExts.Exts))
-
-	for diskID, diskExts := range disksExts.Exts {
-
-		changedExts := make([]*metapb.Extent, 0, len(disksExts.Exts)*int(s.cfg.ZBuf.Replicas.Replicas+1)) // replicas, clone_job dst.
-
-		for _, ext := range diskExts.Set {
-
-			state := metapb.ExtentState_Extent_Broken
-			if params.Reason == metapb.OfflineReason_Offline_OP {
-				state = metapb.ExtentState_Extent_Sealed
-			}
-			extutil.SetState(ext, state)
-			changedExts = append(changedExts, ext)
-
-			gid := uint32(uid.GetGroupID(ext.GetId()))
-			g := prepareRet.Groups[gid]
-			coDisks := make([]filter.DiskLocation, 0, 2)
-
-			sealedExts := make([]uint32, 0, len(g.Exts))
-
-			for _, ge := range g.Exts {
-
-				coDisks = append(coDisks, filter.DiskLocation{
-					DiskID:     ge.DiskId,
-					InstanceID: ge.GetInstanceId(),
-				})
-
-				ge.LastUpdate = now
-
-				if ge.Id != ext.Id {
-					extutil.SetState(ge, metapb.ExtentState_Extent_Sealed)
-				}
-
-				if ge.GetState() == metapb.ExtentState_Extent_Sealed {
-					sealedExts = append(sealedExts, ge.Id)
-				}
-			}
-
-			pDisk := picker.PickOne(uint16(g.GetVersion()), g.GetPreferDisk(), coDisks, exf)
-			if pDisk == nil {
-				err = xerrors.WithMessage(orpc.ErrBoxFull, "no avail disk for new extent")
-				return nil, err
-			}
-
-			var seqID uint16 = 0
-			for i := 1; i < uid.MaxGroupSeq; i++ {
-				_, ok := g.Exts[uint32(i)]
-				if !ok {
-					seqID = uint16(i)
-					break
-				}
-			}
-			if seqID == 0 {
-				err = xerrors.WithMessage(orpc.ErrBoxFull, fmt.Sprintf("no avail seq_id for group: %d", gid))
-
-				return nil, orpc.ErrBoxFull
-			}
-
-			cloneDst := &metapb.Extent{
-				Id:         uid.MakeExtID(uint16(gid), seqID),
-				State:      metapb.ExtentState_Extent_Clone,
-				DiskId:     pDisk.Id,
-				InstanceId: pDisk.InstanceId,
-				CloneJob: &metapb.CloneJob{
-					IsSource: false,
-					State:    metapb.CloneJobState_CloneJob_Init,
-				},
-				LastUpdate: now,
-			}
-
-			cloneSrc := g.Exts[sealedExts[xrand.Int63n(int64(len(sealedExts)))]]
-			cloneSrc.CloneJob = &metapb.CloneJob{
-				IsSource: true,
-				State:    metapb.CloneJobState_CloneJob_Init,
-			}
-
-			changedExts = append(changedExts, cloneDst)
-			changedExts = append(changedExts, cloneSrc)
-		}
-
-		diskJob = append(diskJob, &metapb.OfflineDiskExecParams{
-			Job: &metapb.OfflineJob{
-				State:    metapb.OfflineState_Offline_Init,
-				SonTotal: uint64(len(diskExts.Set)),
-				Params: &metapb.OfflinePrepareParams{
-					Device: &metapb.DeviceScope{
-						Name:       metapb.DeviceName_Device_Disk,
-						DeviceId:   diskID,
-						InstanceId: insID,
-					},
-					Reason: params.Reason,
-				},
-				LastUpdate: now,
-			},
-			Exts: changedExts,
-		})
-	}
-
-	var zBufJob *metapb.OfflineJob = nil
-	if params.Device.Name == metapb.DeviceName_Device_ZBuf {
-		zBufJob = &metapb.OfflineJob{
-			State:    metapb.OfflineState_Offline_Init,
-			SonTotal: uint64(len(disksExts.Exts)),
-			Params: &metapb.OfflinePrepareParams{
-				Device: &metapb.DeviceScope{
-					Name:       metapb.DeviceName_Device_ZBuf,
-					DeviceId:   insID,
-					InstanceId: insID,
-				},
-				Reason: params.Reason,
-			},
-			LastUpdate: now,
-		}
-	}
-
-	err = s.metaC.OfflineExec(ctx, &metapb.OfflineExecParams{
-		ZBuf_Job: zBufJob,
-		DiskJob:  diskJob,
-		Version:  prepareRet.Version,
-	})
+	err = s.metaC.OfflineExec(ctx, execParams)
 
 	// TODO if exec offline failed, should I retry?
 	return nil, err
