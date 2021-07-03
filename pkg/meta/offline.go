@@ -20,7 +20,7 @@ import (
 // It uses stmpb directly (not behave the way meta.Client does), just for making things easier.
 // Sorry for the mess :P
 func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *OfflinePrepareRet,
-	minDiskSpace uint64, isolationLvls []string, replicas int) (*metapb.OfflineExecParams, error) {
+	minDiskSpace uint64, isolationLvls []string, replicas int, extSize map[uint16]uint64) (*metapb.OfflineExecParams, error) {
 
 	zBufs := prepareRet.ZBufs
 
@@ -75,7 +75,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 					extutil.SetState(ge, metapb.ExtentState_Extent_Sealed)
 				}
 
-				if ge.GetState() == metapb.ExtentState_Extent_Sealed {
+				if ge.GetState() == metapb.ExtentState_Extent_Sealed && ge.Id != ext.Id {
 					sealedExts = append(sealedExts, ge.Id)
 				}
 			}
@@ -88,7 +88,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 
 			var seqID uint16 = 0
 			for i := 1; i < uid.MaxGroupSeq; i++ {
-				_, ok := g.Exts[uint32(i)]
+				_, ok := g.Exts[uid.MakeExtID(uint16(g.Id), uint16(i))]
 				if !ok {
 					seqID = uint16(i)
 					break
@@ -120,6 +120,8 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 
 			changedExts = append(changedExts, cloneDst)
 			changedExts = append(changedExts, cloneSrc)
+
+			pDisk.Size_ += extSize[uint16(g.GetVersion())]
 		}
 
 		diskJob = append(diskJob, &metapb.OfflineDiskExecParams{

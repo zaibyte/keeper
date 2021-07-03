@@ -165,6 +165,8 @@ type Lifecycler interface {
 		ret *OfflinePrepareRet, err error)
 	// OfflineExec executes offline job.
 	// job_id will be assigned inside stm.
+	//
+	// Actually it should have job as return value here if err is nil, but I just don't want. :P
 	OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error)
 
 	// Dump dumps state machine to binary for migrating to a new state machine.

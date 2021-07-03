@@ -497,7 +497,7 @@ func (s *Server) offline(ctx context.Context, params *metapb.OfflinePrepareParam
 	}
 
 	execParams, err := meta.GenOfflineExecParams(params, prepareRet,
-		uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels, int(s.cfg.ZBuf.Replicas.Replicas))
+		uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels, int(s.cfg.ZBuf.Replicas.Replicas), s.extSize)
 	if err != nil {
 		return nil, err
 	}

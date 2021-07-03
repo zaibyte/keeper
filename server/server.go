@@ -38,6 +38,7 @@ type Server struct {
 	metaC    meta.Client
 	mCache   *metaCache
 	metaLock sync.Mutex
+	extSize  map[uint16]uint64
 }
 
 func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {

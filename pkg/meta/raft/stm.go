@@ -596,6 +596,7 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	states := new(keeperpb.ZBufStateResponse)
 	states.State = zBuf.GetState()
+	states.DiskStates = make(map[string]metapb.DiskState)
 	for _, disk := range zBuf.Disks {
 		ds := disk.GetState()
 		states.DiskStates[disk.GetId()] = ds

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"testing"
 
+	"g.tesamc.com/IT/keeper/pkg/meta"
+
 	"g.tesamc.com/IT/zaipkg/uid"
 
 	"g.tesamc.com/IT/zaipkg/config/settings"
@@ -317,13 +319,120 @@ func TestISTM_Collapse(t *testing.T) {
 
 func TestISTM_Offline(t *testing.T) {
 
-	// s := newISTM(1, 1)
-	//
-	// sm, _ := makeStatement(MethodOfflinePrepare, nil, &metapb.OfflinePrepareParams{
-	// 	Device:               nil,
-	// 	Reason:               0,
-	// 	XXX_NoUnkeyedLiteral: struct{}{},
-	// 	XXX_unrecognized:     nil,
-	// 	XXX_sizecache:        0,
-	// }, 0)
+	s := newISTM(1, 1)
+
+	s.STM.Replicas = 2
+
+	for i := 0; i < 5; i++ {
+		sm, _ := makeStatement(MethodZBufPut, nil, &metapb.ZBuf{
+			SupportedVersions: []uint32{uint32(settings.ExtV1)},
+			Id:                uid.MakeInstanceID("cn", "sz", 1, int64(i)),
+			State:             metapb.ZBufState_ZBuf_Up,
+			Disks: map[string]*metapb.Disk{
+				strconv.Itoa(i): &metapb.Disk{
+					State:      metapb.DiskState_Disk_ReadWrite,
+					Id:         strconv.Itoa(i),
+					Size_:      7,
+					Used:       0,
+					Type:       metapb.DiskType_Disk_NVMe,
+					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i)),
+				},
+			},
+		}, 0)
+
+		_, err := s.putZBuf(sm)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	groups := make([]*metapb.Group, 0, 3)
+	for i := 0; i < 3; i++ {
+		groups = append(groups, &metapb.Group{
+			Version:    uint32(settings.ExtV1),
+			PreferDisk: metapb.DiskType_Disk_NVMe,
+			State:      metapb.GroupState_Group_Collapse,
+			Exts: map[uint32]*metapb.Extent{
+				1: &metapb.Extent{
+					DiskId:     strconv.Itoa(i),
+					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i)),
+					Size_:      1,
+				},
+				2: &metapb.Extent{
+					DiskId:     strconv.Itoa(i + 3),
+					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i+3)),
+					Size_:      1,
+				},
+			},
+		})
+	}
+
+	sm, _ := makeStatement(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, 1)
+
+	_, err := s.addGroups(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offlineZbufID := uid.MakeInstanceID("cn", "sz", 1, 1)
+
+	offParams := &metapb.OfflinePrepareParams{
+		Device: &metapb.DeviceScope{
+			Name:       metapb.DeviceName_Device_ZBuf,
+			DeviceId:   offlineZbufID,
+			InstanceId: offlineZbufID,
+		},
+		Reason: metapb.OfflineReason_Offline_OP,
+	}
+
+	sm, _ = makeStatement(MethodOfflinePrepare, nil, offParams, 0)
+
+	v, err := s.prepareOffline(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v == nil {
+		t.Fatal("should have exts")
+	}
+
+	prepRet := v.(*meta.OfflinePrepareRet)
+
+	params, err := meta.GenOfflineExecParams(offParams, prepRet,
+		1, []string{settings.IsolationInstance}, 2, map[uint16]uint64{settings.ExtV1: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sm, _ = makeStatement(MethodOfflineExec, nil, params, 0)
+
+	_, err = s.execOffline(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assert.Equal(t, metapb.ZBufState_ZBuf_Offline, s.STM.Zbufs[offlineZbufID].GetState())
+	assert.Equal(t, metapb.DiskState_Disk_Offline, s.STM.Zbufs[offlineZbufID].Disks["1"].GetState())
+	assert.Equal(t, metapb.GroupState_Group_Read, s.STM.Groups[2].GetState())
+
+	sealed, clone := 0, 0
+
+	for i := 0; i < 3; i++ {
+		state := s.STM.Groups[2].Exts[uid.MakeExtID(2, uint16(i+1))].State
+		if state == metapb.ExtentState_Extent_Sealed {
+			sealed++
+		} else if state == metapb.ExtentState_Extent_Clone {
+			clone++
+		}
+	}
+
+	assert.Equal(t, 2, sealed)
+	assert.Equal(t, 1, clone)
+
+	v, err = s.listOfflineJob(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offJobs := v.([]*metapb.OfflineJob)
+	assert.Equal(t, 2, len(offJobs))
 }
