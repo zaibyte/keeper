@@ -1,6 +1,7 @@
 package raft
 
 import (
+	"sort"
 	"strconv"
 	"testing"
 
@@ -253,4 +254,50 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 		assert.Equal(t, int64(1), ret.Exts[i].LastUpdate)
 		assert.Equal(t, uint64(1), ret.Exts[i].Avail)
 	}
+}
+
+func TestISTM_Collapse(t *testing.T) {
+	s := newISTM(1, 1)
+
+	groups := make([]*metapb.Group, 0, 3)
+	for i := 0; i < 3; i++ {
+		groups = append(groups, &metapb.Group{
+			Version: uint32(settings.ExtV1),
+			State:   metapb.GroupState_Group_Collapse,
+			Exts: map[uint32]*metapb.Extent{
+				1: &metapb.Extent{
+					DiskId:     strconv.Itoa(i),
+					InstanceId: strconv.Itoa(i),
+					Size_:      1,
+				},
+			},
+		})
+	}
+
+	sm, _ := makeStatement(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, 1)
+
+	_, err := s.addGroups(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := s.listCollapse(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gids := v.([]uint32)
+	sort.Slice(gids, func(i, j int) bool {
+		return gids[i] < gids[j]
+	})
+
+	assert.Equal(t, []uint32{1, 2, 3}, gids)
+
+	sm, _ = makeStatement(MethodCollapseRemove, &uintm{uint64(2)}, nil, 0)
+	_, err = s.removeCollapse(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assert.Equal(t, 0, len(s.STM.DeviceExts["1"].Exts["1"].Set))
 }

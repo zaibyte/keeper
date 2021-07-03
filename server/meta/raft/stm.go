@@ -767,7 +767,10 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 
-	gid := binary.LittleEndian.Uint32(sm.Key)
+	k := new(uintm)
+	_ = k.Unmarshal(sm.Key)
+
+	gid := uint32(k.v)
 
 	g, ok := s.STM.Groups[gid]
 	if !ok {
