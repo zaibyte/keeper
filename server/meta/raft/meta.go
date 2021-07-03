@@ -147,7 +147,7 @@ func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, err
 
 func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
 
-	cmd, err := makeCmd(MethodKeeperAdd, uintm{nodeID}, &stringm{addr}, 0)
+	cmd, err := makeCmd(MethodKeeperAdd, &uintm{nodeID}, &stringm{addr}, 0)
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 
-	cmd, err := makeCmd(MethodKeeperRemove, uintm{nodeID}, nil, 0)
+	cmd, err := makeCmd(MethodKeeperRemove, &uintm{nodeID}, nil, 0)
 	if err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, err error) {
 
-	sm, _ := makeStatement(MethodZBufsGet, uintm{v: uint64(state)}, nil, 0)
+	sm, _ := makeStatement(MethodZBufsGet, &uintm{v: uint64(state)}, nil, 0)
 
 	v, err := c.syncRead(ctx, sm)
 	if err != nil {
@@ -261,7 +261,7 @@ func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err
 
 func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
 
-	sm, _ := makeStatement(MethodGroupsGet, uintm{v: uint64(state)}, nil, 0)
+	sm, _ := makeStatement(MethodGroupsGet, &uintm{v: uint64(state)}, nil, 0)
 
 	v, err := c.syncRead(ctx, sm)
 	if err != nil {
@@ -273,7 +273,7 @@ func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metap
 
 func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
-	sm, _ := makeStatement(MethodGroupGet, uintm{v: uint64(id)}, nil, 0)
+	sm, _ := makeStatement(MethodGroupGet, &uintm{v: uint64(id)}, nil, 0)
 
 	v, err := c.syncRead(ctx, sm)
 	if err != nil {
@@ -352,7 +352,7 @@ func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 
-	cmd, err := makeCmd(MethodCollapseRemove, uintm{uint64(id)}, nil, 0)
+	cmd, err := makeCmd(MethodCollapseRemove, &uintm{uint64(id)}, nil, 0)
 	if err != nil {
 		return err
 	}
@@ -409,7 +409,7 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 
 func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) error {
 
-	cmd, err := makeCmd(MethodClean, uintm{uint64(expiration)}, uintm{uint64(now)}, 0)
+	cmd, err := makeCmd(MethodClean, &uintm{uint64(expiration)}, &uintm{uint64(now)}, 0)
 
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {

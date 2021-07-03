@@ -53,13 +53,13 @@ type uintm struct {
 	v uint64
 }
 
-func (u uintm) Marshal() ([]byte, error) {
+func (u *uintm) Marshal() ([]byte, error) {
 	b := make([]byte, 8)
 	binary.LittleEndian.PutUint64(b, u.v)
 	return b, nil
 }
 
-func (u uintm) Unmarshal(b []byte) error {
+func (u *uintm) Unmarshal(b []byte) error {
 	u.v = binary.LittleEndian.Uint64(b)
 	return nil
 }

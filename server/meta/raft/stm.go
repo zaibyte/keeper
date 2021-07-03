@@ -233,7 +233,10 @@ func (s *ISTM) getKeeper(_sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) getZBufs(sm *stmpb.Statement) (interface{}, error) {
 
-	state := metapb.ZBufState(binary.LittleEndian.Uint32(sm.Key))
+	k := new(uintm)
+	_ = k.Unmarshal(sm.Key)
+
+	state := metapb.ZBufState(k.v)
 
 	return s.getZBufsByState(state), nil
 }
@@ -283,7 +286,10 @@ func (s *ISTM) getZBufParams(_sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
 
-	state := metapb.GroupState(binary.LittleEndian.Uint32(sm.Key))
+	k := new(uintm)
+	_ = k.Unmarshal(sm.Key)
+
+	state := metapb.GroupState(k.v)
 
 	groups := make([]*metapb.Group, 0, len(s.STM.Groups))
 	target := func(group *metapb.Group) bool {
@@ -564,12 +570,13 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
-	id := string(sm.GetKey())
 	zBuf := new(metapb.ZBuf)
 	err := zBuf.Unmarshal(sm.GetValue())
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
+
+	id := zBuf.GetId()
 
 	old, ok := s.STM.Zbufs[id]
 	if ok {
@@ -822,7 +829,7 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) clean(sm *stmpb.Statement) (stm.Result, error) {
 
-	var expiration, now uintm
+	expiration, now := new(uintm), new(uintm)
 	_ = expiration.Unmarshal(sm.Key)
 	_ = now.Unmarshal(sm.Value)
 
