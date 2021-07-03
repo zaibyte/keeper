@@ -26,14 +26,6 @@ import (
 	stm "github.com/lni/dragonboat/v3/statemachine"
 )
 
-// Scopes.
-const (
-	ScopeMember = iota
-	ScopeZBuf
-	ScopeGroup
-	ScopeLifeCycle
-)
-
 // Methods.
 const (
 	MethodKeeperAdd = iota
@@ -107,48 +99,36 @@ func newISTM(clusterID, nodeID uint64) *ISTM {
 func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 	sm := i.(*stmpb.Statement)
 
-	scope := sm.GetScope()
 	method := sm.GetMethod()
 
-	switch scope {
+	switch method {
 
-	case ScopeMember:
-		switch method {
-		case MethodKeeperGet:
-			return s.getKeeper(sm)
-		}
+	case MethodKeeperGet:
+		return s.getKeeper(sm)
 
-	case ScopeZBuf:
-		switch method {
-		case MethodZBufsGet:
-			return s.getZBufs(sm)
-		case MethodZBufGet:
-			return s.getZBuf(sm)
-		case MethodZBufParamsGet:
-			return s.getZBufParams(sm)
-		}
+	case MethodZBufsGet:
+		return s.getZBufs(sm)
+	case MethodZBufGet:
+		return s.getZBuf(sm)
+	case MethodZBufParamsGet:
+		return s.getZBufParams(sm)
 
-	case ScopeGroup:
-		switch method {
-		case MethodGroupsGet:
-			return s.getGroups(sm)
-		case MethodGroupGet:
-			return s.getGroup(sm)
-		}
+	case MethodGroupsGet:
+		return s.getGroups(sm)
+	case MethodGroupGet:
+		return s.getGroup(sm)
 
-	case ScopeLifeCycle:
-		switch method {
-		case MethodUnhealthyList:
-			return s.listUnhealthy(sm)
-		case MethodOfflineJobList:
-			return s.listOfflineJob(sm)
-		case MethodCollapseList:
-			return s.listCollapse(sm)
-		case MethodOfflinePrepare:
-			return s.prepareOffline(sm)
-		case MethodStmDump:
-			return s.dump(sm)
-		}
+	case MethodUnhealthyList:
+		return s.listUnhealthy(sm)
+	case MethodOfflineJobList:
+		return s.listOfflineJob(sm)
+	case MethodCollapseList:
+		return s.listCollapse(sm)
+	case MethodOfflinePrepare:
+		return s.prepareOffline(sm)
+	case MethodStmDump:
+		return s.dump(sm)
+
 	}
 
 	return nil, nil
@@ -170,45 +150,33 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 		}
 	}
 
-	scope := sm.GetScope()
 	method := sm.GetMethod()
 
 	var f func(sm *stmpb.Statement) (stm.Result, error)
 
-	switch scope {
-	case ScopeMember:
-		switch method {
-		case MethodKeeperAdd:
-			f = s.addKeeper
-		case MethodKeeperRemove:
-			f = s.removeKeeper
-		}
+	switch method {
+	case MethodKeeperAdd:
+		f = s.addKeeper
+	case MethodKeeperRemove:
+		f = s.removeKeeper
 
-	case ScopeZBuf:
-		switch method {
-		case MethodZBufPut:
-			f = s.putZBuf
-		case MethodZBufParamsPut:
-			f = s.putZBufParams
-		}
+	case MethodZBufPut:
+		f = s.putZBuf
+	case MethodZBufParamsPut:
+		f = s.putZBufParams
 
-	case ScopeGroup:
-		switch method {
-		case MethodGroupsAdd:
-			f = s.addGroups
-		case MethodExtentsUpdate:
-			f = s.updateExt
-		}
+	case MethodGroupsAdd:
+		f = s.addGroups
+	case MethodExtentsUpdate:
+		f = s.updateExt
 
-	case ScopeLifeCycle:
-		switch method {
-		case MethodCollapseRemove:
-			f = s.removeCollapse
-		case MethodOfflineExec:
-			f = s.execOffline
-		case MethodClean:
-			f = s.clean
-		}
+	case MethodCollapseRemove:
+		f = s.removeCollapse
+	case MethodOfflineExec:
+		f = s.execOffline
+	case MethodClean:
+		f = s.clean
+
 	}
 
 	if f == nil {

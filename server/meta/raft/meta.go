@@ -120,7 +120,6 @@ func (c *Meta) GetNodeID() uint64 {
 func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeMember,
 		Method: MethodKeeperGet,
 	}
 
@@ -160,7 +159,6 @@ func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error 
 	binary.LittleEndian.PutUint64(key, nodeID)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeMember,
 		Method: MethodKeeperAdd,
 		Key:    key,
 		Value:  []byte(addr),
@@ -198,7 +196,6 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	key := make([]byte, 8)
 	binary.LittleEndian.PutUint64(key, nodeID)
 	sm := &stmpb.Statement{
-		Scope:  ScopeMember,
 		Method: MethodKeeperRemove,
 		Key:    key,
 	}
@@ -227,7 +224,6 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 	binary.LittleEndian.PutUint32(key, uint32(state))
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZBuf,
 		Method: MethodZBufsGet,
 		Key:    key,
 	}
@@ -249,7 +245,6 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZBuf,
 		Method: MethodZBufGet,
 		Key:    xstrconv.ToBytes(id),
 	}
@@ -274,10 +269,8 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZBuf,
-		Method: MethodZBufPut,
-		Key:    xstrconv.ToBytes(zBuf.GetId()),
-		Value:  value,
+		Key:   xstrconv.ToBytes(zBuf.GetId()),
+		Value: value,
 	}
 
 	cmd, err := sm.Marshal()
@@ -310,7 +303,6 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZBuf,
 		Method: MethodZBufParamsPut,
 		Value:  val,
 	}
@@ -331,7 +323,6 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeZBuf,
 		Method: MethodZBufParamsGet,
 	}
 
@@ -355,7 +346,6 @@ func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metap
 	binary.LittleEndian.PutUint32(key, uint32(state))
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
 		Method: MethodGroupsGet,
 		Key:    key,
 	}
@@ -378,7 +368,6 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 	binary.LittleEndian.PutUint32(key, id)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
 		Method: MethodGroupGet,
 		Key:    key,
 	}
@@ -404,7 +393,6 @@ func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version ui
 	}
 
 	sm := &stmpb.Statement{
-		Scope:   ScopeGroup,
 		Method:  MethodGroupsAdd,
 		Value:   value,
 		Version: version,
@@ -452,7 +440,6 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeGroup,
 		Method: MethodExtentsUpdate,
 		Value:  value,
 	}
@@ -484,7 +471,6 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 
 func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, error) {
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodUnhealthyList,
 	}
 
@@ -502,7 +488,6 @@ func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, er
 
 func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error) {
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineJobList,
 	}
 
@@ -521,7 +506,6 @@ func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)
 func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodCollapseList,
 	}
 
@@ -543,7 +527,6 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 	binary.LittleEndian.PutUint32(key, id)
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodCollapseRemove,
 		Key:    key,
 	}
@@ -570,7 +553,6 @@ func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepare
 	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodOfflinePrepare,
 		Value:  val,
 	}
@@ -591,7 +573,6 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 	}
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodOfflineExec,
 		Value:  val,
 	}
@@ -611,7 +592,6 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 
 func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodStmDump,
 	}
 
@@ -637,7 +617,6 @@ func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) e
 	binary.LittleEndian.PutUint64(key[8:], uint64(now))
 
 	sm := &stmpb.Statement{
-		Scope:  ScopeLifeCycle,
 		Method: MethodClean,
 		Key:    key,
 	}
