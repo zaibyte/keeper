@@ -189,11 +189,9 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	}
 	if ret.Value == meta.StmApplied {
 		s.STM.Version += 1
-	} else if ret.Value == meta.StmRejected {
-		return ret, xerrors.WithMessage(orpc.ErrSTMRejected, err.Error())
 	}
 
-	return ret, err
+	return ret, nil
 }
 
 func (s *ISTM) SaveSnapshot(writer io.Writer, _collection stm.ISnapshotFileCollection, i <-chan struct{}) error {

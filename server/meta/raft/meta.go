@@ -2,7 +2,6 @@ package raft
 
 import (
 	"context"
-	"encoding/binary"
 	"time"
 
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -16,7 +15,6 @@ import (
 	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/xraft"
-	"g.tesamc.com/IT/zaipkg/xstrconv"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
@@ -119,9 +117,7 @@ func (c *Meta) GetNodeID() uint64 {
 
 func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, error) {
 
-	sm := &stmpb.Statement{
-		Method: MethodKeeperGet,
-	}
+	sm, _ := makeStatement(MethodKeeperGet, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -155,16 +151,7 @@ func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, err
 
 func (c *Meta) AddKeeper(ctx context.Context, nodeID uint64, addr string) error {
 
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint64(key, nodeID)
-
-	sm := &stmpb.Statement{
-		Method: MethodKeeperAdd,
-		Key:    key,
-		Value:  []byte(addr),
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodKeeperAdd, uintm{nodeID}, &stringm{addr}, 0)
 	if err != nil {
 		return err
 	}
@@ -193,13 +180,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 
-	key := make([]byte, 8)
-	binary.LittleEndian.PutUint64(key, nodeID)
-	sm := &stmpb.Statement{
-		Method: MethodKeeperRemove,
-		Key:    key,
-	}
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodKeeperRemove, uintm{nodeID}, nil, 0)
 	if err != nil {
 		return err
 	}
@@ -220,13 +201,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 
 func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, err error) {
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, uint32(state))
-
-	sm := &stmpb.Statement{
-		Method: MethodZBufsGet,
-		Key:    key,
-	}
+	sm, _ := makeStatement(MethodZBufsGet, uintm{v: uint64(state)}, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -244,10 +219,7 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 
 func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
-	sm := &stmpb.Statement{
-		Method: MethodZBufGet,
-		Key:    xstrconv.ToBytes(id),
-	}
+	sm, _ := makeStatement(MethodZBufGet, &stringm{id}, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -263,17 +235,7 @@ func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
 func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufStateResponse, error) {
 
-	value, err := zBuf.Marshal()
-	if err != nil {
-		return nil, err
-	}
-
-	sm := &stmpb.Statement{
-		Key:   xstrconv.ToBytes(zBuf.GetId()),
-		Value: value,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodZBufPut, nil, zBuf, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -297,17 +259,7 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 
 func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error {
 
-	val, err := params.Marshal()
-	if err != nil {
-		return err
-	}
-
-	sm := &stmpb.Statement{
-		Method: MethodZBufParamsPut,
-		Value:  val,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodZBufParamsPut, nil, params, 0)
 	if err != nil {
 		return err
 	}
@@ -322,9 +274,7 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 
 func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error) {
 
-	sm := &stmpb.Statement{
-		Method: MethodZBufParamsGet,
-	}
+	sm, _ := makeStatement(MethodZBufParamsGet, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -342,13 +292,7 @@ func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err
 
 func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metapb.Group, error) {
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, uint32(state))
-
-	sm := &stmpb.Statement{
-		Method: MethodGroupsGet,
-		Key:    key,
-	}
+	sm, _ := makeStatement(MethodGroupsGet, uintm{v: uint64(state)}, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -364,13 +308,7 @@ func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metap
 
 func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, id)
-
-	sm := &stmpb.Statement{
-		Method: MethodGroupGet,
-		Key:    key,
-	}
+	sm, _ := makeStatement(MethodGroupGet, uintm{v: uint64(id)}, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -386,19 +324,7 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
 func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error {
 
-	gps := &metapb.Groups{Groups: groups}
-	value, err := gps.Marshal()
-	if err != nil {
-		return err
-	}
-
-	sm := &stmpb.Statement{
-		Method:  MethodGroupsAdd,
-		Value:   value,
-		Version: version,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, version)
 	if err != nil {
 		return err
 	}
@@ -433,18 +359,7 @@ func getErrInData(d []byte) error {
 
 func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metapb.Extents, error) {
 
-	es := &metapb.Extents{Exts: exts}
-	value, err := es.Marshal()
-	if err != nil {
-		return nil, err
-	}
-
-	sm := &stmpb.Statement{
-		Method: MethodExtentsUpdate,
-		Value:  value,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodExtentsUpdate, nil, &metapb.Extents{Exts: exts}, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -470,9 +385,8 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 // ---- Implements meta.Lifecycler ----//
 
 func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, error) {
-	sm := &stmpb.Statement{
-		Method: MethodUnhealthyList,
-	}
+
+	sm, _ := makeStatement(MethodUnhealthyList, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -487,9 +401,8 @@ func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, er
 }
 
 func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error) {
-	sm := &stmpb.Statement{
-		Method: MethodOfflineJobList,
-	}
+
+	sm, _ := makeStatement(MethodOfflineJobList, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -505,9 +418,7 @@ func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)
 
 func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
-	sm := &stmpb.Statement{
-		Method: MethodCollapseList,
-	}
+	sm, _ := makeStatement(MethodCollapseList, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -523,15 +434,7 @@ func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 
-	key := make([]byte, 4)
-	binary.LittleEndian.PutUint32(key, id)
-
-	sm := &stmpb.Statement{
-		Method: MethodCollapseRemove,
-		Key:    key,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodCollapseRemove, uintm{uint64(id)}, nil, 0)
 	if err != nil {
 		return err
 	}
@@ -547,14 +450,9 @@ func (c *Meta) RemoveCollapse(ctx context.Context, id uint32) error {
 func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepareParams) (
 	ret *meta.OfflinePrepareRet, err error) {
 
-	val, err := params.Marshal()
+	sm, err := makeStatement(MethodOfflinePrepare, nil, params, 0)
 	if err != nil {
 		return nil, err
-	}
-
-	sm := &stmpb.Statement{
-		Method: MethodOfflinePrepare,
-		Value:  val,
 	}
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
@@ -567,17 +465,7 @@ func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepare
 
 func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams) (err error) {
 
-	val, err := params.Marshal()
-	if err != nil {
-		return err
-	}
-
-	sm := &stmpb.Statement{
-		Method: MethodOfflineExec,
-		Value:  val,
-	}
-
-	cmd, err := sm.Marshal()
+	cmd, err := makeCmd(MethodOfflineExec, nil, params, params.Version)
 	if err != nil {
 		return err
 	}
@@ -591,9 +479,8 @@ func (c *Meta) OfflineExec(ctx context.Context, params *metapb.OfflineExecParams
 }
 
 func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
-	sm := &stmpb.Statement{
-		Method: MethodStmDump,
-	}
+
+	sm, _ := makeStatement(MethodStmDump, nil, nil, 0)
 
 	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
@@ -612,19 +499,7 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 
 func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) error {
 
-	key := make([]byte, 16)
-	binary.LittleEndian.PutUint64(key, uint64(expiration))
-	binary.LittleEndian.PutUint64(key[8:], uint64(now))
-
-	sm := &stmpb.Statement{
-		Method: MethodClean,
-		Key:    key,
-	}
-
-	cmd, err := sm.Marshal()
-	if err != nil {
-		return err
-	}
+	cmd, err := makeCmd(MethodClean, uintm{uint64(expiration)}, uintm{uint64(now)}, 0)
 
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
