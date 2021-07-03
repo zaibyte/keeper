@@ -133,6 +133,9 @@ func (s *Server) GetZBuf(ctx context.Context, request *keeperpb.GetZBufRequest) 
 
 func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartbeatRequest) (*keeperpb.ZBufHeartbeatResponse, error) {
 
+	s.metaLock.Lock()
+	defer s.metaLock.Unlock()
+
 	err := s.validRequest(request.GetHeader())
 	if err != nil {
 		return nil, err
@@ -148,31 +151,29 @@ func (s *Server) ZBufHeartbeat(ctx context.Context, request *keeperpb.ZBufHeartb
 		return nil, err
 	}
 
-	go func() {
-		for _, disk := range zBuf.GetDisks() {
-			if disk.GetState() == metapb.DiskState_Disk_Broken {
+	for _, disk := range zBuf.GetDisks() {
+		if disk.GetState() == metapb.DiskState_Disk_Broken {
 
-				if s.mCache.isDiskOffline(disk.Id) {
-					continue
-				}
+			if s.mCache.isDiskOffline(disk.Id) {
+				continue
+			}
 
-				oj, err2 := s.offline(context.Background(), &metapb.OfflinePrepareParams{
-					Device: &metapb.DeviceScope{
-						Name:       metapb.DeviceName_Device_Disk,
-						DeviceId:   disk.GetId(),
-						InstanceId: disk.GetInstanceId(),
-					},
-					Reason: metapb.OfflineReason_Offline_Broken,
-				})
-				if err2 != nil {
-					continue
-				}
-				if oj != nil {
-					s.mCache.addDiskOffline(disk.Id)
-				}
+			oj, err2 := s.offline(context.Background(), &metapb.OfflinePrepareParams{
+				Device: &metapb.DeviceScope{
+					Name:       metapb.DeviceName_Device_Disk,
+					DeviceId:   disk.GetId(),
+					InstanceId: disk.GetInstanceId(),
+				},
+				Reason: metapb.OfflineReason_Offline_Broken,
+			})
+			if err2 != nil {
+				continue
+			}
+			if oj != nil {
+				s.mCache.addDiskOffline(disk.Id)
 			}
 		}
-	}()
+	}
 
 	return &keeperpb.ZBufHeartbeatResponse{
 		Header: s.header(),
@@ -222,6 +223,9 @@ func (s *Server) GetGroup(ctx context.Context, request *keeperpb.GetGroupRequest
 }
 
 func (s *Server) ExtentHeartbeat(ctx context.Context, request *keeperpb.ExtentHeartbeatRequest) (*keeperpb.ExtentHeartbeatResponse, error) {
+
+	s.metaLock.Lock()
+	defer s.metaLock.Unlock()
 
 	err := s.validRequest(request.GetHeader())
 	if err != nil {
@@ -320,6 +324,9 @@ func (s *Server) RemoveCollapse(ctx context.Context, request *keeperpb.RemoveCol
 }
 
 func (s *Server) Offline(ctx context.Context, request *keeperpb.OfflineRequest) (*keeperpb.OfflineResponse, error) {
+
+	s.metaLock.Lock()
+	defer s.metaLock.Unlock()
 
 	err := s.validRequest(request.GetHeader())
 	if err != nil {
