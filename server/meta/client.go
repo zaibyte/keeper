@@ -8,7 +8,6 @@ import (
 
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 
-	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -20,10 +19,6 @@ const (
 	// there was unexpected error happened.
 	// It's behavior inside the STM, won't break the rules controlled by consensus algorithm.
 	StmRejected = 2
-)
-
-var (
-	StmNotImplemented = uint64(orpc.ErrNotImplemented) // No such operation supported in state machine.
 )
 
 // Client is a interface for a meta client for Keeper Cluster.

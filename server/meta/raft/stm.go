@@ -180,7 +180,9 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 	}
 
 	if f == nil {
-		return stm.Result{Value: meta.StmNotImplemented}, nil
+		// If method not found, do nothing.
+		xlog.Warnf("stm meed method: %d not found", method)
+		return stm.Result{Value: meta.StmApplied}, nil
 	}
 
 	ret, err = f(sm)
@@ -407,6 +409,10 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 
 	exts := s.searchExtWithDevice(params.GetDevice())
 
+	if exts == nil {
+		return nil, nil // Nothing to do.
+	}
+
 	groups := s.searchGroupByDevExt(exts)
 
 	return &meta.OfflinePrepareRet{
@@ -447,6 +453,10 @@ func (s *ISTM) searchExtWithDevice(scope *metapb.DeviceScope) map[string]*stmpb.
 
 	if isDisk {
 
+		if insExts.Exts[scope.DeviceId] == nil {
+			return nil
+		}
+
 		devExts[scope.InstanceId] = &stmpb.DiskExtent{
 			Exts: map[string]*stmpb.ExtentSet{
 				scope.DeviceId: proto.Clone(insExts.Exts[scope.DeviceId]).(*stmpb.ExtentSet),
@@ -456,6 +466,10 @@ func (s *ISTM) searchExtWithDevice(scope *metapb.DeviceScope) map[string]*stmpb.
 		return devExts
 
 	} else {
+
+		if insExts == nil {
+			return nil
+		}
 
 		devExts[scope.InstanceId] = proto.Clone(insExts).(*stmpb.DiskExtent)
 
