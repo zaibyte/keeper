@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -491,6 +492,9 @@ func (s *Server) offline(ctx context.Context, params *metapb.OfflinePrepareParam
 
 	prepareRet, err := s.metaC.OfflinePrepare(ctx, params)
 	if err != nil {
+		if errors.Is(err, orpc.ErrNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	if prepareRet.Job != nil {
