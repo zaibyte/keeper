@@ -678,10 +678,17 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 	for i, gp := range gps.GetGroups() {
 		gID := ids[i]
 		gp.Id = ids[i]
-		for j := range gp.GetExts() { // j is seq_id.
 
+		seqs := make([]uint32, 0, len(gp.GetExts()))
+
+		for j := range gp.GetExts() { // j is seq_id.
+			seqs = append(seqs, j)
+		}
+
+		for _, j := range seqs {
 			extID := uid.MakeExtID(uint16(gID), uint16(j))
 			ext := gp.Exts[j]
+			ext.Id = extID
 			if ext.GetSize_() == 0 {
 				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
 				if ext.GetAvail() == 0 {
@@ -691,8 +698,10 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 			gp.Exts[extID] = ext
 
 			s.addExtToDevice(ext)
+		}
 
-			delete(gp.GetExts(), j) // Delete exts with only seq_id.
+		for _, seq := range seqs {
+			delete(gp.GetExts(), seq) // Delete exts with only seq_id.
 		}
 
 		s.STM.Groups[gID] = gp
@@ -743,6 +752,9 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 		DeviceId:   "",
 		InstanceId: exts.Exts[0].GetInstanceId(),
 	})
+	if len(zBufExts) == 0 {
+		return stm.Result{Value: meta.StmApplied}, nil
+	}
 
 	newExts := proto.Clone(&metapb.Extents{Exts: zBufExts}).(*metapb.Extents) // Clone before return out.
 	data, err := newExts.Marshal()
@@ -971,7 +983,6 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
 					ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
 					stmExt.CloneJob = nil
-					// TODO may have more than one clone job
 					var rwCnt, sealCnt = 0, 0
 					for _, e := range gpExts { // Try to set ext (clone job src) read_write.
 
