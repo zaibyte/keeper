@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
+
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 
 	"github.com/stretchr/testify/assert"
@@ -95,5 +97,24 @@ func TestISTM_ZBufPutGet(t *testing.T) {
 		assert.Equal(t, strconv.Itoa(i), zBuf.Id)
 		assert.Equal(t, uint32(metapb.ZBufState(i)), uint32(zBuf.GetState()))
 	}
+}
 
+func TestISTM_ZBufParamsPutGet(t *testing.T) {
+	s := newISTM(1, 1)
+
+	sm, _ := makeStatement(MethodZBufParamsPut, nil, &stmpb.ZBufParams{
+		Replicas:   2,
+		ExtsParams: nil,
+	}, 0)
+
+	_, err := s.putZBufParams(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := s.getZBufParams(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, uint32(2), v.(*stmpb.ZBufParams).GetReplicas())
 }
