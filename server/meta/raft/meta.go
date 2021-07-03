@@ -119,13 +119,9 @@ func (c *Meta) GetKeepers(ctx context.Context) (*keeperpb.GetMemberResponse, err
 
 	sm, _ := makeStatement(MethodKeeperGet, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	kpMem := v.(map[uint64]string)
@@ -203,13 +199,9 @@ func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*m
 
 	sm, _ := makeStatement(MethodZBufsGet, uintm{v: uint64(state)}, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	ret := v.([]*metapb.ZBuf)
@@ -221,13 +213,9 @@ func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {
 
 	sm, _ := makeStatement(MethodZBufGet, &stringm{id}, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.(*metapb.ZBuf), nil
@@ -276,13 +264,9 @@ func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err
 
 	sm, _ := makeStatement(MethodZBufParamsGet, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.(*stmpb.ZBufParams), nil
@@ -294,13 +278,9 @@ func (c *Meta) GetGroups(ctx context.Context, state metapb.GroupState) ([]*metap
 
 	sm, _ := makeStatement(MethodGroupsGet, uintm{v: uint64(state)}, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.([]*metapb.Group), nil
@@ -310,13 +290,9 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 
 	sm, _ := makeStatement(MethodGroupGet, uintm{v: uint64(id)}, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.(*metapb.Group), nil
@@ -388,13 +364,9 @@ func (c *Meta) ListUnhealthy(ctx context.Context) ([]*metapb.UnhealthyDevice, er
 
 	sm, _ := makeStatement(MethodUnhealthyList, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.([]*metapb.UnhealthyDevice), nil
@@ -404,13 +376,9 @@ func (c *Meta) ListOfflineJob(ctx context.Context) ([]*metapb.OfflineJob, error)
 
 	sm, _ := makeStatement(MethodOfflineJobList, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.([]*metapb.OfflineJob), nil
@@ -420,13 +388,9 @@ func (c *Meta) ListCollapse(ctx context.Context) ([]uint32, error) {
 
 	sm, _ := makeStatement(MethodCollapseList, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
-	}
-
-	if v == nil {
-		return nil, orpc.ErrNotFound
 	}
 
 	return v.([]uint32), nil
@@ -455,7 +419,7 @@ func (c *Meta) OfflinePrepare(ctx context.Context, params *metapb.OfflinePrepare
 		return nil, err
 	}
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -482,7 +446,7 @@ func (c *Meta) Dump(ctx context.Context) (*stmpb.Dump, error) {
 
 	sm, _ := makeStatement(MethodStmDump, nil, nil, 0)
 
-	v, err := c.nh.SyncRead(ctx, c.ClusterID, sm)
+	v, err := c.syncRead(ctx, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -507,4 +471,18 @@ func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) e
 	}
 	_, err = c.nh.SyncPropose(ctx, session, cmd)
 	return err
+}
+
+func (c *Meta) syncRead(ctx context.Context, sm *stmpb.Statement) (v interface{}, err error) {
+
+	v, err = c.syncRead(ctx, sm)
+	if err != nil {
+		return nil, err
+	}
+
+	if v == nil {
+		return nil, orpc.ErrNotFound
+	}
+
+	return v, nil
 }
