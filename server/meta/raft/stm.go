@@ -16,7 +16,6 @@ import (
 	"g.tesamc.com/IT/zaipkg/vdisk"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/xstrconv"
 	"g.tesamc.com/IT/zaipkg/zbufutil"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -265,9 +264,10 @@ func (s *ISTM) getVersion() uint64 {
 
 func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
-	id := xstrconv.ToString(sm.GetKey())
+	id := new(stringm)
+	_ = id.Unmarshal(sm.GetKey())
 
-	ret := proto.Clone(s.STM.Zbufs[id]).(*metapb.ZBuf)
+	ret := proto.Clone(s.STM.Zbufs[id.v]).(*metapb.ZBuf)
 	return ret, nil
 }
 
@@ -547,9 +547,11 @@ func (s *ISTM) getOfflineJob(device *metapb.DeviceScope) *metapb.OfflineJob {
 
 func (s *ISTM) addKeeper(sm *stmpb.Statement) (stm.Result, error) {
 	nodeID := binary.LittleEndian.Uint64(sm.GetKey())
-	addr := string(sm.GetValue())
 
-	s.STM.Keepers[nodeID] = addr
+	addr := new(stringm)
+	_ = addr.Unmarshal(sm.GetValue())
+
+	s.STM.Keepers[nodeID] = addr.v
 	return stm.Result{Value: meta.StmApplied}, nil
 }
 
@@ -820,12 +822,15 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 
 func (s *ISTM) clean(sm *stmpb.Statement) (stm.Result, error) {
 
-	expiration := int64(binary.LittleEndian.Uint64(sm.GetKey()[:8]))
-	now := int64(binary.LittleEndian.Uint64(sm.GetKey()[8:]))
+	var expiration, now uintm
+	_ = expiration.Unmarshal(sm.Key)
+	_ = now.Unmarshal(sm.Value)
 
-	s.cleanOffline(expiration, now)
+	ex, n := int64(expiration.v), int64(now.v)
 
-	s.cleanTombstone(expiration, now)
+	s.cleanOffline(ex, n)
+
+	s.cleanTombstone(ex, n)
 
 	return stm.Result{Value: meta.StmApplied}, nil
 }
