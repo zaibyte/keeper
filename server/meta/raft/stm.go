@@ -311,7 +311,10 @@ func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 
-	id := binary.LittleEndian.Uint32(sm.GetKey())
+	k := new(uintm)
+	_ = k.Unmarshal(sm.Key)
+	id := uint32(k.v)
+
 	ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
 	return ret, nil
 }
@@ -712,12 +715,16 @@ func (s *ISTM) addExtToDevice(ext *metapb.Extent) {
 
 	_, ok := s.STM.DeviceExts[insID]
 	if !ok {
-		s.STM.DeviceExts[insID] = new(stmpb.DiskExtent)
+		s.STM.DeviceExts[insID] = &stmpb.DiskExtent{
+			Exts: make(map[string]*stmpb.ExtentSet),
+		}
 	}
 
 	_, ok = s.STM.DeviceExts[insID].Exts[diskID]
 	if !ok {
-		s.STM.DeviceExts[insID].Exts[diskID] = new(stmpb.ExtentSet)
+		s.STM.DeviceExts[insID].Exts[diskID] = &stmpb.ExtentSet{
+			Set: make(map[uint32]*metapb.Extent),
+		}
 	}
 
 	s.STM.DeviceExts[insID].Exts[diskID].Set[ext.Id] = ext

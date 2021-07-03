@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 
+	"g.tesamc.com/IT/zaipkg/config/settings"
+
 	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"g.tesamc.com/IT/zproto/pkg/metapb"
@@ -53,6 +55,8 @@ func TestISTM_Keeper(t *testing.T) {
 	assert.Equal(t, "", kps[1])
 }
 
+// TODO add internal logic testing
+// TODO compare returned states
 func TestISTM_ZBufPutGet(t *testing.T) {
 
 	s := newISTM(1, 1)
@@ -117,4 +121,52 @@ func TestISTM_ZBufParamsPutGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	assert.Equal(t, uint32(2), v.(*stmpb.ZBufParams).GetReplicas())
+}
+
+func TestISTM_GroupAddGet(t *testing.T) {
+	s := newISTM(1, 1)
+
+	groups := make([]*metapb.Group, 0, 3)
+	for i := 0; i < 3; i++ {
+		groups = append(groups, &metapb.Group{
+			Version: uint32(settings.ExtV1),
+			State:   metapb.GroupState_Group_Read,
+			Exts: map[uint32]*metapb.Extent{
+				uint32(i + 1): &metapb.Extent{
+					DiskId:     strconv.Itoa(i),
+					InstanceId: strconv.Itoa(i),
+					Size_:      1,
+				},
+			},
+		})
+	}
+
+	sm, _ := makeStatement(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, 1)
+
+	_, err := s.addGroups(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sm, _ = makeStatement(MethodGroupsGet, &uintm{uint64(metapb.GroupState_Group_Read)}, nil, 0)
+
+	v, err := s.getGroups(sm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gps := v.([]*metapb.Group)
+	assert.Equal(t, 3, len(gps))
+
+	for i := 0; i < 3; i++ {
+		sm, _ = makeStatement(MethodGroupGet, &uintm{uint64(i + 1)}, nil, 0)
+		v, err := s.getGroup(sm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assert.Equal(t, uint32(i+1), v.(*metapb.Group).Id)
+	}
+
+	for i := 0; i < 3; i++ {
+		assert.Equal(t, 1, len(s.STM.DeviceExts[strconv.Itoa(i)].Exts[strconv.Itoa(i)].Set))
+	}
 }
