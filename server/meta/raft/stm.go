@@ -574,7 +574,7 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 	old, ok := s.STM.Zbufs[id]
 	if ok {
 
-		if zBuf.LastHeartbeat > old.LastHeartbeat {
+		if zBuf.LastHeartbeat >= old.LastHeartbeat {
 			if zBuf.GetState() != metapb.ZBufState_ZBuf_Tombstone {
 				// new LastHeartbeat may equal to old one, when we want to set zBuf disconnected.
 				updateZBuf(old, zBuf)
