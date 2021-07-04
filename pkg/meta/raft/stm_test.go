@@ -113,8 +113,14 @@ func TestISTM_ZBufParamsPutGet(t *testing.T) {
 	s := newISTM(1, 1)
 
 	sm, _ := makeStatement(MethodZBufParamsPut, nil, &stmpb.ZBufParams{
-		Replicas:   2,
-		ExtsParams: nil,
+		Replicas: 2,
+		ExtsParams: map[uint32]*stmpb.ExtParams{
+			1: &stmpb.ExtParams{
+				Version:  1,
+				DiskSize: 2,
+				ExtSize:  3,
+			},
+		},
 	}, 0)
 
 	v, err := s.putZBufParams(sm)
@@ -129,6 +135,12 @@ func TestISTM_ZBufParamsPutGet(t *testing.T) {
 	}
 
 	assert.Equal(t, uint32(2), ret.GetReplicas())
+
+	assert.Equal(t, &stmpb.ExtParams{
+		Version:  1,
+		DiskSize: 2,
+		ExtSize:  3,
+	}, ret.ExtsParams[1])
 }
 
 func TestISTM_GroupAddGet(t *testing.T) {
@@ -324,6 +336,13 @@ func TestISTM_Offline(t *testing.T) {
 	s := newISTM(1, 1)
 
 	s.STM.Replicas = 2
+	s.STM.ExtParams = map[uint32]*stmpb.ExtParams{
+		uint32(settings.ExtV1): &stmpb.ExtParams{
+			Version:  uint32(settings.ExtV1),
+			DiskSize: 1,
+			ExtSize:  1,
+		},
+	}
 
 	for i := 0; i < 5; i++ {
 		sm, _ := makeStatement(MethodZBufPut, nil, &metapb.ZBuf{

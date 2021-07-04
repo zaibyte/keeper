@@ -689,7 +689,7 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 			ext := gp.Exts[j]
 			ext.Id = extID
 			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].ExtSize
 				if ext.GetAvail() == 0 {
 					ext.Avail = ext.Size_
 				}
@@ -835,7 +835,7 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 				s.STM.NextJobId++
 			}
 			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].GetSize_()
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].ExtSize
 				if ext.GetAvail() == 0 {
 					ext.Avail = ext.Size_
 				}

@@ -36,10 +36,10 @@ type Server struct {
 
 	delQ DelQueue
 
-	metaC    meta.Client
-	mCache   *metaCache
-	metaLock sync.Mutex
-	extSize  map[uint16]uint64
+	metaC       meta.Client
+	mCache      *metaCache
+	metaLock    sync.Mutex
+	extDiskSize map[uint16]uint64
 }
 
 // Create creates keeper server.
@@ -76,7 +76,7 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 
 	s.mCache = newMetaCache()
 
-	s.extSize = make(map[uint16]uint64)
+	s.extDiskSize = make(map[uint16]uint64)
 
 	s.delQ = NewDelQueueFast(s.ctx, s.metaC)
 
@@ -117,7 +117,7 @@ func (s *Server) start() error {
 	}
 
 	for ev, p := range s.cfg.ZBuf.Params.ExtsParams {
-		s.extSize[uint16(ev)] = p.Size_
+		s.extDiskSize[uint16(ev)] = p.DiskSize
 	}
 
 	go func() {

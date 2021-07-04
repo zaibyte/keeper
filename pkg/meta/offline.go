@@ -20,7 +20,7 @@ import (
 // It uses stmpb directly (not behave the way meta.Client does), just for making things easier.
 // Sorry for the mess :P
 func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *OfflinePrepareRet,
-	minDiskSpace uint64, isolationLvls []string, replicas int, extSize map[uint16]uint64) (*metapb.OfflineExecParams, error) {
+	minDiskSpace uint64, isolationLvls []string, replicas int, extDiskSize map[uint16]uint64) (*metapb.OfflineExecParams, error) {
 
 	zBufs := prepareRet.ZBufs
 
@@ -121,7 +121,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 			changedExts = append(changedExts, cloneDst)
 			changedExts = append(changedExts, cloneSrc)
 
-			pDisk.Size_ += extSize[uint16(g.GetVersion())]
+			pDisk.Size_ += extDiskSize[uint16(g.GetVersion())]
 		}
 
 		diskJob = append(diskJob, &metapb.OfflineDiskExecParams{
