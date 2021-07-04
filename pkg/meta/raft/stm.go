@@ -35,7 +35,6 @@ const (
 	MethodZBufGet
 	MethodZBufPut
 	MethodZBufParamsPut
-	MethodZBufParamsGet
 
 	MethodGroupsGet
 	MethodGroupGet
@@ -109,8 +108,6 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		return s.getZBufs(sm)
 	case MethodZBufGet:
 		return s.getZBuf(sm)
-	case MethodZBufParamsGet:
-		return s.getZBufParams(sm)
 
 	case MethodGroupsGet:
 		return s.getGroups(sm)
@@ -272,20 +269,6 @@ func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
 	ret := proto.Clone(s.STM.Zbufs[id.v]).(*metapb.ZBuf)
 	return ret, nil
-}
-
-func (s *ISTM) getZBufParams(_sm *stmpb.Statement) (interface{}, error) {
-
-	if s.STM.Replicas == 0 {
-		return nil, nil
-	}
-
-	ret := &stmpb.ZBufParams{
-		Replicas:   s.STM.GetReplicas(),
-		ExtsParams: s.STM.GetExtParams(),
-	}
-
-	return proto.Clone(ret).(*stmpb.ZBufParams), nil
 }
 
 func (s *ISTM) getGroups(sm *stmpb.Statement) (interface{}, error) {
@@ -619,11 +602,15 @@ func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
 
+	ret := new(stmpb.ZBufParams) // ret is the params in stm.
+
 	if params.GetReplicas() != 0 {
 		if s.STM.GetReplicas() == 0 {
 			s.STM.Replicas = params.GetReplicas()
 		}
 	}
+
+	ret.Replicas = s.STM.Replicas
 
 	if len(params.GetExtsParams()) != 0 {
 		for ver, p := range params.GetExtsParams() {
@@ -633,7 +620,14 @@ func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
 		}
 	}
 
-	return stm.Result{Value: meta.StmApplied}, nil
+	ret.ExtsParams = make(map[uint32]*stmpb.ExtParams)
+	for k, v := range s.STM.ExtParams {
+		ret.ExtsParams[k] = proto.Clone(v).(*stmpb.ExtParams)
+	}
+
+	d, _ := ret.Marshal()
+
+	return stm.Result{Value: meta.StmApplied, Data: d}, nil
 }
 
 func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {

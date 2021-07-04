@@ -173,11 +173,7 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 		return err
 	}
 
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.Propose(session, cmd, 3*time.Second)
+	_, err = c.syncUpdate(ctx, cmd)
 
 	return err
 }
@@ -237,26 +233,18 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*st
 		return nil, err
 	}
 
-	c.syncUpdate(ctx, cmd)
-
-	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
-	if err != nil {
-		return err
-	}
-	_, err = c.nh.Propose(session, cmd, 3*time.Second)
-	return err
-}
-
-func (c *Meta) GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error) {
-
-	sm, _ := makeStatement(MethodZBufParamsGet, nil, nil, 0)
-
-	v, err := c.syncRead(ctx, sm)
+	d, err := c.syncUpdate(ctx, cmd)
 	if err != nil {
 		return nil, err
 	}
 
-	return v.(*stmpb.ZBufParams), nil
+	ret := new(stmpb.ZBufParams)
+	err = ret.Unmarshal(d)
+	if err != nil {
+		return nil, err
+	}
+
+	return ret, nil
 }
 
 // ---- Implements meta.Grouper ----//
@@ -449,10 +437,15 @@ func (c *Meta) syncUpdate(ctx context.Context, cmd []byte) (data []byte, err err
 	if err != nil {
 		return nil, err
 	}
+
 	ret, err := c.nh.SyncPropose(ctx, session, cmd)
 	if err != nil {
+		// TODO should handle v3.ErrInvalidSession error
 		return nil, err
 	}
+
+	session.ProposalCompleted()
+
 	if ret.Value == meta.StmRejected {
 		if ret.Data != nil {
 

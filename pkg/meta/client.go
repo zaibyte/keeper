@@ -96,16 +96,12 @@ type ZBufer interface {
 	// Cannot be changed in the whole lifecycle in the same box.
 	//
 	// Each version will only have one set of params.
-	// Return non-nil error when:
-	// 1. Reject propose by raft framework.
-	// 2. Params existed but not as same as old one.
+	//
+	// Return the params in stm.
 	//
 	// This method will be invoked only when:
 	// Keeper server invokes this at starting with its config,
-	// if the config is empty, the default params in extutil.DefaultExtParams will be used.
-	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error
-
-	GetZBufParams(ctx context.Context) (params *stmpb.ZBufParams, err error)
+	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*stmpb.ZBufParams, error)
 }
 
 // Grouper provides methods to access Group info in Client.

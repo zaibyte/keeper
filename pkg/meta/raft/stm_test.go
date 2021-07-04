@@ -112,25 +112,23 @@ func TestISTM_ZBufPutGet(t *testing.T) {
 func TestISTM_ZBufParamsPutGet(t *testing.T) {
 	s := newISTM(1, 1)
 
-	v, err := s.getZBufParams(nil)
-	assert.Nil(t, v)
-	assert.Nil(t, err)
-
 	sm, _ := makeStatement(MethodZBufParamsPut, nil, &stmpb.ZBufParams{
 		Replicas:   2,
 		ExtsParams: nil,
 	}, 0)
 
-	_, err = s.putZBufParams(sm)
+	v, err := s.putZBufParams(sm)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	v, err = s.getZBufParams(nil)
+	ret := new(stmpb.ZBufParams)
+	err = ret.Unmarshal(v.Data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assert.Equal(t, uint32(2), v.(*stmpb.ZBufParams).GetReplicas())
+
+	assert.Equal(t, uint32(2), ret.GetReplicas())
 }
 
 func TestISTM_GroupAddGet(t *testing.T) {
