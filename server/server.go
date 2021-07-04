@@ -74,6 +74,10 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 	}
 	s.metaC = c
 
+	s.mCache = newMetaCache()
+
+	s.extSize = make(map[uint16]uint64)
+
 	return s, nil
 }
 
@@ -108,6 +112,10 @@ func (s *Server) start() error {
 		}
 		s.cfg.ZBuf.Params = p
 		break
+	}
+
+	for ev, p := range s.cfg.ZBuf.Params.ExtsParams {
+		s.extSize[uint16(ev)] = p.Size_
 	}
 
 	s.serve()
