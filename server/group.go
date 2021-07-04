@@ -43,6 +43,9 @@ func (s *Server) startMakingGroups() {
 
 func (s *Server) makeNewGroup() {
 
+	s.metaLock.Lock()
+	defer s.metaLock.Unlock()
+
 	prepare, err := s.metaC.PrepareAddGroups(context.Background())
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("failed to prepare adding groups: %s", err.Error()))
