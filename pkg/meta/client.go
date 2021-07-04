@@ -104,6 +104,18 @@ type ZBufer interface {
 	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*stmpb.ZBufParams, error)
 }
 
+// ExtWritableInfo is the writable group infos of a certain extent version.
+type ExtWritableInfo struct {
+	Cnt   uint64 // Writable groups count.
+	Avail uint64 // Total avail size of writable groups.
+}
+
+type PrepareAddGroupsRet struct {
+	ZBufs         []*metapb.ZBuf
+	WritableInfos map[uint32]ExtWritableInfo
+	Version       uint64
+}
+
 // Grouper provides methods to access Group info in Client.
 type Grouper interface {
 	// GetGroups gets []*metapb.Group in this box.
@@ -113,6 +125,9 @@ type Grouper interface {
 	// GetGroup gets *metapb.Group by its group_id.
 	// Any return could be ignored if error is not nil.
 	GetGroup(ctx context.Context, id uint32) (*metapb.Group, error)
+
+	// PrepareAddGroups prepare necessary elements for indicating/making new groups.
+	PrepareAddGroups(ctx context.Context) (PrepareAddGroupsRet, error)
 	// AddGroups adds new groups.
 	// group_id will be assigned inside stm, any group_id in params will be ignored.
 	// ext_id must be assigned its seq_id in caller side.

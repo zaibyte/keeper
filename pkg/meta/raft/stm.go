@@ -38,6 +38,7 @@ const (
 
 	MethodGroupsGet
 	MethodGroupGet
+	MethodGroupsAddPrepare
 	MethodGroupsAdd
 	MethodExtentsUpdate
 
@@ -113,6 +114,8 @@ func (s *ISTM) Lookup(i interface{}) (interface{}, error) {
 		return s.getGroups(sm)
 	case MethodGroupGet:
 		return s.getGroup(sm)
+	case MethodGroupsAddPrepare:
+		return s.prepareAddGroups(sm)
 
 	case MethodUnhealthyList:
 		return s.listUnhealthy(sm)
@@ -303,6 +306,38 @@ func (s *ISTM) getGroup(sm *stmpb.Statement) (interface{}, error) {
 	id := uint32(k.v)
 
 	ret := proto.Clone(s.STM.Groups[id]).(*metapb.Group)
+	return ret, nil
+}
+
+func (s *ISTM) prepareAddGroups(_sm *stmpb.Statement) (interface{}, error) {
+
+	ret := meta.PrepareAddGroupsRet{}
+	ret.ZBufs = s.getZBufsByState(metapb.ZBufState_ZBuf_Up)
+	ret.Version = s.getVersion()
+	ret.WritableInfos = make(map[uint32]meta.ExtWritableInfo)
+
+	for _, g := range s.STM.Groups {
+
+		if g.State != metapb.GroupState_Group_ReadWrite {
+			continue
+		}
+
+		v := g.Version
+		info, ok := ret.WritableInfos[v]
+		if !ok {
+			ret.WritableInfos[v] = meta.ExtWritableInfo{
+				Cnt:   1,
+				Avail: g.Avail,
+			}
+		} else {
+			cnt, avail := info.Cnt, info.Avail
+			ret.WritableInfos[v] = meta.ExtWritableInfo{
+				Cnt:   cnt + 1,
+				Avail: avail + g.Avail,
+			}
+		}
+	}
+
 	return ret, nil
 }
 

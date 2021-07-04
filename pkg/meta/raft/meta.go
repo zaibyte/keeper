@@ -273,6 +273,18 @@ func (c *Meta) GetGroup(ctx context.Context, id uint32) (*metapb.Group, error) {
 	return v.(*metapb.Group), nil
 }
 
+func (c *Meta) PrepareAddGroups(ctx context.Context) (meta.PrepareAddGroupsRet, error) {
+
+	sm, _ := makeStatement(MethodGroupsAddPrepare, nil, nil, 0)
+
+	v, err := c.syncRead(ctx, sm)
+	if err != nil {
+		return meta.PrepareAddGroupsRet{}, err
+	}
+
+	return v.(meta.PrepareAddGroupsRet), nil
+}
+
 func (c *Meta) AddGroups(ctx context.Context, groups []*metapb.Group, version uint64) error {
 
 	cmd, err := makeCmd(MethodGroupsAdd, nil, &metapb.Groups{Groups: groups}, version)
