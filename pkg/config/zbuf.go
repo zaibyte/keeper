@@ -5,6 +5,10 @@ import (
 	"strconv"
 	"strings"
 
+	"g.tesamc.com/IT/zaipkg/extutil"
+
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
+
 	"g.tesamc.com/IT/zaipkg/typeutil"
 
 	"g.tesamc.com/IT/zaipkg/config"
@@ -27,6 +31,8 @@ type ZBufConfig struct {
 	MinDiskSpace typeutil.ByteSize `toml:"min_disk_space"`
 
 	ExtV1SegmentSize typeutil.ByteSize `toml:"ext_v_1_segment_size"`
+
+	Params *stmpb.ZBufParams
 }
 
 const (
@@ -34,7 +40,6 @@ const (
 	defaultMinDiskSpace = (256 + 1) * 1024 * 1024 * 1024 // 256GiB + 1GiB
 )
 
-// TODO add more checking
 func (c *ZBufConfig) adjust() {
 	c.Replicas.adjust()
 
@@ -61,6 +66,12 @@ func (c *ZBufConfig) adjust() {
 	}
 
 	config.Adjust(&c.MinDiskSpace, defaultMinDiskSpace)
+	config.Adjust(&c.ExtV1SegmentSize, settings.DefaultExtV1SegSize)
+
+	c.Params = &stmpb.ZBufParams{
+		Replicas:   uint32(c.Replicas.Replicas),
+		ExtsParams: extutil.MakeExtParamsV1(c.ExtV1SegmentSize),
+	}
 }
 
 // ReplicationConfig is the replication configuration.
