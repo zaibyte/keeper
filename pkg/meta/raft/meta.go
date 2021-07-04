@@ -230,12 +230,14 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 	return resp, nil
 }
 
-func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) error {
+func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*stmpb.ZBufParams, error) {
 
 	cmd, err := makeCmd(MethodZBufParamsPut, nil, params, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
+
+	c.syncUpdate(ctx, cmd)
 
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
@@ -419,9 +421,14 @@ func (c *Meta) Clean(ctx context.Context, expiration time.Duration, now int64) e
 	return err
 }
 
+const defaultTimeout = 3 * time.Second
+
 func (c *Meta) syncRead(ctx context.Context, sm *stmpb.Statement) (v interface{}, err error) {
 
-	v, err = c.syncRead(ctx, sm)
+	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	defer cancel()
+
+	v, err = c.nh.SyncRead(ctx, c.ClusterID, sm)
 	if err != nil {
 		return nil, err
 	}
@@ -434,6 +441,10 @@ func (c *Meta) syncRead(ctx context.Context, sm *stmpb.Statement) (v interface{}
 }
 
 func (c *Meta) syncUpdate(ctx context.Context, cmd []byte) (data []byte, err error) {
+
+	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	defer cancel()
+
 	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
 	if err != nil {
 		return nil, err
