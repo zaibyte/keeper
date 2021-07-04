@@ -13,7 +13,9 @@ import (
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
-type BufferConfig struct {
+// ZBufConfig is configs of zBuf.
+// Some options will be put into meta and never changed in the whole lifetime of box.
+type ZBufConfig struct {
 	Replicas ReplicationConfig `toml:"replicas"`
 	// If writable group < MinWritable , make new groups.
 	// key is group_attr_str, value is min writable.
@@ -33,7 +35,7 @@ const (
 )
 
 // TODO add more checking
-func (c *BufferConfig) adjust() {
+func (c *ZBufConfig) adjust() {
 	c.Replicas.adjust()
 
 	if c.MinWritable == nil {

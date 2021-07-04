@@ -16,7 +16,7 @@ type Config struct {
 	App  app.Config   `toml:"app"`
 	Raft xraft.Config `toml:"raft"`
 
-	ZBuf BufferConfig `toml:"zbuf"`
+	ZBuf ZBufConfig `toml:"zbuf"`
 
 	HeartbeatStreamBindInterval typeutil.Duration `toml:"heartbeat_stream_bind_interval"`
 }
