@@ -44,8 +44,9 @@ func (c *ZBufConfig) adjust() {
 	c.Replicas.adjust()
 
 	if c.MinWritable == nil {
-		c.MinWritable = make(map[string]uint32, 1)
+		c.MinWritable = make(map[string]uint32)
 		c.MinWritable[GroupAttrToStr(DefaultGroupAttr)] = defaultMinWritable
+		c.MinWritable[GroupAttrToStr(v1nvmeAttr)] = defaultMinWritable
 	}
 
 	if c.PutPolicies == nil {
@@ -147,8 +148,12 @@ type PutPolicy struct {
 	PreferDiskCode uint32
 }
 
-// DefaultGroupAttr is the default put policy when there is no user-defined put policy could satisfy.
-var DefaultGroupAttr = MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_SATA))
+var (
+	// DefaultGroupAttr is the default put policy when there is no user-defined put policy could satisfy.
+	DefaultGroupAttr = MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_SATA))
+
+	v1nvmeAttr = MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_NVMe))
+)
 
 type PutPolicies []PutPolicy
 
