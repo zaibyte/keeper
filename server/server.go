@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/pkg/meta"
@@ -95,6 +97,17 @@ func (s *Server) start() error {
 	err := s.metaC.Start()
 	if err != nil {
 		return err
+	}
+
+	for {
+		p, err2 := s.metaC.PutZBufParams(context.Background(), s.cfg.ZBuf.Params)
+		if err2 != nil {
+			xlog.Warn(fmt.Sprintf("failed to put zbuf params at starting: %s", err2.Error()))
+			time.Sleep(5 * time.Second)
+			continue
+		}
+		s.cfg.ZBuf.Params = p
+		break
 	}
 
 	s.serve()
