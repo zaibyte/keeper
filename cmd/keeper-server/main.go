@@ -78,6 +78,7 @@ func main() {
 	hlc.InitGlobalHLC(mh)
 
 	if err = svr.Run(); err != nil {
+		svr.Close()
 		xlog.Fatal(xerrors.WithMessage(err, "run server failed").Error())
 	}
 
