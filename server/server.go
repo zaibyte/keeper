@@ -29,6 +29,7 @@ type Server struct {
 	cfg *config.Config
 
 	ctx context.Context
+	wg  *sync.WaitGroup
 
 	mux     cmux.CMux
 	grpcSvr *grpc.Server
@@ -78,7 +79,9 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 
 	s.extDiskSize = make(map[uint16]uint64)
 
-	s.delQ = NewDelQueueFast(s.ctx, s.metaC)
+	s.wg = new(sync.WaitGroup)
+
+	s.delQ = NewDelQueueFast(s.ctx, s.wg, s.metaC)
 
 	return s, nil
 }
@@ -120,8 +123,14 @@ func (s *Server) start() error {
 		s.extDiskSize[uint16(ev)] = p.DiskSize
 	}
 
+	s.wg.Add(2)
+
 	go func() {
 		s.delQ.Do()
+	}()
+
+	go func() {
+		s.startMakingGroups()
 	}()
 
 	s.serve()
@@ -166,6 +175,8 @@ func (s *Server) Close() {
 	s.httpSvr.Close()
 	s.metaC.Stop()
 	s.mux.Close()
+
+	s.wg.Wait()
 
 	xlog.Info("server closed")
 }

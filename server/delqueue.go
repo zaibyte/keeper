@@ -26,6 +26,8 @@ type DelQueue interface {
 // DelQueueFast implements DelQueue.
 // It may lost some of oids waiting for deleting when queue is full but fast.
 type DelQueueFast struct {
+	wg *sync.WaitGroup
+
 	ctx context.Context
 
 	groupPendingCnt sync.Map // group_id:int64
@@ -44,8 +46,10 @@ type delJob struct {
 }
 
 // NewDelQueueFast creates a DelQueueFast.
-func NewDelQueueFast(ctx context.Context, mc meta.Client) DelQueue {
+func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, mc meta.Client) DelQueue {
 	return &DelQueueFast{
+		wg: wg,
+
 		ctx: ctx,
 
 		mc: mc,
@@ -82,6 +86,8 @@ func (d *DelQueueFast) Push(oids []uint64) {
 }
 
 func (d *DelQueueFast) Do() {
+
+	defer d.wg.Done()
 
 	ctx, cancel := context.WithCancel(d.ctx)
 	defer cancel()
