@@ -237,7 +237,11 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) erro
 		return err
 	}
 
-	_, err = c.syncUpdate(ctx, cmd)
+	session, err := c.nh.SyncGetSession(ctx, c.ClusterID)
+	if err != nil {
+		return err
+	}
+	_, err = c.nh.Propose(session, cmd, 3*time.Second)
 	return err
 }
 
