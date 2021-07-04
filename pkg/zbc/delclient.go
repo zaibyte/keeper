@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/keeper/server/meta"
+	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/orpc/otcp"
 	"g.tesamc.com/IT/zaipkg/uid"
@@ -18,13 +18,13 @@ import (
 // DelClient implements Client Deletion.
 // Others are Nop.
 type DelClient struct {
-	cluster meta.Client
-	orpcc   sync.Map // addr:orpc.Client
+	mc    meta.Client
+	orpcc sync.Map // addr:orpc.Client
 }
 
 func NewDelClient(c meta.Client) *DelClient {
 	return &DelClient{
-		cluster: c,
+		mc: c,
 	}
 }
 
@@ -43,7 +43,7 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 
 	groupID := uid.GetGroupIDFromOID(oid)
 
-	group, err := c.cluster.GetGroup(context.Background(), groupID)
+	group, err := c.mc.GetGroup(context.Background(), groupID)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 	}
 
 	for _, ext := range exts {
-		zb, err2 := c.cluster.GetZBuf(context.Background(), ext.InstanceId)
+		zb, err2 := c.mc.GetZBuf(context.Background(), ext.InstanceId)
 		if err2 != nil {
 			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
 			continue
@@ -98,7 +98,7 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Duration) error {
 	groupID := uid.GetGroupIDFromOID(oids[0])
 
-	group, err := c.cluster.GetGroup(context.Background(), groupID)
+	group, err := c.mc.GetGroup(context.Background(), groupID)
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Durati
 	}
 
 	for _, ext := range exts {
-		zb, err2 := c.cluster.GetZBuf(context.Background(), ext.InstanceId)
+		zb, err2 := c.mc.GetZBuf(context.Background(), ext.InstanceId)
 		if err2 != nil {
 			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
 			continue

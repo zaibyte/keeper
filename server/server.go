@@ -78,6 +78,8 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 
 	s.extSize = make(map[uint16]uint64)
 
+	s.delQ = NewDelQueueFast(s.ctx, s.metaC)
+
 	return s, nil
 }
 
@@ -117,6 +119,10 @@ func (s *Server) start() error {
 	for ev, p := range s.cfg.ZBuf.Params.ExtsParams {
 		s.extSize[uint16(ev)] = p.Size_
 	}
+
+	go func() {
+		s.delQ.Do()
+	}()
 
 	s.serve()
 

@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/keeper/pkg/zbc"
-	"g.tesamc.com/IT/keeper/server/meta"
 	"g.tesamc.com/IT/zaipkg/randring"
 	"g.tesamc.com/IT/zaipkg/uid"
 	"g.tesamc.com/IT/zaipkg/xlog"
@@ -26,7 +26,6 @@ type DelQueue interface {
 // DelQueueFast implements DelQueue.
 // It may lost some of oids waiting for deleting when queue is full but fast.
 type DelQueueFast struct {
-	wg  *sync.WaitGroup
 	ctx context.Context
 
 	groupPendingCnt sync.Map // group_id:int64
@@ -34,7 +33,7 @@ type DelQueueFast struct {
 
 	jobs chan delJob // Notify Do to delete oids in group pending. Value is group_id.
 
-	cluster meta.Client
+	mc meta.Client
 
 	zc zbc.Client
 }
@@ -45,16 +44,15 @@ type delJob struct {
 }
 
 // NewDelQueueFast creates a DelQueueFast.
-func NewDelQueueFast(ctx context.Context, wg *sync.WaitGroup, cluster meta.Client) DelQueue {
+func NewDelQueueFast(ctx context.Context, mc meta.Client) DelQueue {
 	return &DelQueueFast{
-		wg:  wg,
 		ctx: ctx,
 
-		cluster: cluster,
+		mc: mc,
 
 		jobs: make(chan delJob, 256),
 
-		zc: zbc.NewDelClient(cluster),
+		zc: zbc.NewDelClient(mc),
 	}
 }
 
@@ -84,8 +82,6 @@ func (d *DelQueueFast) Push(oids []uint64) {
 }
 
 func (d *DelQueueFast) Do() {
-	d.wg.Add(1)
-	defer d.wg.Done()
 
 	ctx, cancel := context.WithCancel(d.ctx)
 	defer cancel()
