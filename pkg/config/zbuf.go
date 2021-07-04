@@ -36,9 +36,10 @@ type ZBufConfig struct {
 }
 
 const (
-	defaultMinWritable  = 24
-	defaultMinDiskSpace = (256 + 1) * 1024 * 1024 * 1024 // 256GiB + 1GiB
+	defaultMinWritable = 24
 )
+
+var defaultMinDiskSpace = extutil.GetExtV1Preallocate(0) // 256GiB + 1GiB
 
 func (c *ZBufConfig) adjust() {
 	c.Replicas.adjust()

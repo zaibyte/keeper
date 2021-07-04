@@ -104,16 +104,16 @@ type ZBufer interface {
 	PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*stmpb.ZBufParams, error)
 }
 
-// ExtWritableInfo is the writable group infos of a certain extent version.
-type ExtWritableInfo struct {
+// GroupAttrWritableStat is the writable group infos of a certain group_attr.
+type GroupAttrWritableStat struct {
 	Cnt   uint64 // Writable groups count.
 	Avail uint64 // Total avail size of writable groups.
 }
 
 type PrepareAddGroupsRet struct {
-	ZBufs         []*metapb.ZBuf
-	WritableInfos map[uint32]ExtWritableInfo
-	Version       uint64
+	ZBufs   []*metapb.ZBuf
+	Stats   map[uint64]GroupAttrWritableStat
+	Version uint64
 }
 
 // Grouper provides methods to access Group info in Client.

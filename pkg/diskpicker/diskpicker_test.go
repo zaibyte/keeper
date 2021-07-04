@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
 
 	"g.tesamc.com/IT/zaipkg/xtest"
@@ -16,6 +18,13 @@ import (
 
 	"gonum.org/v1/gonum/stat"
 )
+
+func TestNewNil(t *testing.T) {
+
+	dp := New(nil, 1, []string{})
+	d := dp.PickOne(0, 0, nil)
+	assert.Nil(t, d)
+}
 
 // As the normal result shows:
 // PickOneFast is balanced enough.

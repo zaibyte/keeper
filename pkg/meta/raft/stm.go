@@ -7,6 +7,8 @@ import (
 	"io/ioutil"
 	"math"
 
+	"g.tesamc.com/IT/keeper/pkg/config"
+
 	"g.tesamc.com/IT/keeper/pkg/meta"
 	"g.tesamc.com/IT/zaipkg/bitmap"
 	"g.tesamc.com/IT/zaipkg/extutil"
@@ -314,7 +316,7 @@ func (s *ISTM) prepareAddGroups(_sm *stmpb.Statement) (interface{}, error) {
 	ret := meta.PrepareAddGroupsRet{}
 	ret.ZBufs = s.getZBufsByState(metapb.ZBufState_ZBuf_Up)
 	ret.Version = s.getVersion()
-	ret.WritableInfos = make(map[uint32]meta.ExtWritableInfo)
+	ret.Stats = make(map[uint64]meta.GroupAttrWritableStat)
 
 	for _, g := range s.STM.Groups {
 
@@ -323,15 +325,19 @@ func (s *ISTM) prepareAddGroups(_sm *stmpb.Statement) (interface{}, error) {
 		}
 
 		v := g.Version
-		info, ok := ret.WritableInfos[v]
+		dt := g.PreferDisk
+
+		attr := config.MakeGroupAttr(v, uint32(dt))
+
+		info, ok := ret.Stats[attr]
 		if !ok {
-			ret.WritableInfos[v] = meta.ExtWritableInfo{
+			ret.Stats[attr] = meta.GroupAttrWritableStat{
 				Cnt:   1,
 				Avail: g.Avail,
 			}
 		} else {
 			cnt, avail := info.Cnt, info.Avail
-			ret.WritableInfos[v] = meta.ExtWritableInfo{
+			ret.Stats[attr] = meta.GroupAttrWritableStat{
 				Cnt:   cnt + 1,
 				Avail: avail + g.Avail,
 			}
