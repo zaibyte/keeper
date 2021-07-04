@@ -276,6 +276,10 @@ func (s *ISTM) getZBuf(sm *stmpb.Statement) (interface{}, error) {
 
 func (s *ISTM) getZBufParams(_sm *stmpb.Statement) (interface{}, error) {
 
+	if s.STM.Replicas == 0 {
+		return nil, nil
+	}
+
 	ret := &stmpb.ZBufParams{
 		Replicas:   s.STM.GetReplicas(),
 		ExtsParams: s.STM.GetExtParams(),
