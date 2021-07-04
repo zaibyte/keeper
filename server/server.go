@@ -8,10 +8,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"g.tesamc.com/IT/keeper/pkg/meta/raft"
-
 	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/keeper/pkg/meta"
+	"g.tesamc.com/IT/keeper/pkg/meta/raft"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
 
@@ -41,7 +40,8 @@ type Server struct {
 	extSize  map[uint16]uint64
 }
 
-func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder) (s *Server, err error) {
+// Create creates keeper server.
+func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 
 	err = cfg.Adjust()
 	if err != nil {
@@ -60,13 +60,6 @@ func Create(ctx context.Context, cfg *config.Config, builders ...HandlerBuilder)
 	s.httpSvr.AddHandler(http.MethodGet, "/v1/metrics", func(w http.ResponseWriter, req *http.Request, params httprouter.Params) {
 		metrics.WritePrometheus(w, false)
 	})
-
-	if len(builders) != 0 {
-		err = registerHandler(ctx, s, builders...)
-		if err != nil {
-			return nil, err
-		}
-	}
 
 	grpclog.SetLoggerV2(xlog.GetGRPCLoggerV2()) // Using my own log.
 
