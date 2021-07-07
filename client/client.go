@@ -9,8 +9,6 @@ import (
 	"time"
 	"unsafe"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
-
 	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/randring"
@@ -19,6 +17,7 @@ import (
 	"g.tesamc.com/IT/zaipkg/xmath/xrand"
 	"g.tesamc.com/IT/zproto/pkg/keeperpb"
 	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
 
 	"github.com/templexxx/tsc"
 	"google.golang.org/grpc"
@@ -47,16 +46,12 @@ var LeaderHealthCheckInterval = time.Second
 // because Client has no idea we really need it or not, there will be stupid
 // that wasting I/O to get a date which is removed.
 type Client interface {
-
 	// Close closes the Client.
+	// Releases the resources.
 	Close()
 
-	// GetClusterID gets the cluster ID.
-	// Return cluster_id in client directly.
-	GetClusterID() uint64
-	// GetLeaderAddr returns current leader's address. It returns "" before
-	// syncing leader from Keeper.
-	GetLeaderAddr() string
+	// GetBoxID gets the keeper cluster's box_id.
+	GetBoxID() uint64
 
 	// GetZbuf gets zbuf info by its ID.
 	// Using forceUpdate when instance not found, but invoker really need it because it appears in extent location.

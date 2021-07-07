@@ -35,7 +35,7 @@ type baseClient struct {
 	// address -> gRPC connection
 	conns sync.Map // Store as map[string]*grpc.ClientConn
 
-	checkLeaderCh chan struct{}
+	checkLeaderCh chan struct{} // TODO should be checkMember
 
 	wg     sync.WaitGroup
 	ctx    context.Context
