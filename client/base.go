@@ -83,7 +83,6 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []
 	c := &baseClient{
 		boxID:           boxID,
 		instanceID:      instanceID,
-		urls:            urls,
 		checkMemberChan: make(chan struct{}, 1),
 		ctx:             ctx1,
 		cancel:          cancel,
@@ -91,20 +90,21 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []
 		maxRetryTimes:   maxInitClusterRetries,
 	}
 
-	WithGRPCCallOption(grpc.UseCompressor(lz4.Name))(c)
+	sort.Strings(urls)
+
+	c.members.Store(urls) // Init with urls in config.
+
+	WithGRPCCallOption(grpc.UseCompressor(lz4.Name))(c) // Using LZ4 as compressor.
 
 	for _, opt := range opts {
 		opt(c)
 	}
 
-	if err := c.initRetry(c.initClusterID); err != nil {
+	if err := c.initRetry(c.init); err != nil {
 		c.cancel()
 		return nil, err
 	}
-	if err := c.initRetry(c.updateMember); err != nil {
-		c.cancel()
-		return nil, err
-	}
+
 	xlog.Infof("[keeper] init cluster id: %d in box: %d", c.clusterID, c.boxID)
 
 	c.wg.Add(1)
@@ -162,10 +162,13 @@ func (c *baseClient) GetURLs() []string {
 	return c.urls
 }
 
-func (c *baseClient) initClusterID() error {
+func (c *baseClient) init() error {
 	ctx, cancel := context.WithCancel(c.ctx)
 	defer cancel()
-	for _, u := range c.urls {
+
+	urls := c.members.Load().([]string)
+
+	for _, u := range urls {
 		timeoutCtx, timeoutCancel := context.WithTimeout(ctx, c.timeout)
 		members, err := c.getMembers(timeoutCtx, u)
 		timeoutCancel()
@@ -174,44 +177,10 @@ func (c *baseClient) initClusterID() error {
 			continue
 		}
 		c.clusterID = members.GetHeader().GetClusterId()
+		c.updateMembers(members.GetMembers())
 		return nil
 	}
 	return errFailInitClusterID
-}
-
-func (c *baseClient) updateMember() error {
-	for _, u := range c.urls {
-		ctx, cancel := context.WithTimeout(c.ctx, updateMemberTimeout)
-		members, err := c.getMembers(ctx, u)
-		cancel()
-
-		if err == nil {
-			if !members.LeaderAvail {
-				err = errors.New("leader address don't exist")
-			}
-		}
-
-		// Failed to get keeper leader
-		if err != nil {
-			xlog.Infof("[keeper] cannot update member from this address: %s: %s",
-				u, err.Error())
-			select {
-			case <-c.ctx.Done():
-				return err
-			default:
-				continue
-			}
-		}
-
-		c.updateURLs(members.GetMembers())
-		c.updateFollowers(members.GetMembers(), members.GetLeader())
-
-		if err := c.switchLeader(members.GetMembers()[members.GetLeader()]); err != nil {
-			return err
-		}
-
-	}
-	return errors.New("leader address don't exist")
 }
 
 func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetMemberResponse, error) {
@@ -237,7 +206,10 @@ func (c *baseClient) updateFollowers(members map[uint64]string, leader uint64) {
 	c.members.Store(addrs)
 }
 
-func (c *baseClient) updateURLs(members map[uint64]string) {
+func (c *baseClient) updateMembers(members map[uint64]string) {
+
+	old := c.members.Load().([]string)
+
 	urls := make([]string, 0, len(members))
 	for _, url := range members {
 		urls = append(urls, url)
@@ -245,12 +217,12 @@ func (c *baseClient) updateURLs(members map[uint64]string) {
 
 	sort.Strings(urls)
 	// the url list is same.
-	if reflect.DeepEqual(c.urls, urls) {
+	if reflect.DeepEqual(old, urls) {
 		return
 	}
 
-	xlog.Infof("[keeper] update member urls, old: %s, new: %s", strings.Join(c.urls, ", "), strings.Join(urls, ", "))
-	c.urls = urls
+	xlog.Infof("[keeper] update member urls, old: %s, new: %s", strings.Join(old, ", "), strings.Join(urls, ", "))
+	c.members.Store(urls)
 }
 
 func (c *baseClient) switchLeader(addr string) error {
