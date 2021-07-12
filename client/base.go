@@ -24,27 +24,21 @@ import (
 type baseClient struct {
 	boxID      uint64
 	clusterID  uint64
-	instanceID string
+	instanceID string // It's client's instance_id.
 
-	urls []string
-
-	// Keeper leader URL
-	leader    atomic.Value // Store as string
-	followers atomic.Value // Store as []string
-
+	members         atomic.Value // Store as []string, members' URLs.
+	checkMemberChan chan struct{}
 	// address -> gRPC connection
 	conns sync.Map // Store as map[string]*grpc.ClientConn
-
-	checkLeaderCh chan struct{} // TODO should be checkMember
-
-	wg     sync.WaitGroup
-	ctx    context.Context
-	cancel context.CancelFunc
 
 	gRPCDialOptions []grpc.DialOption
 	gRPCCallOptions []grpc.CallOption
 	timeout         time.Duration
 	maxRetryTimes   int
+
+	wg     sync.WaitGroup
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 var (
@@ -87,14 +81,14 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []
 
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
-		boxID:         boxID,
-		instanceID:    instanceID,
-		urls:          urls,
-		checkLeaderCh: make(chan struct{}, 1),
-		ctx:           ctx1,
-		cancel:        cancel,
-		timeout:       defaultTimeout,
-		maxRetryTimes: maxInitClusterRetries,
+		boxID:           boxID,
+		instanceID:      instanceID,
+		urls:            urls,
+		checkMemberChan: make(chan struct{}, 1),
+		ctx:             ctx1,
+		cancel:          cancel,
+		timeout:         defaultTimeout,
+		maxRetryTimes:   maxInitClusterRetries,
 	}
 
 	WithGRPCCallOption(grpc.UseCompressor(lz4.Name))(c)
@@ -142,7 +136,7 @@ func (c *baseClient) memberLoop() {
 
 	for {
 		select {
-		case <-c.checkLeaderCh:
+		case <-c.checkMemberChan:
 		case <-time.After(time.Minute):
 		case <-ctx.Done():
 			return
@@ -157,7 +151,7 @@ func (c *baseClient) memberLoop() {
 // ScheduleCheckLeader is used to check leader.
 func (c *baseClient) ScheduleCheckLeader() {
 	select {
-	case c.checkLeaderCh <- struct{}{}:
+	case c.checkMemberChan <- struct{}{}:
 	default:
 	}
 }
@@ -240,7 +234,7 @@ func (c *baseClient) updateFollowers(members map[uint64]string, leader uint64) {
 			addrs = append(addrs, addr)
 		}
 	}
-	c.followers.Store(addrs)
+	c.members.Store(addrs)
 }
 
 func (c *baseClient) updateURLs(members map[uint64]string) {
@@ -300,7 +294,7 @@ func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) 
 
 // GetFollowerAddr returns the follower address.
 func (c *baseClient) GetFollowerAddr() []string {
-	followerAddrs := c.followers.Load()
+	followerAddrs := c.members.Load()
 	if followerAddrs == nil {
 		return []string{}
 	}

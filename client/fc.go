@@ -33,6 +33,6 @@ type FClient interface {
 	// Using forceUpdate when group not found, but invoker really need it because it appears in oid.
 	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error)
 
-	// DeleteObj deletes object by oid.
+	// DeleteObj deletes one object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
 }
