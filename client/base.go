@@ -142,24 +142,53 @@ func (c *baseClient) memberLoop() {
 			return
 		}
 
-		if err := c.updateMember(); err != nil {
-			xlog.Errorf("[keeper] failed updateMember: %s", err.Error())
+		if err := c.tryUpdateMembers(); err != nil {
+			xlog.Errorf("[keeper] failed tryUpdateMembers: %s", err.Error())
 		}
 	}
 }
 
-// ScheduleCheckLeader is used to check leader.
-func (c *baseClient) ScheduleCheckLeader() {
-	select {
-	case c.checkMemberChan <- struct{}{}:
-	default:
+func (c *baseClient) tryUpdateMembers() error {
+
+	urls := c.members.Load().([]string)
+
+	for _, u := range urls {
+		ctx, cancel := context.WithTimeout(c.ctx, updateMemberTimeout)
+		members, err := c.getMembers(ctx, u)
+		cancel()
+
+		if err == nil {
+			if !members.LeaderAvail {
+				err = errors.New("leader address don't exist")
+			}
+		}
+
+		// Failed to get keeper leader
+		if err != nil {
+			xlog.Infof("[keeper] cannot update member from this address: %s: %s",
+				u, err.Error())
+			select {
+			case <-c.ctx.Done():
+				return err
+			default:
+				continue
+			}
+		}
+
+		c.updateMembers(members.GetMembers())
+		return nil
 	}
+	return errors.New("leader address don't exist")
 }
 
-// GetURLs returns the URLs.
+// GetMembers returns the Keeper URLs.
 // For testing use. It should only be called when the client is closed.
-func (c *baseClient) GetURLs() []string {
-	return c.urls
+func (c *baseClient) GetMembers() []string {
+	followerAddrs := c.members.Load()
+	if followerAddrs == nil {
+		return []string{}
+	}
+	return followerAddrs.([]string)
 }
 
 func (c *baseClient) init() error {
@@ -196,16 +225,6 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 	return members, nil
 }
 
-func (c *baseClient) updateFollowers(members map[uint64]string, leader uint64) {
-	var addrs []string
-	for id, addr := range members {
-		if id != leader {
-			addrs = append(addrs, addr)
-		}
-	}
-	c.members.Store(addrs)
-}
-
 func (c *baseClient) updateMembers(members map[uint64]string) {
 
 	old := c.members.Load().([]string)
@@ -225,23 +244,6 @@ func (c *baseClient) updateMembers(members map[uint64]string) {
 	c.members.Store(urls)
 }
 
-func (c *baseClient) switchLeader(addr string) error {
-
-	oldLeader := c.GetLeaderAddr()
-	if addr == oldLeader {
-		return nil
-	}
-
-	if _, err := c.getOrCreateGRPCConn(addr); err != nil {
-		xlog.Warnf("[keeper] failed to connect leader, leader: %s: %s", addr, err.Error())
-		return err
-	}
-
-	c.leader.Store(addr)
-	xlog.Infof("[keeper] switch leader, new-leader: %s, old-leader: %s", addr, oldLeader)
-	return nil
-}
-
 func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) {
 	conn, ok := c.conns.Load(addr)
 	if ok {
@@ -255,20 +257,11 @@ func (c *baseClient) getOrCreateGRPCConn(addr string) (*grpc.ClientConn, error) 
 		return nil, err
 	}
 	if old, ok := c.conns.Load(addr); ok { // In the creating process, other thread creates a connection.
-		cc.Close()
+		_ = cc.Close()
 		xlog.Debugf("use old connection, target: %s, state; %s", cc.Target(), cc.GetState().String())
 		return old.(*grpc.ClientConn), nil
 	}
 	c.conns.Store(addr, cc)
 
 	return cc, nil
-}
-
-// GetFollowerAddr returns the follower address.
-func (c *baseClient) GetFollowerAddr() []string {
-	followerAddrs := c.members.Load()
-	if followerAddrs == nil {
-		return []string{}
-	}
-	return followerAddrs.([]string)
 }
