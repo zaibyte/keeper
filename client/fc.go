@@ -161,7 +161,6 @@ func NewWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts 
 
 	c.wg.Add(3)
 	go c.locationUpdateLoop()
-	go c.leaderCheckLoop()
 	go c.delLoop()
 
 	return c, nil
@@ -329,25 +328,6 @@ func (c *client) updatePutPolicy() {
 	atomic.StorePointer(&c.putPolicies, unsafe.Pointer(&putPolicies))
 }
 
-func (c *client) leaderCheckLoop() {
-	defer c.wg.Done()
-
-	leaderCheckLoopCtx, leaderCheckLoopCancel := context.WithCancel(c.ctx)
-	defer leaderCheckLoopCancel()
-
-	ticker := time.NewTicker(LeaderHealthCheckInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-c.ctx.Done():
-			return
-		case <-ticker.C:
-			c.checkLeaderHealth(leaderCheckLoopCtx)
-		}
-	}
-}
-
 // BatchDeleteCnt is count of oids waiting for being sent to Keeper.
 const BatchDeleteCnt = 1024
 
@@ -383,22 +363,6 @@ func (c *client) delLoop() {
 			continue
 		}
 		oids = append(oids, oid)
-	}
-}
-
-func (c *client) checkLeaderHealth(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
-		healthCli := healthpb.NewHealthClient(cc.(*grpc.ClientConn))
-		resp, err := healthCli.Check(ctx, &healthpb.HealthCheckRequest{Service: ""})
-		rpcErr, ok := status.FromError(err)
-
-		if (ok && isNetworkError(rpcErr.Code())) || resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(1))
-		} else {
-			atomic.StoreInt32(&(c.leaderNetworkFailure), int32(0))
-		}
 	}
 }
 
