@@ -39,12 +39,13 @@ type fclient struct {
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
 	delRing *randring.U64Ring
 
-	zbufs           sync.Map // instance_id: *metapb.ZBuf
-	defaultDiskAttr uint64
+	// See lastGroupCheck, similar usage for zBufs.
+	lastZBufCheck int64
+	zBufs         sync.Map // instance_id: *metapb.ZBuf
 
-	// lastWritableCheck unix nano timestamp when we request writable groups last time,
-	// if it's too close to now, we won't request keeper server if there is no writable group.
-	lastWritableCheck int64
+	// lastGroupCheck unix nano timestamp when we request groups last time,
+	// if it's too close to now, we won't request keeper server if there is no wanted group.
+	lastGroupCheck int64
 	// All objects <= 128KB will be uploaded to NVMe devices.
 	// And other objects will be uploaded to NVMe devices by these ratios.
 	nvmeRatios     sync.Map // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
@@ -62,52 +63,22 @@ type fclient struct {
 	cancel context.CancelFunc
 }
 
-const pageSize = 4 * 1024
-
-// calcFatigue calculates fatigue value by object size,
-// the logic is copied from zaipkg/xio/sched.
-// Fatigue & object_size should not just be linear relation.
-func calcFatigue(n uint64) float64 {
-	n = n / pageSize
-	return 200 + (math.Pow(float64(n), 0.6) * 0.25)
-}
-
 func (c *fclient) GetBoxID() uint64 {
-	panic("implement me")
-}
-
-func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
-	panic("implement me")
+	return c.boxID
 }
 
 const (
-	// DefaultWritableGroupsInterval is the interval of each request to Keeper to get
-	// the newest writable groups with the highest scores.
-	// In practice, we will add [0, 9) seconds on it,
-	// the really interval will be [128, 137) seconds for getting more chances to use different
-	// sets of group for each fclient.
-	DefaultWritableGroupsInterval = 128 * time.Second
-	// DefaultMaxWritableGroupsCnt is the default count of writable groups return by Keeper server.
-	// 16 * 256GB (extent size) = 4TB at most, but if the loading of extent is balanced,
-	// and all extent getting full. The avail space won't be much.
-	// Using a coefficient = 4, try to get more groups and there will be more chance that
-	// different fclient chooses different group (after picking up two randomly).
-	// Enough for DefaultWritableGroupsInterval.
-	DefaultMaxWritableGroupsCnt = 16 * 4
-
-	DefaultZbufInterval  = 128 * time.Second
-	DefaultGroupInterval = 64 * time.Second
+	DefaultUpdateZBufInterval = 128 * time.Second
+	// DefaultUpdateGroupsInterval is the interval of each request to Keeper to get the newest groups.
+	DefaultUpdateGroupsInterval = 32 * time.Second
 )
 
 type Config struct {
 	BoxID      uint64
 	InstanceID string
 
-	MaxWritableGroupsCnt uint32
-
-	WritableGroupsInterval time.Duration
-	ZbufInterval           time.Duration
-	GroupsInterval         time.Duration
+	ZBufsInterval  time.Duration
+	GroupsInterval time.Duration
 }
 
 // NewFC creates a Keeper FClient.
@@ -130,17 +101,16 @@ func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opt
 	c := &fclient{
 		cfg:        cfg,
 		baseClient: base,
-		delRing:    randring.New(18), // 2^18 * 8B = 2MB.
+		delRing:    randring.New(18), // 2^18 * 8B = 2MB. Enough for holding deletion.
 	}
 
 	c.adjustConfig()
 
 	// Init at starting.
-	c.updateGroups()
-	c.updateZBuf(ctx)
-	c.updateWritableGroups(ctx)
+	c.updateZBufs(ctx)
+	c.updateGroups(ctx)
 
-	c.wg.Add(3)
+	c.wg.Add(2)
 	go c.locationUpdateLoop()
 	go c.delLoop()
 
@@ -148,17 +118,38 @@ func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opt
 }
 
 func (c *fclient) adjustConfig() {
-	if c.cfg.MaxWritableGroupsCnt == 0 {
-		c.cfg.MaxWritableGroupsCnt = DefaultMaxWritableGroupsCnt
-	}
-	if c.cfg.WritableGroupsInterval == 0 {
-		c.cfg.WritableGroupsInterval = DefaultWritableGroupsInterval + time.Duration(xrand.Int63n(9))*time.Second
-	}
-	if c.cfg.ZbufInterval == 0 {
-		c.cfg.ZbufInterval = DefaultZbufInterval
+	if c.cfg.ZBufsInterval == 0 {
+		c.cfg.ZBufsInterval = DefaultUpdateZBufInterval
 	}
 	if c.cfg.GroupsInterval == 0 {
-		c.cfg.GroupsInterval = DefaultGroupInterval
+		c.cfg.GroupsInterval = DefaultUpdateGroupsInterval
+	}
+}
+
+func (c *fclient) updateZBufs(ctx context.Context) {
+
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	req := &keeperpb.GetZBufsRequest{
+		Header: c.requestHeader(),
+		State:  metapb.ZBufState_ZBuf_All,
+	}
+	resp, err := c.getClient().GetZBufs(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
+		return
+	}
+	defer func() {
+		atomic.StoreInt64(&c.lastZBufCheck, tsc.UnixNano())
+	}()
+
+	if resp.GetZbuf() == nil {
+		return
+	}
+
+	for _, zbuf := range resp.GetZbuf() {
+		c.zBufs.Store(zbuf.Id, zbuf)
 	}
 }
 
@@ -172,7 +163,7 @@ func (c *fclient) locationUpdateLoop() {
 	ticker1 := time.NewTicker(c.cfg.WritableGroupsInterval)
 	defer ticker1.Stop()
 
-	ticker2 := time.NewTicker(c.cfg.ZbufInterval)
+	ticker2 := time.NewTicker(c.cfg.ZBufsInterval)
 	defer ticker2.Stop()
 
 	ticker3 := time.NewTicker(c.cfg.GroupsInterval)
@@ -182,78 +173,16 @@ func (c *fclient) locationUpdateLoop() {
 		select {
 		case <-c.ctx.Done():
 			return
-		case <-ticker1.C:
-			c.updateWritableGroups(ctx1)
 		case <-ticker2.C:
-			c.updateZBuf(ctx1)
+			c.updateZBufs(ctx1)
 		case <-ticker3.C:
 			c.updateGroups()
 		}
 	}
 }
 
-func (c *fclient) updateWritableGroups(ctx context.Context) {
+func (c *fclient) updateGroups(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-
-	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
-	pp := *ppp
-
-	cnt := make(map[uint64]uint32, len(pp))
-
-	for _, p := range pp {
-		cnt[config.MakeGroupAttr(p.Version, p.PreferDiskCode)] = c.cfg.MaxWritableGroupsCnt
-	}
-
-	req := &keeperpb.GetGroupsRequest{
-		Header: c.requestHeader(),
-		State:  metapb.GroupState_Group_ReadWrite,
-	}
-	resp, err := c.getClient(false).GetGroups(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetGroup() == nil {
-		// Delete when no resp, because Keeper cannot find any writable groups.
-		c.writableGroups.Range(func(key, value interface{}) bool {
-			c.writableGroups.Delete(key)
-			return true
-		})
-		return
-	}
-
-	for a, g := range resp.Group {
-		c.writableGroups.Store(a, g)
-	}
-
-	atomic.StoreUint64(&c.defaultDiskAttr, resp.GetDefaultAttr())
-}
-
-func (c *fclient) updateZBuf(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	req := c.requestHeader()
-	resp, err := c.getClient(false).GetAllZBufs(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetZbufs() == nil {
-		return
-	}
-
-	for _, zbuf := range resp.GetZbufs() {
-		// We ignore offline zbuf here, because zbuf won't be many, it's okay to maintain
-		// the whole history.
-		c.zbufs.Store(zbuf.Id, zbuf)
-	}
-}
-
-func (c *fclient) updateGroups() {
-	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
 	req := c.requestHeader()
 	resp, err := c.getClient(false).GetAllGroups(ctx, req)
@@ -348,10 +277,10 @@ func (c *fclient) AllocateDiskID(ctx context.Context) (uint32, error) {
 	return resp.GetDiskId(), nil
 }
 
-func (c *fclient) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
+func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
 
 	if !forceUpdate {
-		v, ok := c.zbufs.Load(instanceID)
+		v, ok := c.zBufs.Load(instanceID)
 		if ok {
 			return v.(*metapb.ZBuf), nil
 		}
@@ -375,7 +304,7 @@ func (c *fclient) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bo
 		return nil, err
 	}
 
-	c.zbufs.Store(instanceID, resp.GetZbuf())
+	c.zBufs.Store(instanceID, resp.GetZbuf())
 
 	return resp.Zbuf, nil
 }
@@ -413,10 +342,7 @@ func (c *fclient) tryGetWritableGroup(ctx context.Context, attr uint64) ([]*meta
 
 	v, ok := c.writableGroups.Load(attr)
 	if !ok {
-		v, ok = c.writableGroups.Load(atomic.LoadUint64(&c.defaultDiskAttr))
-		if !ok {
-			return nil, xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("no writable group for attr: %s", config.GroupAttrToStr(attr)))
-		}
+		// TODO
 	}
 	return pick2Group(v.(*metapb.Groups)), nil
 }
@@ -471,7 +397,7 @@ func (c *fclient) DeleteObj(ctx context.Context, oid uint64) error {
 	return nil
 }
 
-// leaderClient gets the fclient of current PD leader.
+// leaderClient gets the fclient of current keeper leader.
 func (c *fclient) leaderClient() keeperpb.KEEPERClient {
 	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
 		return keeperpb.NewKEEPERClient(cc.(*grpc.ClientConn))
@@ -479,17 +405,23 @@ func (c *fclient) leaderClient() keeperpb.KEEPERClient {
 	return nil
 }
 
-// followerClient gets the fclient of current PD follower.
+// followerClient gets the fclient of current keeper follower.
 func (c *fclient) followerClient() (keeperpb.KEEPERClient, string) {
-	addrs := c.GetFollowerAddr()
+
+}
+
+// getClient gets a keeperpb.KEEPERClient.
+func (c *fclient) getClient() keeperpb.KEEPERClient {
+
+	addrs := c.GetMembers()
 	var cc *grpc.ClientConn
 	var err error
 	if len(addrs) < 1 {
-		return nil, ""
+		return nil
 	}
 
 	for i := 0; i < len(addrs); i++ {
-		addr := addrs[xrand.Int63n(int64(len(addrs)))]
+		addr := addrs[xrand.Uint32n(uint32(len(addrs)))]
 		if cc, err = c.getOrCreateGRPCConn(addr); err != nil {
 			continue
 		}
@@ -497,44 +429,27 @@ func (c *fclient) followerClient() (keeperpb.KEEPERClient, string) {
 		resp, err2 := healthpb.NewHealthClient(cc).Check(healthCtx, &healthpb.HealthCheckRequest{Service: ""})
 		if err2 == nil && resp.GetStatus() == healthpb.HealthCheckResponse_SERVING {
 			healthCancel()
-			return keeperpb.NewKEEPERClient(cc), addr
+			return keeperpb.NewKEEPERClient(cc)
 		}
 		healthCancel()
 	}
-	return nil, ""
-}
-
-// getClient gets a keeperpb.KEEPERClient.
-// if leaderFirst == true, try to pick up leader connections first,
-// it could save a bit forwarding cost(follower to leader, when follower wants to create a proposal).
-func (c *fclient) getClient(leaderFirst bool) keeperpb.KEEPERClient {
-
-	if !leaderFirst { // If leader isn't first class, pick up follower first.
-		followerClient, addr := c.followerClient()
-		if followerClient != nil {
-			xlog.Debugf("use follower fclient: %s", addr)
-			return followerClient
-		}
-
-		// No follower return leader.
-		return c.leaderClient()
-	}
-
-	// If leaderFirst but no leader available.
-	if atomic.LoadInt32(&c.leaderNetworkFailure) == 1 {
-		followerClient, addr := c.followerClient()
-		if followerClient != nil {
-			xlog.Debugf("use follower fclient: %s", addr)
-			return followerClient
-		}
-	}
-	return c.leaderClient()
+	return nil
 }
 
 func (c *fclient) requestHeader() *keeperpb.RequestHeader {
 	return &keeperpb.RequestHeader{
 		BoxId:     c.boxID,
 		ClusterId: c.clusterID,
-		SenderId:  uint64(c.instanceID),
+		SenderId:  c.instanceID,
 	}
+}
+
+const pageSize = 4 * 1024
+
+// calcFatigue calculates fatigue value by object size,
+// the logic is copied from zaipkg/xio/sched.
+// Fatigue & object_size should not just be linear relation.
+func calcFatigue(n uint64) float64 {
+	n = n / pageSize
+	return 200 + (math.Pow(float64(n), 0.6) * 0.25)
 }
