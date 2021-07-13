@@ -48,11 +48,10 @@ type fclient struct {
 	lastGroupCheck int64
 	// All objects <= 128KB will be uploaded to NVMe devices.
 	// And other objects will be uploaded to NVMe devices by these ratios.
-	nvmeRatios     sync.Map // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
-	fatigues       sync.Map // group_id:fatigues (float64)
-	writableGroups sync.Map // group_attr: *metapb.Groups
-
-	groups sync.Map // group_id: *metapb.Group
+	nvmeRatios     sync.Map     // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
+	fatigues       sync.Map     // group_id:fatigues (float64)
+	writableGroups atomic.Value // []uint32, group_id collection.
+	groups         sync.Map     // group_id: *metapb.Group
 
 	// PutPolicies maybe changed after keeper servers started.
 	// TODO put policy is raw in present, support it after it's getting well enough.
@@ -196,9 +195,35 @@ func (c *fclient) updateGroups(ctx context.Context) {
 		return
 	}
 
+	shouldRm := make([]uint32, 0, 128)
+	c.groups.Range(func(key, value interface{}) bool {
+
+		found := false
+		for _, g := range resp.Group {
+			if g.Id == key.(uint32) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			shouldRm = append(shouldRm, key.(uint32))
+		}
+
+		return true
+	})
+
+	for _, id := range shouldRm {
+		c.groups.Delete(id)
+	}
+
+	newWritableGroups := make([]uint32, 0, 128)
 	for _, group := range resp.GetGroup() {
 		c.groups.Store(group.GetId(), group)
+		if group.State == metapb.GroupState_Group_ReadWrite {
+			newWritableGroups = append(newWritableGroups, group.Id)
+		}
 	}
+	c.writableGroups.Store(newWritableGroups)
 }
 
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
@@ -208,23 +233,20 @@ func (c *fclient) locationUpdateLoop() {
 	ctx1, cancel := context.WithCancel(c.ctx)
 	defer cancel()
 
-	ticker1 := time.NewTicker(c.cfg.WritableGroupsInterval)
+	ticker1 := time.NewTicker(c.cfg.ZBufsInterval)
 	defer ticker1.Stop()
 
-	ticker2 := time.NewTicker(c.cfg.ZBufsInterval)
+	ticker2 := time.NewTicker(c.cfg.GroupsInterval)
 	defer ticker2.Stop()
-
-	ticker3 := time.NewTicker(c.cfg.GroupsInterval)
-	defer ticker3.Stop()
 
 	for {
 		select {
 		case <-c.ctx.Done():
 			return
-		case <-ticker2.C:
+		case <-ticker1.C:
 			c.updateZBufs(ctx1)
-		case <-ticker3.C:
-			c.updateGroups()
+		case <-ticker2.C:
+			c.updateGroups(ctx1)
 		}
 	}
 }
