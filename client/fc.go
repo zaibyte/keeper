@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,9 +45,10 @@ type fclient struct {
 	// lastWritableCheck unix nano timestamp when we request writable groups last time,
 	// if it's too close to now, we won't request keeper server if there is no writable group.
 	lastWritableCheck int64
-	// All objects <= 128KB will be uploaded into NVMe devices.
-	//
+	// All objects <= 128KB will be uploaded to NVMe devices.
+	// And other objects will be uploaded to NVMe devices by these ratios.
 	nvmeRatios     sync.Map // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
+	fatigues       sync.Map // group_id:fatigues (float64)
 	writableGroups sync.Map // group_attr: *metapb.Groups
 
 	groups sync.Map // group_id: *metapb.Group
@@ -58,6 +60,16 @@ type fclient struct {
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
+}
+
+const pageSize = 4 * 1024
+
+// calcFatigue calculates fatigue value by object size,
+// the logic is copied from zaipkg/xio/sched.
+// Fatigue & object_size should not just be linear relation.
+func calcFatigue(n uint64) float64 {
+	n = n / pageSize
+	return 200 + (math.Pow(float64(n), 0.6) * 0.25)
 }
 
 func (c *fclient) GetBoxID() uint64 {
@@ -124,7 +136,6 @@ func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opt
 	c.adjustConfig()
 
 	// Init at starting.
-	c.updatePutPolicy()
 	c.updateGroups()
 	c.updateZBuf(ctx)
 	c.updateWritableGroups(ctx)
