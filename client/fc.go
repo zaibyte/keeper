@@ -269,7 +269,7 @@ func (c *fclient) delLoop() {
 				Header: c.requestHeader(),
 				Oids:   oids,
 			}
-			_, err := c.getClient(false).DeleteObjs(ctx, req)
+			_, err := c.getClient().DeleteObjs(ctx, req)
 			cancel2()
 
 			oids = oids[:0]
@@ -298,33 +298,6 @@ func (c *fclient) Close() {
 		}
 		return true
 	})
-}
-
-// GetClusterID returns the ClusterID.
-func (c *baseClient) GetClusterID() uint64 {
-	return c.clusterID
-}
-
-// GetLeaderAddr returns the leader address.
-func (c *baseClient) GetLeaderAddr() string {
-	leaderAddr := c.leader.Load()
-	if leaderAddr == nil {
-		return ""
-	}
-	return leaderAddr.(string)
-}
-
-func (c *fclient) AllocateDiskID(ctx context.Context) (uint32, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	req := c.requestHeader()
-	resp, err := c.getClient(false).AllocateDiskID(ctx, req)
-	cancel()
-
-	if err != nil {
-		return 0, err
-	}
-
-	return resp.GetDiskId(), nil
 }
 
 func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
@@ -445,19 +418,6 @@ func (c *fclient) DeleteObj(ctx context.Context, oid uint64) error {
 
 	c.delRing.Push(oid)
 	return nil
-}
-
-// leaderClient gets the fclient of current keeper leader.
-func (c *fclient) leaderClient() keeperpb.KEEPERClient {
-	if cc, ok := c.conns.Load(c.GetLeaderAddr()); ok {
-		return keeperpb.NewKEEPERClient(cc.(*grpc.ClientConn))
-	}
-	return nil
-}
-
-// followerClient gets the fclient of current keeper follower.
-func (c *fclient) followerClient() (keeperpb.KEEPERClient, string) {
-
 }
 
 // getClient gets a keeperpb.KEEPERClient.
