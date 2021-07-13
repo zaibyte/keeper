@@ -300,21 +300,23 @@ func (c *fclient) Close() {
 	})
 }
 
-func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
+func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf, error) {
 
-	if !forceUpdate {
-		v, ok := c.zBufs.Load(instanceID)
-		if ok {
-			return v.(*metapb.ZBuf), nil
-		}
+	v, ok := c.zBufs.Load(instanceID)
+	if ok {
+		return v.(*metapb.ZBuf), nil
+	}
+
+	if atomic.LoadInt64(&c.lastZBufCheck)+int64(time.Second) > tsc.UnixNano() {
+		return nil, orpc.ErrNotFound
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	req := &keeperpb.ZbufRequest{
-		Header:     c.requestHeader(),
-		InstanceId: instanceID,
+	req := &keeperpb.GetZBufRequest{
+		Header: c.requestHeader(),
+		Id:     instanceID,
 	}
-	resp, err := c.getClient(false).GetZBuf(ctx, req)
+	resp, err := c.getClient().GetZBuf(ctx, req)
 	cancel()
 
 	if err != nil {
@@ -322,14 +324,14 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bo
 	}
 
 	if resp.GetZbuf() == nil {
-		err := xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("instance_id: %d", instanceID))
+		err = xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("instance_id: %d", instanceID))
 		xlog.Warn(err.Error())
 		return nil, err
 	}
 
 	c.zBufs.Store(instanceID, resp.GetZbuf())
 
-	return resp.Zbuf, nil
+	return resp.Zbuf[0], nil
 }
 
 // GetWritableGroup gets a writable group by the object size(it will decide which disk type we will use).

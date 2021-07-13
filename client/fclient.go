@@ -28,9 +28,7 @@ type FClient interface {
 	GetBoxID() uint64
 
 	// GetZBuf gets a zBuf info by its ID.
-	// Using forceUpdate when instance not found, but invoker really need it because it appears in extent location.
-	// When forceUpdate == false, it should read from cache for speeding up.
-	GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error)
+	GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf, error)
 
 	// GetWritableGroup gets a writable group which matches the objectSize by internal picking up logic.
 	// Returns a group for invoker writing data to.
