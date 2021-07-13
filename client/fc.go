@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"g.tesamc.com/IT/zaipkg/config/settings"
+
 	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/randring"
@@ -48,10 +50,12 @@ type fclient struct {
 	lastGroupCheck int64
 	// All objects <= 128KB will be uploaded to NVMe devices.
 	// And other objects will be uploaded to NVMe devices by these ratios.
-	nvmeRatios     sync.Map     // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
-	fatigues       sync.Map     // group_id:fatigues (float64)
-	writableGroups atomic.Value // []uint32, group_id collection.
-	groups         sync.Map     // group_id: *metapb.Group
+	// TODO only ext_v1 in present, using sync.Map for supporting more versions.
+	nvmeRatio          int64        // ratio [0, 100], writable capacity ratio of NVMe devices in this box.
+	fatigues           sync.Map     // group_id:fatigues (float64)
+	nvmeWritableGroups atomic.Value // []uint32, group_id collection.
+	sataWritableGroups atomic.Value
+	groups             sync.Map // group_id: *metapb.Group
 
 	// PutPolicies maybe changed after keeper servers started.
 	// TODO put policy is raw in present, support it after it's getting well enough.
@@ -216,14 +220,25 @@ func (c *fclient) updateGroups(ctx context.Context) {
 		c.groups.Delete(id)
 	}
 
-	newWritableGroups := make([]uint32, 0, 128)
+	nvmegs := make([]uint32, 0, 128)
+	satags := make([]uint32, 0, 128)
+	totalWritableCap, nvmeWritableCap := uint64(0), uint64(0)
 	for _, group := range resp.GetGroup() {
 		c.groups.Store(group.GetId(), group)
 		if group.State == metapb.GroupState_Group_ReadWrite {
-			newWritableGroups = append(newWritableGroups, group.Id)
+			totalWritableCap += group.Avail
+			if group.PreferDisk == metapb.DiskType_Disk_NVMe {
+				nvmeWritableCap += group.Avail
+				nvmegs = append(nvmegs, group.Id)
+			} else {
+				satags = append(satags, group.Id)
+			}
 		}
 	}
-	c.writableGroups.Store(newWritableGroups)
+	c.nvmeWritableGroups.Store(nvmegs)
+	c.sataWritableGroups.Store(satags)
+
+	atomic.StoreInt64(&c.nvmeRatio, int64((float64(nvmeWritableCap)/float64(totalWritableCap))*100))
 }
 
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
@@ -334,6 +349,14 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf,
 	return resp.Zbuf[0], nil
 }
 
+const mustNVMeSize = 128 * 1024
+
+var (
+	ext1nvmeAttr = config.MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_NVMe))
+	extsataAttr  = config.MakeGroupAttr(uint32(settings.ExtV1), uint32(metapb.DiskType_Disk_SATA))
+	attrs        = [2]uint64{ext1nvmeAttr, extsataAttr}
+)
+
 // GetWritableGroup gets a writable group by the object size(it will decide which disk type we will use).
 //
 // For fclient, the load balance algorithm behind this method is:
@@ -351,37 +374,116 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf,
 //     We should utilize the ability of I/O in NVMe fully.
 //
 // If the logic described above cannot work well in our model, please modify the codes and change the comment.
-func (c *fclient) GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (candidate *metapb.Group, err error) {
+func (c *fclient) GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (*metapb.Group, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
-	pp := *ppp
-	a := pp.GetGroupAttr(objectSize)
-
-	return c.tryGetWritableGroup(ctx, a)
-}
-
-func (c *fclient) tryGetWritableGroup(ctx context.Context, attr uint64) ([]*metapb.Group, error) {
-
-	v, ok := c.writableGroups.Load(attr)
-	if !ok {
-		// TODO
+	var attr uint64
+	// TODO only support ext_v1:nvme & ext_v1:sata in present
+	if objectSize <= mustNVMeSize {
+		attr = ext1nvmeAttr
+	} else {
+		if int64(xrand.Uint32n(100)) <= atomic.LoadInt64(&c.nvmeRatio) {
+			attr = ext1nvmeAttr
+		} else {
+			attr = extsataAttr
+		}
 	}
-	return pick2Group(v.(*metapb.Groups)), nil
+
+	gps, err := c.pickTwoWritableGroups(ctx, attr, exclusive)
+	if err != nil {
+		return nil, err
+	}
+
+	f0, ok := c.fatigues.Load(gps[0])
+
+	var f0v float64
+	if ok {
+		f0v = f0.(float64)
+	}
+
+	f1, ok := c.fatigues.Load(gps[1])
+
+	var f1v float64
+	if ok {
+		f1v = f1.(float64)
+	}
+
+	if f0v < f1v {
+		f0v += calcFatigue(objectSize)
+		c.fatigues.Store(gps[0], f0v)
+		g, _ := c.groups.Load(gps[0])
+		return g.(*metapb.Group), nil
+	}
+	f1v += calcFatigue(objectSize)
+	c.fatigues.Store(gps[1], f1v)
+	g, _ := c.groups.Load(gps[1])
+	return g.(*metapb.Group), nil
 }
 
-func pick2Group(groups *metapb.Groups) []*metapb.Group {
+func (c *fclient) pickTwoWritableGroups(ctx context.Context, attr uint64, exclusive []uint32) ([]uint32, error) {
 
-	gs := groups.GetGroups()
-	n := len(gs)
+	candidates := c.getAllCandidates(attr, exclusive)
 
-	ret := make([]*metapb.Group, 2)
-	i0, i1 := xrand.PickTwo(int64(n))
-	ret[0], ret[1] = gs[i0], gs[i1]
+	nextAttr := uint64(0)
+	if attr == attrs[0] {
+		nextAttr = attrs[1]
+	} else {
+		nextAttr = attrs[0]
+	}
 
-	return ret
+	if len(candidates) == 0 {
+		if atomic.LoadInt64(&c.lastGroupCheck)+int64(time.Second) < tsc.UnixNano() {
+
+			candidates = c.getAllCandidates(nextAttr, exclusive)
+			if len(candidates) == 0 {
+				return nil, xerrors.WithMessage(orpc.ErrBoxFull, "could not find writable group the last check is in second")
+			}
+		} else {
+			c.updateGroups(ctx)
+
+			candidates = c.getAllCandidates(attr, exclusive)
+			if len(candidates) == 0 {
+				candidates = c.getAllCandidates(nextAttr, exclusive)
+				if len(candidates) == 0 {
+					return nil, xerrors.WithMessage(orpc.ErrBoxFull, "could not find writable group after checking")
+				}
+			}
+		}
+	}
+
+	a, b := xrand.PickTwo(int64(len(candidates)))
+	return []uint32{candidates[a], candidates[b]}, nil
+}
+
+func (c *fclient) getAllCandidates(attr uint64, exclusive []uint32) []uint32 {
+
+	var gps []uint32
+	if _, t := config.ParseGroupAttr(attr); t == uint32(metapb.DiskType_Disk_NVMe) {
+		gps = c.nvmeWritableGroups.Load().([]uint32)
+	} else {
+		gps = c.sataWritableGroups.Load().([]uint32)
+	}
+
+	if len(exclusive) == 0 {
+		return gps
+	}
+
+	candidates := make([]uint32, 0, len(gps))
+	for _, id := range gps {
+		in := false
+		for _, ex := range exclusive {
+			if id == ex {
+				in = true
+				break
+			}
+		}
+		if !in {
+			candidates = append(candidates, id)
+		}
+	}
+	return candidates
 }
 
 func (c *fclient) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error) {
