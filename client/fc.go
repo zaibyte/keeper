@@ -7,7 +7,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unsafe"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
 	"g.tesamc.com/IT/zaipkg/orpc"
@@ -41,16 +40,32 @@ type fclient struct {
 
 	zbufs           sync.Map // instance_id: *metapb.ZBuf
 	defaultDiskAttr uint64
-	writableGroups  sync.Map // group_attr: *metapb.Groups
+
+	// lastWritableCheck unix nano timestamp when we request writable groups last time,
+	// if it's too close to now, we won't request keeper server if there is no writable group.
+	lastWritableCheck int64
+	// All objects <= 128KB will be uploaded into NVMe devices.
+	//
+	nvmeRatios     sync.Map // version:ratio [0, 100], writable capacity ratio of NVMe devices in this box.
+	writableGroups sync.Map // group_attr: *metapb.Groups
 
 	groups sync.Map // group_id: *metapb.Group
 
-	// PutPolicies maybe changed after
-	putPolicies unsafe.Pointer // *config.PutPolicies
+	// PutPolicies maybe changed after keeper servers started.
+	// TODO put policy is raw in present, support it after it's getting well enough.
+	// putPolicies unsafe.Pointer // *config.PutPolicies
 
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
+}
+
+func (c *fclient) GetBoxID() uint64 {
+	panic("implement me")
+}
+
+func (c *fclient) GetZBuf(ctx context.Context, instanceID uint32, forceUpdate bool) (*metapb.ZBuf, error) {
+	panic("implement me")
 }
 
 const (
@@ -68,9 +83,8 @@ const (
 	// Enough for DefaultWritableGroupsInterval.
 	DefaultMaxWritableGroupsCnt = 16 * 4
 
-	DefaultZbufInterval      = 128 * time.Second
-	DefaultGroupInterval     = 64 * time.Second
-	DefaultPutPolicyInterval = time.Hour // PutPolicy won't be changed frequently.
+	DefaultZbufInterval  = 128 * time.Second
+	DefaultGroupInterval = 64 * time.Second
 )
 
 type Config struct {
@@ -82,7 +96,6 @@ type Config struct {
 	WritableGroupsInterval time.Duration
 	ZbufInterval           time.Duration
 	GroupsInterval         time.Duration
-	PutPolicyInterval      time.Duration
 }
 
 // NewFC creates a Keeper FClient.
@@ -90,8 +103,10 @@ func NewFC(cfg Config, keeperAddrs []string, opts ...ClientOption) (FClient, err
 	return NewFCWithContext(cfg, context.Background(), keeperAddrs, opts...)
 }
 
+var _fc FClient = new(fclient)
+
 // NewFCWithContext creates a Keeper fclient with context.
-func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (FClient, error) {
+func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (*fclient, error) {
 	xlog.Infof("[keeper] create keeper fclient with endpoints: %s", strings.Join(keeperAddrs, ","))
 
 	xrand.Seed(tsc.UnixNano())
@@ -134,9 +149,6 @@ func (c *fclient) adjustConfig() {
 	if c.cfg.GroupsInterval == 0 {
 		c.cfg.GroupsInterval = DefaultGroupInterval
 	}
-	if c.cfg.PutPolicyInterval == 0 {
-		c.cfg.PutPolicyInterval = DefaultPutPolicyInterval
-	}
 }
 
 // locationUpdateLoop does the location(zbuf, group service) updating in background.
@@ -155,9 +167,6 @@ func (c *fclient) locationUpdateLoop() {
 	ticker3 := time.NewTicker(c.cfg.GroupsInterval)
 	defer ticker3.Stop()
 
-	ticker4 := time.NewTicker(c.cfg.PutPolicyInterval)
-	defer ticker4.Stop()
-
 	for {
 		select {
 		case <-c.ctx.Done():
@@ -168,8 +177,6 @@ func (c *fclient) locationUpdateLoop() {
 			c.updateZBuf(ctx1)
 		case <-ticker3.C:
 			c.updateGroups()
-		case <-ticker4.C:
-			c.updatePutPolicy()
 		}
 	}
 }
@@ -252,35 +259,6 @@ func (c *fclient) updateGroups() {
 		// We ignore removed group here, because the life of a group should be forever.
 		c.groups.Store(group.GetId(), group)
 	}
-}
-
-func (c *fclient) updatePutPolicy() {
-	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
-	defer cancel()
-	req := c.requestHeader()
-	resp, err := c.getClient(false).GetPutPolicy(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetPolicies() == nil {
-		return
-	}
-
-	pp := resp.GetPolicies()
-	putPolicies := make([]config.PutPolicy, len(pp))
-
-	for i, p := range pp {
-		putPolicies[i] = config.PutPolicy{
-			Min:        p.GetMin(),
-			Max:        p.GetMax(),
-			Version:    p.GetVersion(),
-			PreferDisk: p.GetPreferDisk().String(),
-		}
-	}
-
-	atomic.StorePointer(&c.putPolicies, unsafe.Pointer(&putPolicies))
 }
 
 // BatchDeleteCnt is count of oids waiting for being sent to Keeper.
@@ -408,16 +386,19 @@ func (c *fclient) GetZbuf(ctx context.Context, instanceID uint32, forceUpdate bo
 //     We should utilize the ability of I/O in NVMe fully.
 //
 // If the logic described above cannot work well in our model, please modify the codes and change the comment.
-func (c *fclient) GetWritableGroup(ctx context.Context, objectSize uint64) ([]*metapb.Group, error) {
+func (c *fclient) GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (candidate *metapb.Group, err error) {
+
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
 
 	ppp := (*config.PutPolicies)(atomic.LoadPointer(&c.putPolicies))
 	pp := *ppp
 	a := pp.GetGroupAttr(objectSize)
 
-	return c.tryGetWritableGroup(a)
+	return c.tryGetWritableGroup(ctx, a)
 }
 
-func (c *fclient) tryGetWritableGroup(attr uint64) ([]*metapb.Group, error) {
+func (c *fclient) tryGetWritableGroup(ctx context.Context, attr uint64) ([]*metapb.Group, error) {
 
 	v, ok := c.writableGroups.Load(attr)
 	if !ok {
