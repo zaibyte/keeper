@@ -148,8 +148,56 @@ func (c *fclient) updateZBufs(ctx context.Context) {
 		return
 	}
 
+	shouldRm := make([]string, 0, 128)
+	c.zBufs.Range(func(key, value interface{}) bool {
+
+		found := false
+		for _, zBuf := range resp.Zbuf {
+			if zBuf.Id == key.(string) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			shouldRm = append(shouldRm, key.(string))
+		}
+
+		return true
+	})
+
+	for _, id := range shouldRm {
+		c.zBufs.Delete(id)
+	}
+
 	for _, zbuf := range resp.GetZbuf() {
 		c.zBufs.Store(zbuf.Id, zbuf)
+	}
+}
+
+func (c *fclient) updateGroups(ctx context.Context) {
+
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	req := &keeperpb.GetGroupsRequest{
+		Header: c.requestHeader(),
+		State:  metapb.GroupState_Group_All,
+	}
+
+	resp, err := c.getClient().GetGroups(ctx, req)
+	if err != nil {
+		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
+		return
+	}
+	defer func() {
+		atomic.StoreInt64(&c.lastGroupCheck, tsc.UnixNano())
+	}()
+
+	if resp.GetGroup() == nil {
+		return
+	}
+
+	for _, group := range resp.GetGroup() {
+		c.groups.Store(group.GetId(), group)
 	}
 }
 
@@ -178,26 +226,6 @@ func (c *fclient) locationUpdateLoop() {
 		case <-ticker3.C:
 			c.updateGroups()
 		}
-	}
-}
-
-func (c *fclient) updateGroups(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	req := c.requestHeader()
-	resp, err := c.getClient(false).GetAllGroups(ctx, req)
-	if err != nil {
-		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
-		return
-	}
-
-	if resp.GetGroups() == nil {
-		return
-	}
-
-	for _, group := range resp.GetGroups() {
-		// We ignore removed group here, because the life of a group should be forever.
-		c.groups.Store(group.GetId(), group)
 	}
 }
 
