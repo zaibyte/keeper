@@ -63,14 +63,15 @@ func main() {
 		cancel()
 	}()
 
+	tsc.AllowUnstableFreq()
+	tsc.ResetEnabled(true)
+
 	rand.Seed(tsc.UnixNano())
 
 	go systimemon.StartMonitor(ctx, tsc.UnixNano, func() {
 		xlog.Error("system time jumps backward")
 		server.TimeJumpBackCounter.Inc()
 	})
-
-	tsc.ResetEnabled(true)
 
 	go app.TimeCalibrateLoop(ctx, cfg.App.TimeCalibrateInterval.Duration)
 
