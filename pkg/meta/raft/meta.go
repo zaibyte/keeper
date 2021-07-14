@@ -178,20 +178,25 @@ func (c *Meta) RemoveNode(ctx context.Context, nodeID uint64) error {
 	return err
 }
 
+type getZBufsRet struct {
+	zBufs   []*metapb.ZBuf
+	version uint64
+}
+
 // ---- Implements meta.ZBufer ----//
 
-func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, err error) {
+func (c *Meta) GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error) {
 
 	sm, _ := makeStatement(MethodZBufsGet, &uintm{v: uint64(state)}, nil, 0)
 
 	v, err := c.syncRead(ctx, sm)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	ret := v.([]*metapb.ZBuf)
+	ret := v.(getZBufsRet)
 
-	return ret, nil
+	return ret.zBufs, ret.version, nil
 }
 
 func (c *Meta) GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error) {

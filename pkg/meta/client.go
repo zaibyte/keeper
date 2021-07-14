@@ -81,7 +81,7 @@ type ZBufer interface {
 	// GetZBufs gets []*metapb.ZBuf in this box.
 	// Any return could be ignored if error is not nil.
 	// Using metapb.ZBufState_ZBuf_All for getting all zBufs.
-	GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, err error)
+	GetZBufs(ctx context.Context, state metapb.ZBufState) (zBufs []*metapb.ZBuf, version uint64, err error)
 	// GetZBuf gets *metapb.ZBuf by its instance_id.
 	// Any return could be ignored if error is not nil.
 	GetZBuf(ctx context.Context, id string) (*metapb.ZBuf, error)
