@@ -88,7 +88,7 @@ func (s *Server) GetZBufs(ctx context.Context, request *keeperpb.GetZBufsRequest
 	ctx, cancel := context.WithTimeout(ctx, defaultGRPCTimeout)
 	defer cancel()
 
-	zBufs, err := s.metaC.GetZBufs(ctx, request.GetState())
+	zBufs, _, err := s.metaC.GetZBufs(ctx, request.GetState())
 	if err != nil {
 		return &keeperpb.GetZBufResponse{
 			Header: s.errorHeader(&keeperpb.Error{

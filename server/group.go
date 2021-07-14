@@ -20,27 +20,6 @@ const (
 	lowCap                       = 0.3 // total_writable_avail < ext_size * writable * lowCap
 )
 
-func (s *Server) startMakingGroups() {
-
-	defer s.wg.Done()
-
-	s.makeNewGroup() // Before waiting interval, checking at starting.
-
-	ctx, cancel := context.WithCancel(s.ctx)
-	defer cancel()
-
-	ticker := time.NewTicker(defaultGroupCheckingInterval)
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.makeNewGroup()
-		}
-	}
-}
-
 func (s *Server) makeNewGroup() {
 
 	s.metaLock.Lock()

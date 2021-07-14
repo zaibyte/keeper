@@ -130,12 +130,35 @@ func (s *Server) start() error {
 	}()
 
 	go func() {
-		s.startMakingGroups()
+		s.backgroundCheckLoop()
 	}()
 
 	s.serve()
 
 	return nil
+}
+
+func (s *Server) backgroundCheckLoop() {
+	defer s.wg.Done()
+
+	s.makeNewGroup() // Before waiting interval, checking at starting.
+
+	ctx, cancel := context.WithCancel(s.ctx)
+	defer cancel()
+
+	ticker1 := time.NewTicker(defaultGroupCheckingInterval)
+	ticker2 := time.NewTicker(defaultZBufConnectedCheckInterval)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker1.C:
+			s.makeNewGroup()
+		case <-ticker2.C:
+			s.checkZBufConnected()
+		}
+	}
 }
 
 // serve starts Server's rpc service.
