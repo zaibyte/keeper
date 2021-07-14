@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"g.tesamc.com/IT/keeper/pkg/config"
+	xconfig "g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/randring"
+	"g.tesamc.com/IT/zaipkg/typeutil"
 	"g.tesamc.com/IT/zaipkg/xerrors"
 	"g.tesamc.com/IT/zaipkg/xlog"
 	"g.tesamc.com/IT/zaipkg/xmath/xrand"
@@ -35,7 +37,7 @@ const (
 type fclient struct {
 	*baseClient
 
-	cfg Config
+	cfg FCConfig
 
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
 	delRing *randring.U64Ring
@@ -75,23 +77,24 @@ const (
 	DefaultUpdateGroupsInterval = 32 * time.Second
 )
 
-type Config struct {
-	BoxID      uint64
-	InstanceID string
-
-	ZBufsInterval  time.Duration
-	GroupsInterval time.Duration
+// FCConfig is the config of fclient.
+type FCConfig struct {
+	BoxID               uint64            `toml:"box_id"`
+	InstanceID          string            `toml:"instance_id"`
+	KeeperAddrs         []string          `toml:"keeper_addrs"`
+	ZBufsCheckInterval  typeutil.Duration `toml:"zbufs_check_interval"`
+	GroupsCheckInterval typeutil.Duration `toml:"groups_check_interval"`
 }
 
 // NewFC creates a Keeper FClient.
-func NewFC(cfg Config, keeperAddrs []string, opts ...ClientOption) (FClient, error) {
-	return NewFCWithContext(cfg, context.Background(), keeperAddrs, opts...)
+func NewFC(cfg FCConfig, opts ...ClientOption) (FClient, error) {
+	return NewFCWithContext(cfg, context.Background(), cfg.KeeperAddrs, opts...)
 }
 
 var _fc FClient = new(fclient)
 
 // NewFCWithContext creates a Keeper fclient with context.
-func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (*fclient, error) {
+func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (*fclient, error) {
 	xlog.Infof("[keeper] create keeper fclient with endpoints: %s", strings.Join(keeperAddrs, ","))
 
 	xrand.Seed(tsc.UnixNano())
@@ -120,12 +123,9 @@ func NewFCWithContext(cfg Config, ctx context.Context, keeperAddrs []string, opt
 }
 
 func (c *fclient) adjustConfig() {
-	if c.cfg.ZBufsInterval == 0 {
-		c.cfg.ZBufsInterval = DefaultUpdateZBufInterval
-	}
-	if c.cfg.GroupsInterval == 0 {
-		c.cfg.GroupsInterval = DefaultUpdateGroupsInterval
-	}
+
+	xconfig.Adjust(&c.cfg.ZBufsCheckInterval, DefaultUpdateZBufInterval)
+	xconfig.Adjust(&c.cfg.GroupsCheckInterval, DefaultUpdateGroupsInterval)
 }
 
 func (c *fclient) updateZBufs(ctx context.Context) {
@@ -247,10 +247,10 @@ func (c *fclient) locationUpdateLoop() {
 	ctx1, cancel := context.WithCancel(c.ctx)
 	defer cancel()
 
-	ticker1 := time.NewTicker(c.cfg.ZBufsInterval)
+	ticker1 := time.NewTicker(c.cfg.ZBufsCheckInterval.Duration)
 	defer ticker1.Stop()
 
-	ticker2 := time.NewTicker(c.cfg.GroupsInterval)
+	ticker2 := time.NewTicker(c.cfg.GroupsCheckInterval.Duration)
 	defer ticker2.Stop()
 
 	for {
