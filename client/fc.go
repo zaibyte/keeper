@@ -9,9 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
-
 	"g.tesamc.com/IT/keeper/pkg/config"
+	"g.tesamc.com/IT/zaipkg/config/settings"
 	"g.tesamc.com/IT/zaipkg/orpc"
 	"g.tesamc.com/IT/zaipkg/randring"
 	"g.tesamc.com/IT/zaipkg/xerrors"
@@ -322,9 +321,8 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf,
 		return v.(*metapb.ZBuf), nil
 	}
 
-	if atomic.LoadInt64(&c.lastZBufCheck)+int64(time.Second) > tsc.UnixNano() {
-		return nil, orpc.ErrNotFound
-	}
+	// We assume that there is no way to pass a non-existed instanceID.
+	// If not found, means the cache is too old, try to request Keeper.
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	req := &keeperpb.GetZBufRequest{
@@ -486,13 +484,11 @@ func (c *fclient) getAllCandidates(attr uint64, exclusive []uint32) []uint32 {
 	return candidates
 }
 
-func (c *fclient) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error) {
+func (c *fclient) GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, error) {
 
-	if !forceUpdate {
-		v, ok := c.groups.Load(groupID)
-		if ok {
-			return v.(*metapb.Group), nil
-		}
+	v, ok := c.groups.Load(groupID)
+	if ok {
+		return v.(*metapb.Group), nil
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -500,7 +496,7 @@ func (c *fclient) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool
 		Header: c.requestHeader(),
 		Id:     groupID,
 	}
-	resp, err := c.getClient(false).GetGroup(ctx, req)
+	resp, err := c.getClient().GetGroup(ctx, req)
 	cancel()
 
 	if err != nil {
@@ -508,14 +504,14 @@ func (c *fclient) GetGroup(ctx context.Context, groupID uint32, forceUpdate bool
 	}
 
 	if resp.GetGroup() == nil {
-		err := xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group_id: %d", groupID))
+		err = xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("group_id: %d", groupID))
 		xlog.Warn(err.Error())
 		return nil, err
 	}
 
 	c.groups.Store(groupID, resp.GetGroup())
 
-	return resp.GetGroup(), nil
+	return resp.GetGroup()[0], nil
 }
 
 func (c *fclient) DeleteObj(ctx context.Context, oid uint64) error {

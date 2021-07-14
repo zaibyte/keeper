@@ -38,7 +38,7 @@ type FClient interface {
 	GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (candidate *metapb.Group, err error)
 	// GetGroup gets a group by id.
 	// Using forceUpdate when group not found, but invoker really need it because it appears in oid.
-	GetGroup(ctx context.Context, groupID uint32, forceUpdate bool) (*metapb.Group, error)
+	GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, error)
 
 	// DeleteObj deletes one object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
