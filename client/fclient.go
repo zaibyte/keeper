@@ -35,7 +35,7 @@ type FClient interface {
 	// Invoker could pass exclusive (set of group_id) for jumping over these groups.
 	//
 	// If There is no available writable group, return not found error. Invoker should give up putting and return orpc.ErrBoxFull.
-	GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (candidate *metapb.Group, err error)
+	GetWritableGroup(ctx context.Context, objectSize int, exclusive []uint32) (candidate *metapb.Group, err error)
 	// GetGroup gets a group by id.
 	// Using forceUpdate when group not found, but invoker really need it because it appears in oid.
 	GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, error)

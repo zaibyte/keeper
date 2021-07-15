@@ -372,7 +372,7 @@ var (
 //     We should utilize the ability of I/O in NVMe fully.
 //
 // If the logic described above cannot work well in our model, please modify the codes and change the comment.
-func (c *fclient) GetWritableGroup(ctx context.Context, objectSize uint64, exclusive []uint32) (*metapb.Group, error) {
+func (c *fclient) GetWritableGroup(ctx context.Context, objectSize int, exclusive []uint32) (*metapb.Group, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -559,7 +559,7 @@ const pageSize = 4 * 1024
 // calcFatigue calculates fatigue value by object size,
 // the logic is copied from zaipkg/xio/sched.
 // Fatigue & object_size should not just be linear relation.
-func calcFatigue(n uint64) float64 {
+func calcFatigue(n int) float64 {
 	n = n / pageSize
 	return 200 + (math.Pow(float64(n), 0.6) * 0.25)
 }
