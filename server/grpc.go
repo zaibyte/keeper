@@ -6,6 +6,9 @@ import (
 	"math"
 	"time"
 
+	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/gogo/protobuf/proto"
+
 	"g.tesamc.com/IT/keeper/pkg/meta"
 
 	"g.tesamc.com/IT/zaipkg/orpc"
@@ -386,11 +389,8 @@ func (s *Server) Clean(ctx context.Context, request *keeperpb.CleanRequest) (*ke
 
 func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRequest) (*keeperpb.ResponseHeader, error) {
 
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
-
-	if err := s.validRequest(request.GetHeader()); err != nil {
+	err := s.validRequest(request.Header)
+	if err != nil {
 		return nil, err
 	}
 
@@ -400,11 +400,9 @@ func (s *Server) DeleteObjs(_ctx context.Context, request *keeperpb.DeleteObjsRe
 }
 
 func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetPutPolicyResponse, error) {
-	if s.IsClosed() {
-		return nil, orpc.ErrServiceClosed
-	}
 
-	if err := s.validRequest(request); err != nil {
+	err := s.validRequest(request)
+	if err != nil {
 		return nil, err
 	}
 
@@ -426,6 +424,19 @@ func (s *Server) GetPutPolicy(_ctx context.Context, request *keeperpb.RequestHea
 	return &keeperpb.GetPutPolicyResponse{
 		Header:   s.header(),
 		Policies: ps,
+	}, nil
+}
+
+func (s *Server) GetZBufParams(ctx context.Context, request *keeperpb.RequestHeader) (*keeperpb.GetZBufParamsResponse, error) {
+
+	err := s.validRequest(request)
+	if err != nil {
+		return nil, err
+	}
+
+	return &keeperpb.GetZBufParamsResponse{
+		Header: s.header(),
+		Params: proto.Clone(s.cfg.ZBuf.Params).(*stmpb.ZBufParams),
 	}, nil
 }
 
