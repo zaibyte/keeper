@@ -374,6 +374,10 @@ var (
 // If the logic described above cannot work well in our model, please modify the codes and change the comment.
 func (c *fclient) GetWritableGroup(ctx context.Context, objectSize int, exclusive []uint32) (*metapb.Group, error) {
 
+	if len(exclusive) != 0 { // Means last GetWritableGroup may return unhealthy group, try to update groups.
+		go c.updateGroups(context.Background())
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
