@@ -86,7 +86,6 @@ func newISTM(clusterID, nodeID uint64) *ISTM {
 			Groups:         make(map[uint32]*metapb.Group),
 
 			Offlines:  make(map[uint64]*metapb.OfflineJob),
-			Clones:    make(map[uint64]uint32),
 			NextJobId: 1,
 
 			ExtParams: make(map[uint32]*stmpb.ExtParams),
