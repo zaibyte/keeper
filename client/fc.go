@@ -39,6 +39,8 @@ type fclient struct {
 
 	cfg FCConfig
 
+	replicas int
+
 	// delRing is deletion ring buffer for reducing the loading of remote Keeper server.
 	delRing *randring.U64Ring
 
@@ -110,6 +112,14 @@ func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, o
 	}
 
 	c.adjustConfig()
+
+	pa, err := c.getClient().GetZBufParams(ctx, c.requestHeader())
+	if err != nil {
+		c.Close()
+		return nil, err
+	}
+
+	c.replicas = int(pa.Params.Replicas)
 
 	// Init at starting.
 	c.updateZBufs(ctx)
@@ -522,6 +532,10 @@ func (c *fclient) DeleteObj(ctx context.Context, oid uint64) error {
 
 	c.delRing.Push(oid)
 	return nil
+}
+
+func (c *fclient) GetReplicas() int {
+	return c.replicas
 }
 
 // getClient gets a keeperpb.KEEPERClient.

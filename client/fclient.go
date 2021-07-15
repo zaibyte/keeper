@@ -42,4 +42,7 @@ type FClient interface {
 
 	// DeleteObj deletes one object by oid.
 	DeleteObj(ctx context.Context, oid uint64) error
+
+	// GetReplicas gets the replicas of group.
+	GetReplicas() int
 }
