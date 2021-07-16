@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	defaultGroupCheckingInterval = 10 * time.Minute
-	lowCap                       = 0.3 // total_writable_avail < ext_size * writable * lowCap
+	defaultGroupCheckingInterval = time.Minute
+	lowCap                       = 0.4 // total_writable_avail < ext_size * writable * lowCap
 )
 
 func (s *Server) makeNewGroup() {

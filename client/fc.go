@@ -74,9 +74,9 @@ func (c *fclient) GetBoxID() uint64 {
 }
 
 const (
-	DefaultUpdateZBufInterval = 128 * time.Second
+	DefaultUpdateZBufInterval = 7 * time.Second // < Half of settings.DefaultZBufHeartbeatInterval
 	// DefaultUpdateGroupsInterval is the interval of each request to Keeper to get the newest groups.
-	DefaultUpdateGroupsInterval = 32 * time.Second
+	DefaultUpdateGroupsInterval = 28 * time.Second // < Half of defaultGroupCheckingInterval.
 )
 
 // FCConfig is the config of fclient.
