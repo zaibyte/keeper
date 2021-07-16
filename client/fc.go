@@ -113,7 +113,7 @@ func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, o
 
 	c.adjustConfig()
 
-	pa, err := c.getClient().GetZBufParams(ctx, c.requestHeader())
+	pa, err := c.GetClient().GetZBufParams(ctx, c.requestHeader())
 	if err != nil {
 		c.Close()
 		return nil, err
@@ -147,7 +147,7 @@ func (c *fclient) updateZBufs(ctx context.Context) {
 		Header: c.requestHeader(),
 		State:  metapb.ZBufState_ZBuf_All,
 	}
-	resp, err := c.getClient().GetZBufs(ctx, req)
+	resp, err := c.GetClient().GetZBufs(ctx, req)
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("keeper update zbuf failed: %s", err.Error()))
 		return
@@ -195,7 +195,7 @@ func (c *fclient) updateGroups(ctx context.Context) {
 		State:  metapb.GroupState_Group_All,
 	}
 
-	resp, err := c.getClient().GetGroups(ctx, req)
+	resp, err := c.GetClient().GetGroups(ctx, req)
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("keeper get all groups failed: %s", err.Error()))
 		return
@@ -293,7 +293,7 @@ func (c *fclient) delLoop() {
 				Header: c.requestHeader(),
 				Oids:   oids,
 			}
-			_, err := c.getClient().DeleteObjs(ctx, req)
+			_, err := c.GetClient().DeleteObjs(ctx, req)
 			cancel2()
 
 			oids = oids[:0]
@@ -339,7 +339,7 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf,
 		Header: c.requestHeader(),
 		Id:     instanceID,
 	}
-	resp, err := c.getClient().GetZBuf(ctx, req)
+	resp, err := c.GetClient().GetZBuf(ctx, req)
 	cancel()
 
 	if err != nil {
@@ -510,7 +510,7 @@ func (c *fclient) GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, 
 		Header: c.requestHeader(),
 		Id:     groupID,
 	}
-	resp, err := c.getClient().GetGroup(ctx, req)
+	resp, err := c.GetClient().GetGroup(ctx, req)
 	cancel()
 
 	if err != nil {
@@ -538,8 +538,8 @@ func (c *fclient) GetReplicas() int {
 	return c.replicas
 }
 
-// getClient gets a keeperpb.KEEPERClient.
-func (c *fclient) getClient() keeperpb.KEEPERClient {
+// GetClient gets a keeperpb.KEEPERClient.
+func (c *fclient) GetClient() keeperpb.KEEPERClient {
 
 	addrs := c.GetMembers()
 	var cc *grpc.ClientConn

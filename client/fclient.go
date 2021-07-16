@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 
+	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+
 	"g.tesamc.com/IT/zproto/pkg/metapb"
 )
 
@@ -45,4 +47,7 @@ type FClient interface {
 
 	// GetReplicas gets the replicas of group.
 	GetReplicas() int
+
+	// GetClient gets keeperpb.KEEPERClient for invoking keeper RPC methods directly.
+	GetClient() keeperpb.KEEPERClient
 }
