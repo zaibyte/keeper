@@ -43,7 +43,7 @@ type FClient interface {
 	GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, error)
 
 	// DeleteObj deletes one object by oid.
-	DeleteObj(ctx context.Context, oid uint64) error
+	DeleteObj(oid uint64) error
 
 	// GetReplicas gets the replicas of group.
 	GetReplicas() int

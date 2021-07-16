@@ -170,7 +170,7 @@ func (c *fclient) updateZBufs(ctx context.Context) {
 				break
 			}
 		}
-		if !found {
+		if !found { // Not found in new data, should be removed.
 			shouldRm = append(shouldRm, key.(string))
 		}
 
@@ -528,7 +528,7 @@ func (c *fclient) GetGroup(ctx context.Context, groupID uint32) (*metapb.Group, 
 	return resp.GetGroup()[0], nil
 }
 
-func (c *fclient) DeleteObj(ctx context.Context, oid uint64) error {
+func (c *fclient) DeleteObj(oid uint64) error {
 
 	c.delRing.Push(oid)
 	return nil
