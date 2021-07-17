@@ -20,7 +20,7 @@ const (
 	lowCap                       = 0.4 // total_writable_avail < ext_size * writable * lowCap
 )
 
-func (s *Server) makeNewGroup() {
+func (s *Server) makeNewGroup() (newCnt int) {
 
 	s.metaLock.Lock()
 	defer s.metaLock.Unlock()
@@ -28,7 +28,7 @@ func (s *Server) makeNewGroup() {
 	prepare, err := s.metaC.PrepareAddGroups(context.Background())
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("failed to prepare adding groups: %s", err.Error()))
-		return
+		return -1
 	}
 
 	picker := diskpicker.New(prepare.ZBufs, uint64(s.cfg.ZBuf.MinDiskSpace), s.cfg.ZBuf.Replicas.IsolationLevels)
@@ -36,6 +36,10 @@ func (s *Server) makeNewGroup() {
 	replicas := int(s.cfg.ZBuf.Replicas.Replicas)
 
 	cnts := s.calcNewGroupCnt(prepare.Stats)
+
+	if len(cnts) == 0 {
+		return 0
+	}
 
 	groups := make([]*metapb.Group, 0, 32)
 
@@ -90,8 +94,9 @@ func (s *Server) makeNewGroup() {
 	err = s.metaC.AddGroups(context.Background(), groups, prepare.Version)
 	if err != nil {
 		xlog.Warn(fmt.Sprintf("failed to adding groups: %s", err.Error()))
-		return
+		return -1
 	}
+	return len(cnts)
 }
 
 // 1. adding groups until match min writable groups count.

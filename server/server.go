@@ -141,7 +141,14 @@ func (s *Server) start() error {
 func (s *Server) backgroundCheckLoop() {
 	defer s.wg.Done()
 
-	s.makeNewGroup() // Before waiting interval, checking at starting.
+	for {
+		cnt := s.makeNewGroup() // Before waiting interval, checking at starting.
+		if cnt == 0 {
+			break
+		}
+		time.Sleep(10 * time.Second)
+	}
+	xlog.Info("has enough writable groups at starting")
 
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
