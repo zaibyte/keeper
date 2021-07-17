@@ -23,7 +23,7 @@ import (
 	"github.com/templexxx/tsc"
 )
 
-const _appName = "zai-keeper"
+const _appName = "keeper"
 
 func main() {
 
@@ -33,6 +33,8 @@ func main() {
 
 	var cfg scfg.Config
 	config.Load(&cfg)
+
+	cfg.App.Adjust()
 
 	_, err := cfg.App.Log.MakeLogger(_appName)
 	if err != nil {
@@ -63,7 +65,6 @@ func main() {
 		cancel()
 	}()
 
-	tsc.AllowUnstableFreq()
 	tsc.ResetEnabled(true)
 
 	rand.Seed(tsc.UnixNano())
