@@ -545,7 +545,7 @@ func (c *fclient) GetClient() keeperpb.KEEPERClient {
 	var cc *grpc.ClientConn
 	var err error
 	if len(addrs) < 1 {
-		return nil
+		return &NopClient{}
 	}
 
 	for i := 0; i < len(addrs); i++ {
@@ -561,7 +561,7 @@ func (c *fclient) GetClient() keeperpb.KEEPERClient {
 		}
 		healthCancel()
 	}
-	return nil
+	return &NopClient{}
 }
 
 func (c *fclient) requestHeader() *keeperpb.RequestHeader {
