@@ -823,6 +823,12 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 		return stm.Result{Value: meta.StmRejected}, nil
 	}
 
+	s.removeGroup(g)
+
+	return stm.Result{Value: meta.StmApplied}, nil
+}
+
+func (s *ISTM) removeGroup(g *metapb.Group) {
 	for _, ext := range g.Exts {
 		insID := ext.GetInstanceId()
 		diskID := ext.GetDiskId()
@@ -830,12 +836,10 @@ func (s *ISTM) removeCollapse(sm *stmpb.Statement) (stm.Result, error) {
 		delete(s.STM.DeviceExts[insID].Exts[diskID].Set, ext.GetId())
 	}
 
-	delete(s.STM.Groups, gid)
+	delete(s.STM.Groups, g.Id)
 
 	bm := bitmap.Bitmap(s.STM.GroupIdsBitmap)
-	bm.Set(int(gid), false)
-
-	return stm.Result{Value: meta.StmApplied}, nil
+	bm.Set(int(g.Id), false)
 }
 
 func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
@@ -1100,6 +1104,23 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 
 		grouputil.SetStateByExt(gp, int(s.STM.GetReplicas()))
 
+		createdFailed := false
+		hasData := false
+		if gp.State != metapb.GroupState_Group_ReadWrite { // There is at least broken one.
+			for _, e := range gp.Exts {
+				ess := e.State
+				if e.Created == 0 && ess == metapb.ExtentState_Extent_Broken {
+					createdFailed = true
+				}
+				if ess == metapb.ExtentState_Extent_Sealed || ess == metapb.ExtentState_Extent_Clone ||
+					ess == metapb.ExtentState_Extent_Full {
+					hasData = true
+				}
+			}
+		}
+		if createdFailed && !hasData {
+			s.removeGroup(gp)
+		}
 	}
 }
 
