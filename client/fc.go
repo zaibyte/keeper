@@ -235,12 +235,21 @@ func (c *fclient) updateGroups(ctx context.Context) {
 	for _, group := range resp.GetGroup() {
 		c.groups.Store(group.GetId(), group)
 		if group.State == metapb.GroupState_Group_ReadWrite {
-			totalWritableCap += group.Avail
-			if group.PreferDisk == metapb.DiskType_Disk_NVMe {
-				nvmeWritableCap += group.Avail
-				nvmegs = append(nvmegs, group.Id)
-			} else {
-				satags = append(satags, group.Id)
+
+			ready := true
+			for _, ext := range group.Exts {
+				if ext.Created == 0 {
+					ready = false
+				}
+			}
+			if ready {
+				totalWritableCap += group.Avail
+				if group.PreferDisk == metapb.DiskType_Disk_NVMe {
+					nvmeWritableCap += group.Avail
+					nvmegs = append(nvmegs, group.Id)
+				} else {
+					satags = append(satags, group.Id)
+				}
 			}
 		}
 	}
