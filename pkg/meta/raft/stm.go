@@ -92,6 +92,8 @@ func newISTM(clusterID, nodeID uint64) *ISTM {
 			Replicas:  0,
 
 			DeviceExts: make(map[string]*stmpb.DiskExtent),
+
+			CloneOids: make(map[uint64]uint64),
 		},
 	}
 }
@@ -1026,8 +1028,8 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 			// Both nil, do nothing.
 		} else { // Clone job is not nil in state machine.
 			if cj == nil { // zBuf loses its clone_job.
-				// Do nothing, heartbeat will return extent with clone_job.
-			} else {
+				// Do nothing, heartbeat will return extent with clone_job in the next heartbeat round.
+			} else { // Both of zBuf & stm have clone_job.
 				if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // stmExt job must not be done if not nil.
 					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
 					ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
@@ -1057,6 +1059,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 								if scj.GetIsSource() {
 									if scj.GetId() == cj.GetId() {
 										e.CloneJob = nil
+										// No need to keep clone_job_id : oids_oid mapping
+										// after things get done.
+										delete(s.STM.CloneOids, scj.Id)
 									}
 								}
 							}
@@ -1066,7 +1071,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 					off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
 					off.SonDone++
 					// ext.LastUpdate could <= off.LastUpdate because there are multi extents belong to this offline job.
-					// That no means we should not update the offline job's state.
+					// That not means we should not update the offline job's state.
 					if ext.LastUpdate > off.LastUpdate {
 						off.LastUpdate = ext.LastUpdate
 					}
@@ -1085,6 +1090,17 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 							if ext.LastUpdate > poff.LastUpdate {
 								poff.LastUpdate = ext.LastUpdate
 							}
+						}
+					}
+				} else if stmcj.IsSource {
+					if stmcj.OidsOid == 0 && cj.OidsOid != 0 { // clone source init finished.
+						s.STM.CloneOids[cj.Id] = cj.OidsOid
+					}
+				} else if !cj.IsSource {
+					if cj.OidsOid == 0 {
+						oidsOID := s.STM.CloneOids[cj.Id]
+						if oidsOID != 0 {
+							cj.OidsOid = oidsOID
 						}
 					}
 				}
