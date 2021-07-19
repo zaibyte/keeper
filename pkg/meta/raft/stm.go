@@ -1058,7 +1058,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 							if scj != nil {
 								if scj.GetIsSource() {
 									if scj.GetId() == cj.GetId() {
-										e.CloneJob = nil
+										e.CloneJob = nil // Set src nil after clone_job done.
 										// No need to keep clone_job_id : oids_oid mapping
 										// after things get done.
 										delete(s.STM.CloneOids, scj.Id)
