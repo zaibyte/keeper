@@ -1030,78 +1030,83 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 			if cj == nil { // zBuf loses its clone_job.
 				// Do nothing, heartbeat will return extent with clone_job in the next heartbeat round.
 			} else { // Both of zBuf & stm have clone_job.
-				if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // stmExt job must not be done if not nil.
-					extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
-					ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
-					stmExt.CloneJob = nil
-					var rwCnt, sealCnt = 0, 0
-					for _, e := range gpExts { // Try to set ext (clone job src) read_write.
 
-						if e.GetState() == metapb.ExtentState_Extent_ReadWrite {
-							rwCnt++
-						}
-						if e.GetState() == metapb.ExtentState_Extent_Sealed {
-							sealCnt++
-						}
-
+				if !stmcj.IsSource {
+					if ext.State == metapb.ExtentState_Extent_Broken {
+						cj.State = metapb.CloneJobState_CloneJob_Done // If ext broken, set clone job done.
 					}
-
-					if rwCnt+sealCnt == len(gpExts) { // No clone, no broken, sealed should be readwrite.
-
-						for _, e := range gpExts {
-
-							if !s.isInOffline(e.GetDiskId()) { // If is in offline, still sealed.
-								extutil.SetState(e, metapb.ExtentState_Extent_ReadWrite)
-							}
-
-							scj := e.GetCloneJob() // Try to release clone_job's source.
-							if scj != nil {
-								if scj.GetIsSource() {
-									if scj.GetId() == cj.GetId() {
-										e.CloneJob = nil // Set src nil after clone_job done.
-										// No need to keep clone_job_id : oids_oid mapping
-										// after things get done.
-										delete(s.STM.CloneOids, scj.Id)
-									}
-								}
-							}
-						}
-					}
-
-					off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
-					off.SonDone++
-					// ext.LastUpdate could <= off.LastUpdate because there are multi extents belong to this offline job.
-					// That not means we should not update the offline job's state.
-					if ext.LastUpdate > off.LastUpdate {
-						off.LastUpdate = ext.LastUpdate
-					}
-					if off.SonDone == off.SonTotal {
-						off.State = metapb.OfflineState_Offline_Done
-						s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].Disks[off.Params.GetDevice().DeviceId].State =
-							metapb.DiskState_Disk_Tombstone
-						if off.GetParentJobId() != 0 { // Has instance offline job.
-							poff := s.STM.Offlines[off.GetParentJobId()]
-							poff.SonDone++
-							if poff.SonDone == poff.SonTotal {
-								poff.State = metapb.OfflineState_Offline_Done
-								s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].State =
-									metapb.ZBufState_ZBuf_Tombstone
-							}
-							if ext.LastUpdate > poff.LastUpdate {
-								poff.LastUpdate = ext.LastUpdate
-							}
-						}
-					}
-				} else if stmcj.IsSource {
-					if stmcj.OidsOid == 0 && cj.OidsOid != 0 { // clone source init finished.
-						s.STM.CloneOids[cj.Id] = cj.OidsOid
-					}
-				} else if !cj.IsSource {
 					if cj.OidsOid == 0 {
 						oidsOID := s.STM.CloneOids[cj.Id]
 						if oidsOID != 0 {
 							cj.OidsOid = oidsOID
 						}
+					}
+					if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // stmExt job must not be done if not nil.
+						extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
+						ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
+						stmExt.CloneJob = nil
+						var rwCnt, sealCnt = 0, 0
+						for _, e := range gpExts { // Try to set ext (clone job src) read_write.
+
+							if e.GetState() == metapb.ExtentState_Extent_ReadWrite {
+								rwCnt++
+							}
+							if e.GetState() == metapb.ExtentState_Extent_Sealed {
+								sealCnt++
+							}
+
+						}
+
+						if rwCnt+sealCnt == len(gpExts) { // No clone, no broken, sealed should be readwrite.
+
+							for _, e := range gpExts {
+
+								if !s.isInOffline(e.GetDiskId()) { // If is in offline, still sealed.
+									extutil.SetState(e, metapb.ExtentState_Extent_ReadWrite)
+								}
+
+								scj := e.GetCloneJob() // Try to release clone_job's source.
+								if scj != nil {
+									if scj.GetIsSource() {
+										if scj.GetId() == cj.GetId() {
+											e.CloneJob = nil // Set src nil after clone_job done.
+											// No need to keep clone_job_id : oids_oid mapping
+											// after things get done.
+											delete(s.STM.CloneOids, scj.Id)
+										}
+									}
+								}
+							}
+						}
+
+						off := s.STM.Offlines[cj.GetParentId()] // It must be disk.
+						off.SonDone++
+						// ext.LastUpdate could <= off.LastUpdate because there are multi extents belong to this offline job.
+						// That not means we should not update the offline job's state.
+						if ext.LastUpdate > off.LastUpdate {
+							off.LastUpdate = ext.LastUpdate
+						}
+						if off.SonDone == off.SonTotal {
+							off.State = metapb.OfflineState_Offline_Done
+							s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].Disks[off.Params.GetDevice().DeviceId].State =
+								metapb.DiskState_Disk_Tombstone
+							if off.GetParentJobId() != 0 { // Has instance offline job.
+								poff := s.STM.Offlines[off.GetParentJobId()]
+								poff.SonDone++
+								if poff.SonDone == poff.SonTotal {
+									poff.State = metapb.OfflineState_Offline_Done
+									s.STM.Zbufs[off.Params.GetDevice().GetInstanceId()].State =
+										metapb.ZBufState_ZBuf_Tombstone
+								}
+								if ext.LastUpdate > poff.LastUpdate {
+									poff.LastUpdate = ext.LastUpdate
+								}
+							}
+						}
+					}
+				} else { // Is source.
+					if stmcj.OidsOid == 0 && cj.OidsOid != 0 { // clone source init finished.
+						s.STM.CloneOids[cj.Id] = cj.OidsOid
 					}
 				}
 			}
