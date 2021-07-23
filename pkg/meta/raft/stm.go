@@ -1021,9 +1021,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 
 		if stmcj == nil {
 			if cj != nil {
-				if allowAdd {
-					stmExt.CloneJob = proto.Clone(cj).(*metapb.CloneJob)
-				} else {
+				if !allowAdd {
 					cj = nil // zBuf has old clone job states, should clean up. This job has been done.
 				}
 			}
