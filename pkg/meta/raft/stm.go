@@ -93,7 +93,8 @@ func newISTM(clusterID, nodeID uint64) *ISTM {
 
 			DeviceExts: make(map[string]*stmpb.DiskExtent),
 
-			CloneOids: make(map[uint64]uint64),
+			CloneOids:  make(map[uint64]uint64),
+			CloneTotal: make(map[uint64]uint64),
 		},
 	}
 }
@@ -1032,15 +1033,19 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 			} else { // Both of zBuf & stm have clone_job.
 
 				if !stmcj.IsSource {
-					if ext.State == metapb.ExtentState_Extent_Broken {
-						cj.State = metapb.CloneJobState_CloneJob_Done // If ext broken, set clone job done.
-					}
+
 					if cj.OidsOid == 0 {
 						oidsOID := s.STM.CloneOids[cj.Id]
 						if oidsOID != 0 {
 							cj.OidsOid = oidsOID
+							cj.Total = s.STM.CloneTotal[cj.Total]
 						}
 					}
+
+					if ext.State == metapb.ExtentState_Extent_Broken {
+						cj.State = metapb.CloneJobState_CloneJob_Done // If ext broken, set clone job done.
+					}
+
 					if cj.GetState() == metapb.CloneJobState_CloneJob_Done { // stmExt job must not be done if not nil.
 						extutil.SetState(ext, metapb.ExtentState_Extent_ReadWrite) // clone -> rw.
 						ext.CloneJob = nil                                         // After clone_job done, no need to keep it.
@@ -1073,6 +1078,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 											// No need to keep clone_job_id : oids_oid mapping
 											// after things get done.
 											delete(s.STM.CloneOids, scj.Id)
+											delete(s.STM.CloneTotal, scj.Id)
 										}
 									}
 								}
@@ -1107,6 +1113,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 				} else { // Is source.
 					if stmcj.OidsOid == 0 && cj.OidsOid != 0 { // clone source init finished.
 						s.STM.CloneOids[cj.Id] = cj.OidsOid
+						s.STM.CloneTotal[cj.Id] = cj.Total
 					}
 				}
 			}
