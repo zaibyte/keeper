@@ -101,6 +101,10 @@ func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, o
 
 	xrand.Seed(tsc.UnixNano())
 
+	if cfg.InstanceID == "" {
+		cfg.InstanceID = "n/a"
+	}
+
 	base, err := newBaseClient(ctx, cfg.BoxID, cfg.InstanceID, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err

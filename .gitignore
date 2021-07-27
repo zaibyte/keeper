@@ -27,3 +27,4 @@ _testmain.go
 .idea/
 /cmd/kpctl/
 /cmd/objer/
+bin/keeper
