@@ -3,8 +3,8 @@ module g.tesamc.com/IT/keeper
 go 1.16
 
 require (
-	g.tesamc.com/IT/zaipkg v0.0.0-20210221102003-7de4fb06bd59
-	g.tesamc.com/IT/zproto v0.0.0-20210114071438-1018be4c55d3
+	g.tesamc.com/IT/zaipkg v0.0.0
+	g.tesamc.com/IT/zproto v0.0.0
 	github.com/VictoriaMetrics/metrics v1.12.3
 	github.com/cockroachdb/errors v1.8.1 // indirect
 	github.com/gogo/protobuf v1.3.2
@@ -22,6 +22,6 @@ require (
 
 // TODO GitLAB proxy issues
 replace (
-	g.tesamc.com/IT/zaipkg v0.0.0-20210221102003-7de4fb06bd59 => ../zaipkg
-	g.tesamc.com/IT/zproto v0.0.0-20210114071438-1018be4c55d3 => ../zproto
+	g.tesamc.com/IT/zaipkg v0.0.0 => ../zaipkg
+	g.tesamc.com/IT/zproto v0.0.0 => ../zproto
 )
