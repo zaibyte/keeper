@@ -22,7 +22,6 @@ import (
 // baseClient is a basic client for all other complex client.
 // It provides basic connection maintainer & member updating.
 type baseClient struct {
-	boxID      uint64
 	clusterID  uint64
 	instanceID string // It's client's instance_id.
 
@@ -46,42 +45,42 @@ var (
 	errFailInitClusterID = errors.New("[keeper] failed to get cluster id")
 )
 
-// ClientOption configures client.
-type ClientOption func(c *baseClient)
+// Option configures client.
+type Option func(c *baseClient)
 
 // WithGRPCDialOptions configures the client with gRPC dial options.
-func WithGRPCDialOptions(opts ...grpc.DialOption) ClientOption {
+func WithGRPCDialOptions(opts ...grpc.DialOption) Option {
 	return func(c *baseClient) {
 		c.gRPCDialOptions = append(c.gRPCDialOptions, opts...)
 	}
 }
 
-func WithGRPCCallOption(opts ...grpc.CallOption) ClientOption {
+func WithGRPCCallOption(opts ...grpc.CallOption) Option {
 	return func(c *baseClient) {
 		c.gRPCCallOptions = append(c.gRPCCallOptions, opts...)
 	}
 }
 
 // WithCustomTimeoutOption configures the client with timeout option.
-func WithCustomTimeoutOption(timeout time.Duration) ClientOption {
+func WithCustomTimeoutOption(timeout time.Duration) Option {
 	return func(c *baseClient) {
 		c.timeout = timeout
 	}
 }
 
 // WithMaxErrorRetry configures the client max retry times when connect meets error.
-func WithMaxErrorRetry(count int) ClientOption {
+func WithMaxErrorRetry(count int) Option {
 	return func(c *baseClient) {
 		c.maxRetryTimes = count
 	}
 }
 
 // newBaseClient returns a new baseClient.
-func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []string, opts ...ClientOption) (*baseClient, error) {
+func newBaseClient(ctx context.Context, clusterID uint64, instanceID string, urls []string, opts ...Option) (*baseClient, error) {
 
 	ctx1, cancel := context.WithCancel(ctx)
 	c := &baseClient{
-		boxID:           boxID,
+		clusterID:       clusterID,
 		instanceID:      instanceID,
 		checkMemberChan: make(chan struct{}, 1),
 		ctx:             ctx1,
@@ -105,7 +104,7 @@ func newBaseClient(ctx context.Context, boxID uint64, instanceID string, urls []
 		return nil, err
 	}
 
-	xlog.Infof("[keeper] init cluster id: %d in box: %d", c.clusterID, c.boxID)
+	xlog.Infof("[keeper] init cluster id: %d", c.clusterID)
 
 	c.wg.Add(1)
 	go c.memberLoop()
@@ -218,7 +217,7 @@ func (c *baseClient) getMembers(ctx context.Context, url string) (*keeperpb.GetM
 		return nil, err
 	}
 	members, err := keeperpb.NewKEEPERClient(cc).GetMembers(ctx,
-		&keeperpb.RequestHeader{BoxId: c.boxID, SenderId: c.instanceID}, c.gRPCCallOptions...)
+		&keeperpb.RequestHeader{ClusterId: c.clusterID, SenderId: c.instanceID}, c.gRPCCallOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("error:%s target:%s status:%s", err, cc.Target(), cc.GetState().String())
 	}

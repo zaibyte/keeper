@@ -26,8 +26,8 @@ type FClient interface {
 	// Releases the resources.
 	Close()
 
-	// GetBoxID gets the keeper cluster's box_id.
-	GetBoxID() uint64
+	// GetClusterID gets the keeper cluster id.
+	GetClusterID() uint64
 
 	// GetZBuf gets a zBuf info by its ID.
 	GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf, error)

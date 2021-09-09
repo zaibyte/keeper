@@ -28,6 +28,8 @@ type Server struct {
 
 	cfg *config.Config
 
+	clusterID uint64 // Backend raft cluster ID.
+
 	ctx context.Context
 	wg  *sync.WaitGroup
 
@@ -52,8 +54,9 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 	}
 
 	s = &Server{
-		cfg: cfg,
-		ctx: ctx,
+		cfg:       cfg,
+		ctx:       ctx,
+		clusterID: cfg.Raft.RaftNode.ClusterID,
 	}
 
 	s.httpSvr = xhttp.NewServer(&xhttp.ServerConfig{
@@ -69,7 +72,7 @@ func Create(ctx context.Context, cfg *config.Config) (s *Server, err error) {
 	gs := registerGRPC(s)
 	s.grpcSvr = gs
 
-	c, err := raft.New(uint64(cfg.App.BoxID), cfg.App.InstanceID, &cfg.Raft)
+	c, err := raft.New(cfg.Raft.RaftNode.ClusterID, cfg.App.InstanceID, &cfg.Raft)
 	if err != nil {
 		return nil, err
 	}
@@ -183,8 +186,12 @@ func (s *Server) serve() {
 	grpcL := m.Match(cmux.HTTP2()) // GRPC are using HTTP/2.
 	httpL := m.Match(cmux.Any())
 
-	go s.grpcSvr.Serve(grpcL)
-	go s.httpSvr.SVR.Serve(httpL)
+	go func() {
+		_ = s.grpcSvr.Serve(grpcL)
+	}()
+	go func() {
+		_ = s.httpSvr.SVR.Serve(httpL)
+	}()
 
 	// Start serving!
 	go func() {

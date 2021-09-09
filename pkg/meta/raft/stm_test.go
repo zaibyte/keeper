@@ -87,7 +87,7 @@ func TestISTM_ZBufPutGet(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		zBufs := v.([]*metapb.ZBuf)
+		zBufs := v.(getZBufsRet).zBufs
 
 		assert.Equal(t, 1, len(zBufs))
 		assert.Equal(t, strconv.Itoa(i), zBufs[0].Id)
@@ -115,7 +115,7 @@ func TestISTM_ZBufParamsPutGet(t *testing.T) {
 	sm, _ := makeStatement(MethodZBufParamsPut, nil, &stmpb.ZBufParams{
 		Replicas: 2,
 		ExtsParams: map[uint32]*stmpb.ExtParams{
-			1: &stmpb.ExtParams{
+			1: {
 				Version:  1,
 				DiskSize: 2,
 				ExtSize:  3,
@@ -152,7 +152,7 @@ func TestISTM_GroupAddGet(t *testing.T) {
 			Version: uint32(settings.ExtV1),
 			State:   metapb.GroupState_Group_Read,
 			Exts: map[uint32]*metapb.Extent{
-				uint32(i + 1): &metapb.Extent{
+				uint32(i + 1): {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
 					Size_:      1,
@@ -199,7 +199,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 	exts := make([]*metapb.Extent, 3)
 	for i := 0; i < 3; i++ {
 		exts[i] = &metapb.Extent{
-			Id:         uid.MakeExtID(uint16(i+1), 1),
+			Id:         uid.MakeExtID(uint32(i+1), 1),
 			DiskId:     strconv.Itoa(i),
 			InstanceId: strconv.Itoa(i),
 			Size_:      1,
@@ -223,7 +223,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 			Version: uint32(settings.ExtV1),
 			State:   metapb.GroupState_Group_ReadWrite,
 			Exts: map[uint32]*metapb.Extent{
-				1: &metapb.Extent{
+				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
 					Size_:      1,
@@ -253,7 +253,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 
 		assert.Equal(t, metapb.GroupState_Group_ReadWrite, g.State)
 
-		exts[i] = g.Exts[uid.MakeExtID(uint16(g.Id), 1)]
+		exts[i] = g.Exts[uid.MakeExtID(g.Id, 1)]
 		exts[i] = proto.Clone(exts[i]).(*metapb.Extent)
 		exts[i].LastUpdate = 1
 		exts[i].Avail = 1
@@ -294,7 +294,7 @@ func TestISTM_Collapse(t *testing.T) {
 			Version: uint32(settings.ExtV1),
 			State:   metapb.GroupState_Group_Collapse,
 			Exts: map[uint32]*metapb.Extent{
-				1: &metapb.Extent{
+				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
 					Size_:      1,
@@ -337,7 +337,7 @@ func TestISTM_Offline(t *testing.T) {
 
 	s.STM.Replicas = 2
 	s.STM.ExtParams = map[uint32]*stmpb.ExtParams{
-		uint32(settings.ExtV1): &stmpb.ExtParams{
+		uint32(settings.ExtV1): {
 			Version:  uint32(settings.ExtV1),
 			DiskSize: 1,
 			ExtSize:  1,
@@ -350,7 +350,7 @@ func TestISTM_Offline(t *testing.T) {
 			Id:                uid.MakeInstanceID("cn", "sz", 1, int64(i)),
 			State:             metapb.ZBufState_ZBuf_Up,
 			Disks: map[string]*metapb.Disk{
-				strconv.Itoa(i): &metapb.Disk{
+				strconv.Itoa(i): {
 					State:      metapb.DiskState_Disk_ReadWrite,
 					Id:         strconv.Itoa(i),
 					Size_:      7,
@@ -374,12 +374,12 @@ func TestISTM_Offline(t *testing.T) {
 			PreferDisk: metapb.DiskType_Disk_NVMe,
 			State:      metapb.GroupState_Group_Collapse,
 			Exts: map[uint32]*metapb.Extent{
-				1: &metapb.Extent{
+				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i)),
 					Size_:      1,
 				},
-				2: &metapb.Extent{
+				2: {
 					DiskId:     strconv.Itoa(i + 3),
 					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i+3)),
 					Size_:      1,

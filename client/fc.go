@@ -69,8 +69,8 @@ type fclient struct {
 	cancel context.CancelFunc
 }
 
-func (c *fclient) GetBoxID() uint64 {
-	return c.boxID
+func (c *fclient) GetClusterID() uint64 {
+	return c.clusterID
 }
 
 const (
@@ -81,7 +81,7 @@ const (
 
 // FCConfig is the config of fclient.
 type FCConfig struct {
-	BoxID               uint64            `toml:"box_id"`
+	ClusterID           uint64            `toml:"cluster_id"`
 	InstanceID          string            `toml:"instance_id"`
 	KeeperAddrs         []string          `toml:"keeper_addrs"`
 	ZBufsCheckInterval  typeutil.Duration `toml:"zbufs_check_interval"`
@@ -89,14 +89,14 @@ type FCConfig struct {
 }
 
 // NewFC creates a Keeper FClient.
-func NewFC(cfg FCConfig, opts ...ClientOption) (FClient, error) {
+func NewFC(cfg FCConfig, opts ...Option) (FClient, error) {
 	return NewFCWithContext(cfg, context.Background(), cfg.KeeperAddrs, opts...)
 }
 
 var _fc FClient = new(fclient)
 
 // NewFCWithContext creates a Keeper fclient with context.
-func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, opts ...ClientOption) (*fclient, error) {
+func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, opts ...Option) (*fclient, error) {
 	xlog.Infof("[keeper] create keeper fclient with endpoints: %s", strings.Join(keeperAddrs, ","))
 
 	xrand.Seed(tsc.UnixNano())
@@ -105,7 +105,7 @@ func NewFCWithContext(cfg FCConfig, ctx context.Context, keeperAddrs []string, o
 		cfg.InstanceID = "n/a"
 	}
 
-	base, err := newBaseClient(ctx, cfg.BoxID, cfg.InstanceID, keeperAddrs, opts...)
+	base, err := newBaseClient(ctx, cfg.ClusterID, cfg.InstanceID, keeperAddrs, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +360,7 @@ func (c *fclient) GetZBuf(ctx context.Context, instanceID string) (*metapb.ZBuf,
 	}
 
 	if resp.GetZbuf() == nil {
-		err = xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("instance_id: %d", instanceID))
+		err = xerrors.WithMessage(orpc.ErrNotFound, fmt.Sprintf("instance_id: %s", instanceID))
 		xlog.Warn(err.Error())
 		return nil, err
 	}
@@ -579,7 +579,6 @@ func (c *fclient) GetClient() keeperpb.KEEPERClient {
 
 func (c *fclient) requestHeader() *keeperpb.RequestHeader {
 	return &keeperpb.RequestHeader{
-		BoxId:     c.boxID,
 		ClusterId: c.clusterID,
 		SenderId:  c.instanceID,
 	}

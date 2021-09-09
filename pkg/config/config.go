@@ -3,7 +3,6 @@ package config
 
 import (
 	"g.tesamc.com/IT/zaipkg/app"
-	"g.tesamc.com/IT/zaipkg/config"
 	"g.tesamc.com/IT/zaipkg/xraft"
 )
 
@@ -19,10 +18,6 @@ func (c *Config) Adjust() error {
 
 	c.Raft.Adjust()
 	c.ZBuf.adjust()
-
-	// It's a good choice that use boxID as clusterID.
-	// Because each box will have only one cluster, and one cluster will only service one box.
-	config.Adjust(&c.Raft.RaftNode.ClusterID, uint64(c.App.BoxID))
 
 	return nil
 }

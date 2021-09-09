@@ -73,7 +73,6 @@ func newISTM(clusterID, nodeID uint64) *ISTM {
 			// All ids start from 1, for checking non-nil value easier.
 			Version: 1,
 
-			BoxId:     clusterID,
 			ClusterId: clusterID,
 			NodeId:    nodeID,
 
@@ -553,9 +552,9 @@ func (s *ISTM) searchGroupByDevExt(exts map[string]*stmpb.DiskExtent) map[uint32
 		for _, extSet := range diskExts.Exts {
 			for _, ext := range extSet.Set {
 				gid := uid.GetGroupID(ext.GetId())
-				group := s.STM.Groups[uint32(gid)]
-				groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
-				groups[uint32(gid)].GetExts()[ext.GetId()] = ext // Using origin extent point.
+				group := s.STM.Groups[gid]
+				groups[gid] = proto.Clone(group).(*metapb.Group)
+				groups[gid].GetExts()[ext.GetId()] = ext // Using origin extent point.
 			}
 		}
 	}
@@ -567,9 +566,9 @@ func (s *ISTM) searchGroupByExt(exts []*metapb.Extent) map[uint32]*metapb.Group 
 	groups := make(map[uint32]*metapb.Group)
 	for _, ext := range exts {
 		gid := uid.GetGroupID(ext.GetId())
-		group := s.STM.Groups[uint32(gid)]
-		groups[uint32(gid)] = proto.Clone(group).(*metapb.Group)
-		groups[uint32(gid)].GetExts()[ext.GetId()] = ext // Using origin extent point.
+		group := s.STM.Groups[gid]
+		groups[gid] = proto.Clone(group).(*metapb.Group)
+		groups[gid].GetExts()[ext.GetId()] = ext // Using origin extent point.
 	}
 	return groups
 }
@@ -731,11 +730,11 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 		}
 
 		for _, j := range seqs {
-			extID := uid.MakeExtID(uint16(gID), uint16(j))
+			extID := uid.MakeExtID(gID, uint16(j))
 			ext := gp.Exts[j]
 			ext.Id = extID
 			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].ExtSize
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
 				if ext.GetAvail() == 0 {
 					ext.Avail = ext.Size_
 				}
@@ -885,7 +884,7 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 				s.STM.NextJobId++
 			}
 			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))].Version].ExtSize
+				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
 				if ext.GetAvail() == 0 {
 					ext.Avail = ext.Size_
 				}
@@ -941,7 +940,7 @@ func (s *ISTM) cleanTombstone(expiration, now int64) {
 				})
 
 				for _, ext := range exts {
-					group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
+					group := s.STM.Groups[uid.GetGroupID(ext.GetId())]
 					delete(group.Exts, ext.GetId())
 				}
 
@@ -959,7 +958,7 @@ func (s *ISTM) cleanTombstone(expiration, now int64) {
 						})
 
 						for _, ext := range exts {
-							group := s.STM.Groups[uint32(uid.GetGroupID(ext.GetId()))]
+							group := s.STM.Groups[uid.GetGroupID(ext.GetId())]
 							delete(group.Exts, ext.GetId())
 						}
 
@@ -991,7 +990,7 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 
 		groupID := uid.GetGroupID(extID)
 
-		gp, ok := s.STM.Groups[uint32(groupID)]
+		gp, ok := s.STM.Groups[groupID]
 		if !ok {
 			continue // Just ignore wrong ext. zBuf can't receive the extent response will remove it.
 		}

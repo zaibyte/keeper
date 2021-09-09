@@ -94,10 +94,6 @@ func (c *Meta) Stop() {
 
 // ---- Implements meta.Member ----//
 
-func (c *Meta) GetBoxID() uint64 {
-	return c.BoxID
-}
-
 func (c *Meta) GetClusterID() uint64 {
 	return c.ClusterID
 }

@@ -58,7 +58,7 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 	for _, ext := range exts {
 		zb, err2 := c.mc.GetZBuf(context.Background(), ext.InstanceId)
 		if err2 != nil {
-			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %s", ext.InstanceId))
 			continue
 		}
 
@@ -71,7 +71,7 @@ func (c *DelClient) DeleteObj(reqid uint64, oid uint64, timeout time.Duration) e
 			}
 		}
 		if oc == nil {
-			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %d collapse", ext.InstanceId))
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %s collapse", ext.InstanceId))
 			continue
 		}
 
@@ -111,7 +111,7 @@ func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Durati
 	for _, ext := range exts {
 		zb, err2 := c.mc.GetZBuf(context.Background(), ext.InstanceId)
 		if err2 != nil {
-			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %d", ext.InstanceId))
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: get zbuf for ins: %s", ext.InstanceId))
 			continue
 		}
 
@@ -124,7 +124,7 @@ func (c *DelClient) DeleteBatch(reqid uint64, oids []uint64, timeout time.Durati
 			}
 		}
 		if oc == nil {
-			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %d collapse", ext.InstanceId))
+			xlog.WarnID(reqid, fmt.Sprintf("keeper.del failed: all address for ins: %s collapse", ext.InstanceId))
 			continue
 		}
 

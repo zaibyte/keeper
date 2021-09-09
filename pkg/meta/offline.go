@@ -56,7 +56,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 			extutil.SetState(ext, state)
 			changedExts = append(changedExts, ext)
 
-			gid := uint32(uid.GetGroupID(ext.GetId()))
+			gid := uid.GetGroupID(ext.GetId())
 			g := prepareRet.Groups[gid]
 			coDisks := make([]filter.DiskLocation, 0, 2)
 
@@ -88,7 +88,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 
 			var seqID uint16 = 0
 			for i := 1; i < uid.MaxGroupSeq; i++ {
-				_, ok := g.Exts[uid.MakeExtID(uint16(g.Id), uint16(i))]
+				_, ok := g.Exts[uid.MakeExtID(g.Id, uint16(i))]
 				if !ok {
 					seqID = uint16(i)
 					break
@@ -101,7 +101,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 			}
 
 			cloneDst := &metapb.Extent{
-				Id:         uid.MakeExtID(uint16(gid), seqID),
+				Id:         uid.MakeExtID(gid, seqID),
 				State:      metapb.ExtentState_Extent_Clone,
 				DiskId:     pDisk.Id,
 				InstanceId: pDisk.InstanceId,

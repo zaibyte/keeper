@@ -442,7 +442,6 @@ func (s *Server) GetZBufParams(ctx context.Context, request *keeperpb.RequestHea
 
 func (s *Server) header() *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
-		BoxId:     uint64(s.cfg.App.BoxID),
 		ClusterId: s.metaC.GetClusterID(),
 	}
 }
@@ -453,8 +452,8 @@ func (s *Server) validRequest(header *keeperpb.RequestHeader) error {
 	if s.IsClosed() {
 		return status.Errorf(codes.Unknown, "server not started")
 	}
-	if header.GetBoxId() != uint64(s.cfg.App.BoxID) {
-		return status.Errorf(codes.FailedPrecondition, "mismatch box id, need %d but got %d", s.cfg.App.BoxID, header.GetBoxId())
+	if header.GetClusterId() != s.clusterID {
+		return status.Errorf(codes.FailedPrecondition, "mismatch cluster id, need %d but got %d", s.clusterID, header.GetClusterId())
 	}
 
 	return nil
@@ -462,8 +461,8 @@ func (s *Server) validRequest(header *keeperpb.RequestHeader) error {
 
 func (s *Server) errorHeader(err *keeperpb.Error) *keeperpb.ResponseHeader {
 	return &keeperpb.ResponseHeader{
-		BoxId: s.metaC.GetBoxID(),
-		Error: err,
+		ClusterId: s.clusterID,
+		Error:     err,
 	}
 }
 

@@ -21,15 +21,15 @@ func TestIsolationFilter_Target(t *testing.T) {
 
 	disks := []*metapb.Disk{
 
-		&metapb.Disk{
+		{
 			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
 			InstanceId: insIDs[0],
 		},
-		&metapb.Disk{
+		{
 			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxy",
 			InstanceId: insIDs[0],
 		},
-		&metapb.Disk{
+		{
 			Id:         "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxz",
 			InstanceId: insIDs[1],
 		},

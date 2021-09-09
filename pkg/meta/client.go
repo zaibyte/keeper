@@ -52,7 +52,6 @@ type Client interface {
 
 // Member provides methods to access keeper cluster members.
 type Member interface {
-	GetBoxID() uint64
 	// GetClusterID gets cluster id.
 	GetClusterID() uint64
 	// GetLeaderID returns the leader node ID of the specified Raft cluster based
