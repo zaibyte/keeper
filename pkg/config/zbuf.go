@@ -39,7 +39,7 @@ const (
 	defaultMinWritable = 24
 )
 
-var defaultMinDiskSpace = extutil.GetExtV1Preallocate(0) // 256GiB + 1GiB
+var defaultMinDiskSpace = typeutil.ByteSize(extutil.GetExtV1Preallocate(0)) // 256GiB + 1GiB
 
 func (c *ZBufConfig) adjust() {
 	c.Replicas.adjust()
