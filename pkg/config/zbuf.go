@@ -26,7 +26,7 @@ type ZBufConfig struct {
 	MinWritable map[string]uint32 `toml:"min_writable"`
 	PutPolicies PutPolicies       `toml:"put_policies"`
 
-	// If disk's left space is small than it, no new extent will be created on it.
+	// If disk's left space is smaller than it, no new extent will be created on it.
 	// TODO supports various extent config, in present, it's just ext.v1's default size.
 	MinDiskSpace typeutil.ByteSize `toml:"min_disk_space"`
 

@@ -65,7 +65,7 @@ func main() {
 		cancel()
 	}()
 
-	tsc.ResetEnabled(true)
+	tsc.AllowOutOfOrder()
 
 	rand.Seed(tsc.UnixNano())
 
