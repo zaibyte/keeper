@@ -327,6 +327,8 @@ github.com/yusufpapurcu/wmi v1.2.4 h1:zFUKzehAFReQwLys1b/iSMl+JQGSCSjtVqQn9bBrPo
 github.com/yusufpapurcu/wmi v1.2.4/go.mod h1:SBZ9tNy3G9/m5Oi98Zks0QjeHVDvuK0qfxQmPyzfmi0=
 github.com/zaibyte/nanozap v0.0.8 h1:86wGwih4lNDwX76kdjta3hW5/PPQgiLHqXPbS7o22vg=
 github.com/zaibyte/nanozap v0.0.8/go.mod h1:L00/zKTupPpbV0O7nhyo0WU/cBtjyzY4cSFuQSPg0Jg=
+github.com/zaibyte/zaipkg v0.0.1 h1:dBqufMybWZqp/tuZ9HpKeY39qPcS9SoIGxHPVeMs9Bk=
+github.com/zaibyte/zaipkg v0.0.1/go.mod h1:qC1MjXAu3rqzDOsOnVwVsO/IY3rvGUKAQ70jy0lFyOA=
 github.com/zaibyte/zproto v0.0.2 h1:av29bzhdJdEToQ1q1zz0gu6Gj3sbtI49kL+8EfUY1vM=
 github.com/zaibyte/zproto v0.0.2/go.mod h1:n5YwTBfsGcp+n5MpySdXLMNuLSUi+/kkbT07hr/QbkQ=
 github.com/zeebo/assert v1.3.0 h1:g7C04CbJuIDKNPFHmsk4hwZDO5O+kntRxzaUoNXj+IQ=
