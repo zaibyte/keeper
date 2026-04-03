@@ -9,17 +9,17 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
-	xconfig "g.tesamc.com/IT/zaipkg/config"
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/randring"
-	"g.tesamc.com/IT/zaipkg/typeutil"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/config"
+	xconfig "github.com/zaibyte/zaipkg/config"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/randring"
+	"github.com/zaibyte/zaipkg/typeutil"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/templexxx/tsc"
 	"google.golang.org/grpc"
@@ -392,7 +392,8 @@ var (
 //
 // 3. Optimization of I/O:
 // 3.1 Sometimes return a writable group with NVMe devices when the object_size belongs to SATA according to the policy.
-//     We should utilize the ability of I/O in NVMe fully.
+//
+//	We should utilize the ability of I/O in NVMe fully.
 //
 // If the logic described above cannot work well in our model, please modify the codes and change the comment.
 func (c *fclient) GetWritableGroup(ctx context.Context, objectSize int, exclusive []uint32) (*metapb.Group, error) {

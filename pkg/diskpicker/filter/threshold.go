@@ -1,7 +1,7 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 type diskThresholdFilter struct {
@@ -19,7 +19,7 @@ func (f *diskThresholdFilter) Target(disk *metapb.Disk) bool {
 
 // IsAvailForExt checks if the disk has enough space for making a new extent.
 func IsAvailForExt(d *metapb.Disk, minSpace uint64) bool {
-	avail := d.GetSize_() - d.GetUsed()
+	avail := d.GetSize() - d.GetUsed()
 	if avail < minSpace {
 		return false
 	}

@@ -1,7 +1,7 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // DiskTypeFilter is used to determine whether a disk can be selected as the

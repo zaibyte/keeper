@@ -2,15 +2,15 @@ package raft
 
 import (
 	"encoding/binary"
+	"fmt"
 
-	"g.tesamc.com/IT/zaipkg/xstrconv"
+	"github.com/zaibyte/zaipkg/xstrconv"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
+	"google.golang.org/protobuf/proto"
 )
 
-type marshaler interface {
-	Marshal() ([]byte, error)
-}
+type marshaler interface{}
 
 func makeStatement(method uint32, key, value marshaler, version uint64) (*stmpb.Statement, error) {
 
@@ -18,14 +18,14 @@ func makeStatement(method uint32, key, value marshaler, version uint64) (*stmpb.
 	var err error
 
 	if key != nil {
-		k, err = key.Marshal()
+		k, err = marshalValue(key)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	if value != nil {
-		v, err = value.Marshal()
+		v, err = marshalValue(value)
 		if err != nil {
 			return nil, err
 		}
@@ -46,7 +46,18 @@ func makeCmd(method uint32, key, value marshaler, version uint64) ([]byte, error
 		return nil, err
 	}
 
-	return sm.Marshal()
+	return proto.Marshal(sm)
+}
+
+func marshalValue(v marshaler) ([]byte, error) {
+	switch m := v.(type) {
+	case interface{ Marshal() ([]byte, error) }:
+		return m.Marshal()
+	case proto.Message:
+		return proto.Marshal(m)
+	default:
+		return nil, fmt.Errorf("unsupported marshaler type %T", v)
+	}
 }
 
 type uintm struct {

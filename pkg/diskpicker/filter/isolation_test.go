@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/config"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/stretchr/testify/assert"
 )

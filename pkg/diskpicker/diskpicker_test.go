@@ -5,16 +5,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-
-	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-
-	"g.tesamc.com/IT/zaipkg/xtest"
-
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/diskpicker/filter"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zaipkg/xtest"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"gonum.org/v1/gonum/stat"
 )
@@ -122,7 +118,7 @@ func testLoadBalancePickOne(t *testing.T, method int, randUsed bool) {
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
 				Id:         diskID,
-				Size_:      uint64(dSize),
+				Size:       uint64(dSize),
 				Used:       used,
 				InstanceId: insID,
 				SN:         "",
@@ -231,7 +227,7 @@ func BenchmarkNew(b *testing.B) {
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
 				Id:         diskID,
-				Size_:      4096,
+				Size:       4096,
 				InstanceId: insID,
 				SN:         "",
 				Type:       dt,
@@ -305,7 +301,7 @@ func benchDiskPickerPickOne(b *testing.B, zbuf, diskPerIns int, isFast bool) {
 			disks[diskID] = &metapb.Disk{
 				State:      metapb.DiskState_Disk_ReadWrite,
 				Id:         diskID,
-				Size_:      4096,
+				Size:       4096,
 				InstanceId: insID,
 				SN:         "",
 				Type:       dt,

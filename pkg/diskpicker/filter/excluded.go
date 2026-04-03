@@ -1,6 +1,6 @@
 package filter
 
-import "g.tesamc.com/IT/zproto/pkg/metapb"
+import "github.com/zaibyte/zproto/pkg/metapb"
 
 type excludedFilter struct {
 	targets map[string]struct{}

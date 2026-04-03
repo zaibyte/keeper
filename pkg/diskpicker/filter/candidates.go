@@ -4,7 +4,7 @@ import (
 	"math/rand"
 	"sort"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // Candidates wraps store list and provide utilities to select target disk to picker.

@@ -1,10 +1,10 @@
 package diskpicker
 
 import (
-	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/diskpicker/filter"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // DiskPicker provides methods to pick disk for new extent.
@@ -66,7 +66,7 @@ func New(zBufs []*metapb.ZBuf, minDiskSpace uint64, isolationLevels []string) *D
 
 // isAvailForExt checks if the disk has enough space for making a new extent.
 func isAvailForExt(d *metapb.Disk, minSpace uint64) bool {
-	avail := d.Size_ - d.GetUsed()
+	avail := d.Size - d.GetUsed()
 	if avail < minSpace {
 		return false
 	}

@@ -5,7 +5,7 @@ ifeq ($(GO115), 1)
     $(error "go below 1.15 does not support")
 endif
 
-ZAI_PKG := g.tesamc.com/IT/zaipkg
+ZAI_PKG := github.com/zaibyte/zaipkg
 
 LDFLAGS += -X "$(ZAI_PKG)/version.ReleaseVersion=$(shell git describe --tags --dirty)"
 LDFLAGS += -X "$(ZAI_PKG)/version.GitHash=$(shell git rev-parse HEAD)"

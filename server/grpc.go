@@ -6,15 +6,15 @@ import (
 	"math"
 	"time"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
 	"github.com/gogo/protobuf/proto"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
-	"g.tesamc.com/IT/keeper/pkg/meta"
+	"github.com/zaibyte/keeper/pkg/meta"
 
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/templexxx/tsc"
 	"google.golang.org/grpc"

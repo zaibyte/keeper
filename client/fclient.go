@@ -3,9 +3,9 @@ package client
 import (
 	"context"
 
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // FClient is the fast version of fclient.

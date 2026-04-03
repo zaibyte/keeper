@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // These codes are propose state-machine result value.
@@ -29,15 +29,15 @@ const (
 // The updating & conflict in keeper state-machine is rare & the concurrency could be controlled well.
 // So we don't need MVCC:
 //
-// 1. All keeper server won't keep cache of STM which means all data are read through raft read process.
-//	The only chance of inconsistency happens is between the gap of reading and using. In this case, we
-//  may use dirty data to update STM.
-// 2. Most of modifications are made by heartbeat. Each heartbeat will only be invoked by one role (extent, zbuf ...),
-//	there is no chance that different keeper handles the same role's heartbeat at the same time when the interval of
-//	each heartbeat is long enough. What's more, some status could not be changed back (e.g. broken disk could not be set
-// 	to be healthy no matter what happened), no harmful changing will be made by heartbeat. That means, we
-//  don't need to check the version when handle heartbeat.
-// 3. Only PutExtents needs to check version, avoiding new changes making extents have wrong states.
+//  1. All keeper server won't keep cache of STM which means all data are read through raft read process.
+//     The only chance of inconsistency happens is between the gap of reading and using. In this case, we
+//     may use dirty data to update STM.
+//  2. Most of modifications are made by heartbeat. Each heartbeat will only be invoked by one role (extent, zbuf ...),
+//     there is no chance that different keeper handles the same role's heartbeat at the same time when the interval of
+//     each heartbeat is long enough. What's more, some status could not be changed back (e.g. broken disk could not be set
+//     to be healthy no matter what happened), no harmful changing will be made by heartbeat. That means, we
+//     don't need to check the version when handle heartbeat.
+//  3. Only PutExtents needs to check version, avoiding new changes making extents have wrong states.
 type Client interface {
 	Member
 
@@ -165,7 +165,7 @@ type Lifecycler interface {
 	// The major purpose of RemoveCollapse is to recycle group_id,
 	// in most cases, we don't need to care about it too much,
 	// which means there is no need to return details of the execution.
-	// More discussion see: https://g.tesamc.com/IT/keeper/issues/130
+	// More discussion see: https://github.com/zaibyte/keeper/issues/130
 	RemoveCollapse(ctx context.Context, id uint32) error
 
 	// OfflinePrepare prepares offline job by getting necessary states & stm version.

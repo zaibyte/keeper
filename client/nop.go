@@ -3,10 +3,10 @@ package client
 import (
 	"context"
 
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/xerrors"
 
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
 
 	"google.golang.org/grpc"
 )

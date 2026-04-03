@@ -4,19 +4,20 @@ import (
 	"context"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/meta"
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zaipkg/xdigest"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/xraft"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/keeper/pkg/meta"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/xdigest"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/xraft"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
 	"github.com/lni/dragonboat/v3"
 	rconfig "github.com/lni/dragonboat/v3/config"
 	"github.com/templexxx/tsc"
+	"google.golang.org/protobuf/proto"
 )
 
 // Meta implements meta.Client.
@@ -220,7 +221,7 @@ func (c *Meta) PutZBuf(ctx context.Context, zBuf *metapb.ZBuf) (*keeperpb.ZBufSt
 	}
 
 	resp := new(keeperpb.ZBufStateResponse)
-	err = resp.Unmarshal(data)
+	err = proto.Unmarshal(data, resp)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +241,7 @@ func (c *Meta) PutZBufParams(ctx context.Context, params *stmpb.ZBufParams) (*st
 	}
 
 	ret := new(stmpb.ZBufParams)
-	err = ret.Unmarshal(d)
+	err = proto.Unmarshal(d, ret)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +311,7 @@ func (c *Meta) UpdateExtents(ctx context.Context, exts []*metapb.Extent) (*metap
 	}
 
 	afterUpdate := new(metapb.Extents)
-	_ = afterUpdate.Unmarshal(data)
+	_ = proto.Unmarshal(data, afterUpdate)
 
 	return afterUpdate, nil
 }
@@ -471,7 +472,7 @@ func (c *Meta) syncUpdate(ctx context.Context, cmd []byte) (data []byte, err err
 
 func getErrInData(d []byte) error {
 	err := new(keeperpb.Error)
-	err2 := err.Unmarshal(d)
+	err2 := proto.Unmarshal(d, err)
 	if err2 != nil {
 		return err2
 	}

@@ -7,24 +7,24 @@ import (
 	"io/ioutil"
 	"math"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
+	"github.com/zaibyte/keeper/pkg/config"
 
-	"g.tesamc.com/IT/keeper/pkg/meta"
-	"g.tesamc.com/IT/zaipkg/bitmap"
-	"g.tesamc.com/IT/zaipkg/extutil"
-	"g.tesamc.com/IT/zaipkg/grouputil"
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zaipkg/vdisk"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/zbufutil"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/keeper/pkg/meta"
+	"github.com/zaibyte/zaipkg/bitmap"
+	"github.com/zaibyte/zaipkg/extutil"
+	"github.com/zaibyte/zaipkg/grouputil"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/vdisk"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zaipkg/zbufutil"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
-	"github.com/gogo/protobuf/proto"
 	stm "github.com/lni/dragonboat/v3/statemachine"
+	"google.golang.org/protobuf/proto"
 )
 
 // Methods.
@@ -140,7 +140,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
 	var ret stm.Result
 	sm := new(stmpb.Statement)
-	err := sm.Unmarshal(bytes)
+	err := proto.Unmarshal(bytes, sm)
 	if err != nil {
 		return ret, xerrors.WithMessage(orpc.ErrInternalServer, fmt.Sprintf("invalid update cmd: %s", err.Error()))
 	}
@@ -200,7 +200,7 @@ func (s *ISTM) Update(bytes []byte) (stm.Result, error) {
 
 func (s *ISTM) SaveSnapshot(writer io.Writer, _collection stm.ISnapshotFileCollection, i <-chan struct{}) error {
 
-	d, err := s.STM.Marshal()
+	d, err := proto.Marshal(s.STM)
 	if err != nil {
 		xlog.Errorf("failed to save stm snapshot: stm marshal failed: %s", err.Error())
 		return err
@@ -218,7 +218,7 @@ func (s *ISTM) RecoverFromSnapshot(reader io.Reader, _files []stm.SnapshotFile, 
 		return err
 	}
 
-	return s.STM.Unmarshal(data)
+	return proto.Unmarshal(data, s.STM)
 }
 
 func (s *ISTM) Close() error {
@@ -433,7 +433,7 @@ func (s *ISTM) listCollapse(_sm *stmpb.Statement) (interface{}, error) {
 func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 
 	var params metapb.OfflinePrepareParams
-	err := params.Unmarshal(sm.Value)
+	err := proto.Unmarshal(sm.Value, &params)
 	if err != nil {
 		return nil, err
 	}
@@ -466,7 +466,7 @@ func (s *ISTM) prepareOffline(sm *stmpb.Statement) (interface{}, error) {
 }
 
 func (s *ISTM) dump(_sm *stmpb.Statement) (interface{}, error) {
-	return s.STM.Marshal()
+	return proto.Marshal(s.STM)
 }
 
 // genNextGroupID generates next avail group id.
@@ -606,7 +606,7 @@ func (s *ISTM) removeKeeper(sm *stmpb.Statement) (stm.Result, error) {
 func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 
 	zBuf := new(metapb.ZBuf)
-	err := zBuf.Unmarshal(sm.GetValue())
+	err := proto.Unmarshal(sm.GetValue(), zBuf)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -634,7 +634,7 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 		states.DiskStates[disk.GetId()] = ds
 	}
 
-	data, _ := states.Marshal()
+	data, _ := proto.Marshal(states)
 
 	return stm.Result{Value: meta.StmApplied, Data: data}, nil
 }
@@ -642,7 +642,7 @@ func (s *ISTM) putZBuf(sm *stmpb.Statement) (stm.Result, error) {
 func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
 
 	params := new(stmpb.ZBufParams)
-	err := params.Unmarshal(sm.GetValue())
+	err := proto.Unmarshal(sm.GetValue(), params)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -670,7 +670,7 @@ func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
 		ret.ExtsParams[k] = proto.Clone(v).(*stmpb.ExtParams)
 	}
 
-	d, _ := ret.Marshal()
+	d, _ := proto.Marshal(ret)
 
 	return stm.Result{Value: meta.StmApplied, Data: d}, nil
 }
@@ -678,7 +678,7 @@ func (s *ISTM) putZBufParams(sm *stmpb.Statement) (stm.Result, error) {
 func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 
 	gps := new(metapb.Groups)
-	err := gps.Unmarshal(sm.GetValue())
+	err := proto.Unmarshal(sm.GetValue(), gps)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -710,7 +710,7 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 		if id == 0 {
 			d := new(keeperpb.Error)
 			d.Code = uint32(orpc.ErrBoxFull)
-			data, _ := d.Marshal()
+			data, _ := proto.Marshal(d)
 
 			return stm.Result{Value: meta.StmRejected, Data: data}, nil
 		}
@@ -733,10 +733,10 @@ func (s *ISTM) addGroups(sm *stmpb.Statement) (stm.Result, error) {
 			extID := uid.MakeExtID(gID, uint16(j))
 			ext := gp.Exts[j]
 			ext.Id = extID
-			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
+			if ext.GetSize() == 0 {
+				ext.Size = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
 				if ext.GetAvail() == 0 {
-					ext.Avail = ext.Size_
+					ext.Avail = ext.Size
 				}
 			}
 			gp.Exts[extID] = ext
@@ -785,7 +785,7 @@ func (s *ISTM) addExtToDevice(ext *metapb.Extent) {
 
 func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 	exts := new(metapb.Extents)
-	err := exts.Unmarshal(sm.GetValue())
+	err := proto.Unmarshal(sm.GetValue(), exts)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -801,7 +801,7 @@ func (s *ISTM) updateExt(sm *stmpb.Statement) (stm.Result, error) {
 	}
 
 	newExts := proto.Clone(&metapb.Extents{Exts: zBufExts}).(*metapb.Extents) // Clone before return out.
-	data, err := newExts.Marshal()
+	data, err := proto.Marshal(newExts)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -847,7 +847,7 @@ func (s *ISTM) removeGroup(g *metapb.Group) {
 func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 
 	params := new(metapb.OfflineExecParams)
-	err := params.Unmarshal(sm.GetValue())
+	err := proto.Unmarshal(sm.GetValue(), params)
 	if err != nil {
 		return stm.Result{Value: meta.StmRejected}, err
 	}
@@ -883,10 +883,10 @@ func (s *ISTM) execOffline(sm *stmpb.Statement) (stm.Result, error) {
 				ext.CloneJob.Id = s.STM.NextJobId
 				s.STM.NextJobId++
 			}
-			if ext.GetSize_() == 0 {
-				ext.Size_ = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
+			if ext.GetSize() == 0 {
+				ext.Size = s.STM.ExtParams[s.STM.Groups[uid.GetGroupID(ext.GetId())].Version].ExtSize
 				if ext.GetAvail() == 0 {
-					ext.Avail = ext.Size_
+					ext.Avail = ext.Size
 				}
 			}
 		}
@@ -1118,9 +1118,9 @@ func (s *ISTM) doUpdateExt(exts []*metapb.Extent, allowAdd bool) {
 			}
 		}
 
-		extutil.Copy(stmExt, ext, false)
+		copyExtent(stmExt, ext, false)
 
-		minAvail := ext.GetSize_()
+		minAvail := ext.GetSize()
 		for _, e := range gpExts {
 			if e.GetAvail() < minAvail {
 				minAvail = e.GetAvail()
@@ -1161,6 +1161,31 @@ func (s *ISTM) isInOffline(diskID string) bool {
 		}
 	}
 	return false
+}
+
+func copyExtent(dst, src *metapb.Extent, noState bool) {
+	if !noState {
+		extutil.SetState(dst, src.GetState())
+	}
+	dst.Avail = src.GetAvail()
+	dst.LastUpdate = src.LastUpdate
+	dst.Created = src.Created
+
+	if src.CloneJob == nil {
+		return
+	}
+
+	if dst.CloneJob == nil {
+		dst.CloneJob = proto.Clone(src.CloneJob).(*metapb.CloneJob)
+		return
+	}
+
+	dst.CloneJob.State = src.CloneJob.State
+	dst.CloneJob.Done = src.CloneJob.Done
+	if dst.CloneJob.OidsOid == 0 {
+		dst.CloneJob.Total = src.CloneJob.Total
+		dst.CloneJob.OidsOid = src.CloneJob.OidsOid
+	}
 }
 
 // isValidExt checks the new extent is valid or not by comparing the infos with the one in keeper.
@@ -1215,7 +1240,7 @@ func updateZBuf(old *metapb.ZBuf, new *metapb.ZBuf) {
 		// Remain "disappeared" disk and set it broken.
 		//
 		// It may caused by file system silent data corruption.
-		// Details: https://g.tesamc.com/IT/zbuf/issues/280
+		// Details: https://github.com/zaibyte/zbuf/issues/280
 		if !ok {
 			new.GetDisks()[id] = proto.Clone(oldDisk).(*metapb.Disk)
 			new.Disks[id].State = metapb.DiskState_Disk_Broken

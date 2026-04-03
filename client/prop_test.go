@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-	"g.tesamc.com/IT/zaipkg/xtest"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zaipkg/xtest"
 )
 
 func TestMain(m *testing.M) {

@@ -5,16 +5,16 @@ import (
 	"strconv"
 	"strings"
 
-	"g.tesamc.com/IT/zaipkg/extutil"
+	"github.com/zaibyte/zaipkg/extutil"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
-	"g.tesamc.com/IT/zaipkg/typeutil"
+	"github.com/zaibyte/zaipkg/typeutil"
 
-	"g.tesamc.com/IT/zaipkg/config"
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zaipkg/config"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // ZBufConfig is configs of zBuf.
@@ -68,7 +68,7 @@ func (c *ZBufConfig) adjust() {
 	}
 
 	config.Adjust(&c.MinDiskSpace, defaultMinDiskSpace)
-	config.Adjust(&c.ExtV1SegmentSize, settings.DefaultExtV1SegSize)
+	config.Adjust(&c.ExtV1SegmentSize, settings.DefaultV1SegmentSize)
 
 	c.Params = &stmpb.ZBufParams{
 		Replicas:   uint32(c.Replicas.Replicas),

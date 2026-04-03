@@ -6,13 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/meta"
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/orpc/otcp"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+	"github.com/zaibyte/keeper/pkg/meta"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/orpc/otcp"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
 )
 
 // DelClient implements Client Deletion.

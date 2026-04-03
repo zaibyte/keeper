@@ -2,8 +2,8 @@
 package config
 
 import (
-	"g.tesamc.com/IT/zaipkg/app"
-	"g.tesamc.com/IT/zaipkg/xraft"
+	"github.com/zaibyte/zaipkg/app"
+	"github.com/zaibyte/zaipkg/xraft"
 )
 
 // Config is the keeper server configuration.

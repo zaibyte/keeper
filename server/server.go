@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/keeper/pkg/meta"
-	"g.tesamc.com/IT/keeper/pkg/meta/raft"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/xnet/xhttp"
+	"github.com/zaibyte/keeper/pkg/config"
+	"github.com/zaibyte/keeper/pkg/meta"
+	"github.com/zaibyte/keeper/pkg/meta/raft"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zaipkg/xnet/xhttp"
 
 	"github.com/VictoriaMetrics/metrics"
 	"github.com/julienschmidt/httprouter"

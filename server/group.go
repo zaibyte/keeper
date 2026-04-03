@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"g.tesamc.com/IT/keeper/pkg/config"
-	"g.tesamc.com/IT/keeper/pkg/diskpicker"
-	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-	"g.tesamc.com/IT/keeper/pkg/meta"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/config"
+	"github.com/zaibyte/keeper/pkg/diskpicker"
+	"github.com/zaibyte/keeper/pkg/diskpicker/filter"
+	"github.com/zaibyte/keeper/pkg/meta"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/templexxx/tsc"
 )
@@ -69,7 +69,7 @@ func (s *Server) makeNewGroup() (newCnt int) {
 					ext := &metapb.Extent{
 						Id:         uint32(i + 1),
 						State:      metapb.ExtentState_Extent_ReadWrite,
-						Size_:      size,
+						Size:       size,
 						Avail:      size,
 						DiskId:     d.Id,
 						InstanceId: d.InstanceId,
@@ -77,7 +77,7 @@ func (s *Server) makeNewGroup() (newCnt int) {
 						CloneJob:   nil,
 					}
 					group.Exts[ext.Id] = ext
-					d.Size_ += s.extDiskSize[uint16(ver)]
+					d.Size += s.extDiskSize[uint16(ver)]
 					ls = append(ls, filter.DiskLocation{
 						DiskID:     d.Id,
 						InstanceID: d.InstanceId,

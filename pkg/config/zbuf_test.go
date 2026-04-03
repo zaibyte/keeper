@@ -3,7 +3,7 @@ package config
 import (
 	"testing"
 
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
 
 	"github.com/stretchr/testify/assert"
 )

@@ -1,7 +1,7 @@
 package filter
 
 import (
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // DiskComparer compares 2 disks. Often used for Candidates to
@@ -41,9 +41,9 @@ func SpaceScore(d *metapb.Disk) float64 {
 }
 
 func availRatio(d *metapb.Disk) float64 {
-	if d.Size_ == 0 {
+	if d.Size == 0 {
 		return 0
 	}
-	avail := d.Size_ - d.GetUsed()
-	return float64(avail) / float64(d.Size_)
+	avail := d.Size - d.GetUsed()
+	return float64(avail) / float64(d.Size)
 }

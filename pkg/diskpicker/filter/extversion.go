@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // ExtVersionFilter is used to determine whether a instance can be selected as the

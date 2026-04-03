@@ -11,10 +11,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"g.tesamc.com/IT/zaipkg/grpcutil"
-	"g.tesamc.com/IT/zaipkg/grpcutil/compression/lz4"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zproto/pkg/keeperpb"
+	"github.com/zaibyte/zaipkg/grpcutil"
+	"github.com/zaibyte/zaipkg/grpcutil/compression/lz4"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zproto/pkg/keeperpb"
 
 	"google.golang.org/grpc"
 )

@@ -5,18 +5,18 @@ import (
 	"strconv"
 	"testing"
 
-	"g.tesamc.com/IT/keeper/pkg/meta"
+	"github.com/zaibyte/keeper/pkg/meta"
 
-	"g.tesamc.com/IT/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/uid"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
+	"github.com/zaibyte/zaipkg/config/settings"
 
-	"g.tesamc.com/IT/zproto/pkg/stmpb"
+	"github.com/zaibyte/zproto/pkg/stmpb"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
-	"github.com/gogo/protobuf/proto"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestISTM_Keeper(t *testing.T) {
@@ -129,7 +129,7 @@ func TestISTM_ZBufParamsPutGet(t *testing.T) {
 	}
 
 	ret := new(stmpb.ZBufParams)
-	err = ret.Unmarshal(v.Data)
+	err = proto.Unmarshal(v.Data, ret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestISTM_GroupAddGet(t *testing.T) {
 				uint32(i + 1): {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
-					Size_:      1,
+					Size:       1,
 				},
 			},
 		})
@@ -202,7 +202,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 			Id:         uid.MakeExtID(uint32(i+1), 1),
 			DiskId:     strconv.Itoa(i),
 			InstanceId: strconv.Itoa(i),
-			Size_:      1,
+			Size:       1,
 		}
 	}
 
@@ -226,7 +226,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
-					Size_:      1,
+					Size:       1,
 				},
 			},
 		})
@@ -270,7 +270,7 @@ func TestISTM_ExtentsUpdate(t *testing.T) {
 	}
 
 	ret := new(metapb.Extents)
-	err = ret.Unmarshal(v.Data)
+	err = proto.Unmarshal(v.Data, ret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestISTM_Collapse(t *testing.T) {
 				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: strconv.Itoa(i),
-					Size_:      1,
+					Size:       1,
 				},
 			},
 		})
@@ -353,7 +353,7 @@ func TestISTM_Offline(t *testing.T) {
 				strconv.Itoa(i): {
 					State:      metapb.DiskState_Disk_ReadWrite,
 					Id:         strconv.Itoa(i),
-					Size_:      7,
+					Size:       7,
 					Used:       0,
 					Type:       metapb.DiskType_Disk_NVMe,
 					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i)),
@@ -377,12 +377,12 @@ func TestISTM_Offline(t *testing.T) {
 				1: {
 					DiskId:     strconv.Itoa(i),
 					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i)),
-					Size_:      1,
+					Size:       1,
 				},
 				2: {
 					DiskId:     strconv.Itoa(i + 3),
 					InstanceId: uid.MakeInstanceID("cn", "sz", 1, int64(i+3)),
-					Size_:      1,
+					Size:       1,
 				},
 			},
 		})

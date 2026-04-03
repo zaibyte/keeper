@@ -3,7 +3,7 @@ package filter
 import (
 	"sync"
 
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 // Filter is an interface to filter source and target disk.

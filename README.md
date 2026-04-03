@@ -1,5 +1,7 @@
 # Keeper
 
+[![Unit Test](https://github.com/zaibyte/keeper/actions/workflows/unit-test.yml/badge.svg)](https://github.com/zaibyte/keeper/actions/workflows/unit-test.yml)
+
 Keeper is used to manage Zai box. 
 
 Each Zai box has a keeper.
@@ -7,8 +9,6 @@ Each Zai box has a keeper.
 Keeper supports distribution and fault-tolerance by [dragonboat](https://github.com/lni/dragonboat).
 
 ## Build
-
-Env: Go 1.16
 
 Use `make` to install keeper. See [Makefile](Makefile) for more details.
 

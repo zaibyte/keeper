@@ -3,10 +3,10 @@ package filter
 import (
 	"testing"
 
-	"g.tesamc.com/IT/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/uid"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/stretchr/testify/assert"
 )

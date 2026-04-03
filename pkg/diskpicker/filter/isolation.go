@@ -3,8 +3,8 @@ package filter
 import (
 	"fmt"
 
-	"g.tesamc.com/IT/zaipkg/config/settings"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/zaipkg/config/settings"
+	"github.com/zaibyte/zproto/pkg/metapb"
 )
 
 type isolationFilter struct {

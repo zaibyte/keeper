@@ -1,8 +1,8 @@
 package raft
 
 import (
-	"g.tesamc.com/IT/zaipkg/xlog"
 	"github.com/lni/dragonboat/v3/logger"
+	"github.com/zaibyte/zaipkg/xlog"
 )
 
 // TODO may support pkgName in future.

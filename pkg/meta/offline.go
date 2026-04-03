@@ -3,15 +3,15 @@ package meta
 import (
 	"fmt"
 
-	"g.tesamc.com/IT/keeper/pkg/diskpicker"
-	"g.tesamc.com/IT/keeper/pkg/diskpicker/filter"
-	"g.tesamc.com/IT/zaipkg/extutil"
-	"g.tesamc.com/IT/zaipkg/orpc"
-	"g.tesamc.com/IT/zaipkg/uid"
-	"g.tesamc.com/IT/zaipkg/xerrors"
-	"g.tesamc.com/IT/zaipkg/xlog"
-	"g.tesamc.com/IT/zaipkg/xmath/xrand"
-	"g.tesamc.com/IT/zproto/pkg/metapb"
+	"github.com/zaibyte/keeper/pkg/diskpicker"
+	"github.com/zaibyte/keeper/pkg/diskpicker/filter"
+	"github.com/zaibyte/zaipkg/extutil"
+	"github.com/zaibyte/zaipkg/orpc"
+	"github.com/zaibyte/zaipkg/uid"
+	"github.com/zaibyte/zaipkg/xerrors"
+	"github.com/zaibyte/zaipkg/xlog"
+	"github.com/zaibyte/zaipkg/xmath/xrand"
+	"github.com/zaibyte/zproto/pkg/metapb"
 
 	"github.com/templexxx/tsc"
 )
@@ -121,7 +121,7 @@ func GenOfflineExecParams(offParams *metapb.OfflinePrepareParams, prepareRet *Of
 			changedExts = append(changedExts, cloneDst)
 			changedExts = append(changedExts, cloneSrc)
 
-			pDisk.Size_ += extDiskSize[uint16(g.GetVersion())]
+			pDisk.Size += extDiskSize[uint16(g.GetVersion())]
 		}
 
 		diskJob = append(diskJob, &metapb.OfflineDiskExecParams{
