@@ -12,7 +12,7 @@ LDFLAGS += -X "$(ZAI_PKG)/version.GitHash=$(shell git rev-parse HEAD)"
 LDFLAGS += -X "$(ZAI_PKG)/version.GitBranch=$(shell git rev-parse --abbrev-ref HEAD)"
 
 TEST_PKGS := $(shell find . -iname "*_test.go" -exec dirname {} \; | \
-                     uniq | sed -e "s/^\./g.tesamc.com\/IT\/keeper/")
+                     uniq | sed -e "s/^\./github.com\/zaibyte\/keeper/")
 
 all: test build
 
